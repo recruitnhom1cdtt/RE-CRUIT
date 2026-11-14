@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.agents.graph import WorkflowDeps, build_graph
 from app.agents.nodes.cv_parsing import process_cv
 from app.agents.nodes.screening import ScreeningCriterion, screen_candidate
+from app.core import tracing
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.roles import Role
@@ -190,14 +191,17 @@ def execute_run(run_id: int, cv_inputs: list[dict], llm: StructuredLLM | None = 
         run.status, run.started_at = RunStatus.running, _now()
         db.commit()
         rubric_id, thread_id = run.rubric_id, run.thread_id
+    trace_id = None
     try:
         if llm is None:
             llm = get_llm()
         with session_factory() as db:
             rubric_data = load_screening_rubric(db, rubric_id)
         graph = build_graph(_deps(llm, session_factory, rubric_data))
-        out = graph.invoke({"rubric_id": rubric_id, "run_id": run_id, "cv_inputs": cv_inputs},
-                           {"configurable": {"thread_id": thread_id}, "max_concurrency": get_settings().max_parallel_cvs})
+        with tracing.trace(f"run-{run_id}", run_id=run_id, rubric_id=rubric_id, cv_count=len(cv_inputs)) as trace_id:
+            out = graph.invoke({"rubric_id": rubric_id, "run_id": run_id, "cv_inputs": cv_inputs},
+                               {"configurable": {"thread_id": thread_id},
+                                "max_concurrency": get_settings().max_parallel_cvs})
         status = RunStatus.stopped if out.get("stop_reason") else RunStatus.completed
         error = out.get("stop_reason")
         q_err = next((q["error"] for q in out.get("questions") or [] if "error" in q), None)
@@ -212,6 +216,8 @@ def execute_run(run_id: int, cv_inputs: list[dict], llm: StructuredLLM | None = 
     with session_factory() as db:
         run = db.get(ScreeningRun, run_id)
         run.status, run.error_message, run.finished_at = status, error, _now()
+        if trace_id:
+            run.langfuse_trace_id = trace_id
         run.prompt_versions = {"structure_cv": "v1", "screen_cv": "v1", "verify_support": "v1",
                               "interview_questions": "v1"}
         db.commit()

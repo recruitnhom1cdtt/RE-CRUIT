@@ -13,6 +13,7 @@ from typing import Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from app.core import tracing
 from app.core.config import get_settings
 
 T = TypeVar("T", bound=BaseModel)
@@ -83,6 +84,22 @@ class GeminiLLM:
         )
 
     def generate(self, schema, system_instruction, task, documents, prompt_name, prompt_version):
+        start = time.monotonic()
+        try:
+            parsed, meta = self._generate(schema, system_instruction, task, documents, prompt_name, prompt_version)
+        except LLMError as exc:
+            # Langfuse (F31): metadata only — never the prompt, documents or output.
+            tracing.record_generation(prompt_name=prompt_name, prompt_version=prompt_version,
+                                      model=self._settings.gemini_model, attempts=0,
+                                      latency_ms=int((time.monotonic() - start) * 1000), error_code=exc.code)
+            raise
+        tracing.record_generation(prompt_name=prompt_name, prompt_version=prompt_version, model=meta.model,
+                                  attempts=meta.attempts, latency_ms=meta.latency_ms,
+                                  input_tokens=meta.input_tokens, output_tokens=meta.output_tokens,
+                                  schema_errors=len(meta.schema_errors))
+        return parsed, meta
+
+    def _generate(self, schema, system_instruction, task, documents, prompt_name, prompt_version):
         from google.genai import types
 
         s = self._settings

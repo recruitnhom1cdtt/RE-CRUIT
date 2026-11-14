@@ -16,7 +16,8 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 | LangGraph – 1 workflow có state chung, conditional edges, điểm dừng chờ duyệt (HITL), PostgreSQL checkpointer | ✅ |
 | RAG – Skill Dictionary, Competency Framework, Interview Question Bank (pgvector) | ⚠️ Code xong; dữ liệu là **bản nháp chờ nhóm duyệt**, chưa nạp |
 | Benchmark & eval | ⚠️ Có hướng dẫn gán nhãn và script eval; **chưa có nhãn** của người rà soát |
-| Langfuse | ❌ Chưa tích hợp (cần khóa Langfuse) |
+| Langfuse | ⚠️ Code xong (mỗi lượt gọi Gemini và mỗi lượt sàng lọc thành một trace; **chỉ gửi siêu dữ liệu, không gửi văn bản CV hay PII**); chưa có khóa nên đang tự tắt |
+| Self-consistency (chạy lặp 3–5 lần) | ⚠️ Script `evals/self_consistency.py` xong; **chưa chạy** vì cần quota |
 | Docker Compose | ⚠️ Đã viết `docker-compose.yml` nhưng **chưa chạy thử** (máy dev chưa bật ảo hóa / WSL2) |
 
 Kế hoạch, các quyết định đã chốt và rủi ro: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
@@ -65,6 +66,7 @@ data/
   benchmark/                 hướng dẫn gán nhãn, nhãn của người rà soát
   manifest.yaml              phân chia demo / benchmark / edge case
 evals/run_eval.py            so kết quả với nhãn người
+evals/self_consistency.py    đo độ ổn định khi chạy lặp
 scripts/                     start-db.ps1, make_demo_cvs.py, make_edge_cases.py, make_label_templates.py, ingest_knowledge.py
 ```
 
@@ -117,9 +119,11 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
-- 127 test, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
+- 134 test, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
 - Các nhóm test: schema; đọc PDF/DOCX và edge case; ẩn danh PII; vòng đời rubric và phân quyền vai trò; ràng buộc DB; Evidence Validator; scoring (tính xác định); vòng đánh giá lại và hạ trạng thái; chống prompt injection; Output Guardrail; so sánh và Radar; RAG; checkpointer; script eval.
 - Eval trên benchmark: xem [data/benchmark/LABELING_GUIDE.md](data/benchmark/LABELING_GUIDE.md), rồi chạy `python evals/run_eval.py --run-id <id>`.
+- Self-consistency (độ ổn định, không phải độ chính xác): so các lượt đã chạy bằng `python evals/self_consistency.py --run-ids 5 6 7`, hoặc tự chạy lặp bằng `python evals/self_consistency.py --execute --rubric-id 1 --repeats 3 --cv <file CV>...` (tốn quota). Báo cáo được lưu vào `evals/reports/`.
+- Langfuse: điền `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` và `LANGFUSE_HOST` trong `backend/.env`. Khi để trống, tracing tự tắt. Chỉ các trường trong danh sách cho phép được gửi đi: tên và phiên bản prompt, model, số lần thử, độ trễ, số token, mã lỗi, mã lượt chạy. Mã trace được lưu ở `screening_runs.langfuse_trace_id`.
 
 ## Vai trò người dùng
 

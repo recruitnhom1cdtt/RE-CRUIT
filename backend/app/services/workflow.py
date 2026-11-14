@@ -9,6 +9,7 @@ from app import tools
 from langgraph.types import Command
 
 from app.agents.graph import WorkflowDeps, build_graph
+from app.core import tracing
 from app.core.checkpoint import checkpointer
 from app.agents.nodes import job_analysis
 from app.agents.nodes.job_analysis import RubricProposal
@@ -64,7 +65,7 @@ def run_job_analysis(db: Session, job_id: int, llm: StructuredLLM | None = None)
     config = {"configurable": {"thread_id": thread_id}}
     try:
         llm = llm or get_llm()
-        with checkpointer(_db_url(db)) as cp:
+        with checkpointer(_db_url(db)) as cp, tracing.trace(f"agent1-{thread_id}", job_id=job_id, workflow="agent1"):
             graph = build_graph(_agent1_deps(db, llm), cp)
             graph.invoke({"job_id": job_id, "jd_text": job.raw_text}, config)
             state = graph.get_state(config)
