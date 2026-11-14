@@ -26,6 +26,8 @@ def test_engine():
     cfg.set_main_option("sqlalchemy.url", TEST_URL.replace("%", "%%"))
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
+    from app.core.checkpoint import ensure_checkpoint_tables
+    assert ensure_checkpoint_tables(TEST_URL)
     yield eng
     eng.dispose()
 

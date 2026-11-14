@@ -119,13 +119,13 @@ def build_graph(deps: WorkflowDeps, checkpointer: Any | None = None):
         if state.get("stop_reason"):
             return END
         cvs = state.get("cv_inputs") or []
-        if not cvs:
-            return "copilot"
+        if not cvs:  # e.g. Agent 1 thread resumed after approval: nothing to screen yet
+            return END
         return [Send("cv_branch", {"rubric_id": state["rubric_id"], "run_id": state.get("run_id"), "cv": cv}) for cv in cvs]
 
     g.add_conditional_edges("screening_gate", fan_out, ["cv_branch", "copilot", END])
     g.add_edge("cv_branch", "copilot")
     g.add_edge("copilot", END)
 
-    # P0: in-memory checkpointer; P1 (F28) swaps in PostgresSaver.
+    # Caller passes the PostgresSaver (F28) via app.core.checkpoint; MemorySaver is the fallback.
     return g.compile(checkpointer=checkpointer or MemorySaver())

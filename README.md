@@ -1,85 +1,140 @@
 # RE:CRUIT
 
-Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của JD, dựa trên bằng chứng có thể kiểm chứng, và đề xuất câu hỏi phỏng vấn.
-**AI đề xuất – hệ thống kiểm chứng – con người quyết định.** HR vận hành hệ thống; Hiring Manager phê duyệt rubric và quyết định shortlist chuyên môn.
+Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của Job Description (JD), dựa trên **bằng chứng có thể kiểm chứng**, và đề xuất câu hỏi phỏng vấn cho những tiêu chí chưa đủ bằng chứng.
 
-> **Trạng thái thực tế (14/11/2026): xong Giai đoạn 2 – JD → Rubric.**
-> Đã có:
-> - Tải JD (PDF/DOCX). Agent 1 (Gemini `gemini-3.5-flash`) phân tích JD và đề xuất rubric. Python gán mã tiêu chí, trọng số mặc định 60/30/10 và chuẩn hóa tổng về 100.
-> - Giao diện cho HR sửa và rà soát rubric, Hiring Manager phê duyệt và khóa. Rubric đã khóa không sửa được, kể cả ở tầng DB.
-> - Data contract, schema PostgreSQL + pgvector, khung workflow LangGraph có điểm dừng chờ duyệt.
-> - Phần đọc PDF/DOCX và chuẩn hóa văn bản ở mức cơ bản.
->
-> - **Giai đoạn 3 – CV Parsing & Privacy:**
->   - HR tải tối đa 10 CV (PDF/DOCX) với một rubric đã khóa. Mỗi CV được xử lý độc lập, một CV lỗi không làm hỏng cả lượt.
->   - Trạng thái đọc CV: `parsed` / `needs_ocr` / `parse_failed` / `unreadable_file`, kèm cảnh báo nhiều cột hoặc nghi prompt injection.
->   - Thông tin cá nhân được tách bằng luật cố định **trước** khi gửi Gemini, và gán mã `CAND-xxx`. Chỉ HR xem được bảng ánh xạ danh tính, mỗi lần xem đều ghi audit.
->
-> - **Giai đoạn 4 – Screening & Evidence (code xong, CHƯA chạy thật được vì hết quota Gemini miễn phí):**
->   - Agent 3 gán trạng thái và trích dẫn cho từng tiêu chí.
->   - Evidence Validator có 2 lớp: Quote Existence (luật cố định) và Support Correctness (luật + LLM kiểm chứng độc lập).
->   - Đánh giá lại tối đa 2 lần, sau đó hạ trạng thái. Python tính điểm và cờ Must-have.
->   - Trang bằng chứng theo tiêu chí. Lỗi chấm điểm (ví dụ hết quota) hiển thị rõ cho HR.
->
-> - **Giai đoạn 5 – Agent 4 (code xong, mới kiểm tra bằng LLM giả, CHƯA chạy thật):**
->   - Shortlist tham khảo xếp theo điểm, kèm giải thích dựng từ dữ liệu, không có ngưỡng loại.
->   - Radar Chart theo nhóm năng lực (tối đa 3 ứng viên, có bảng số liệu) và bảng so sánh theo tiêu chí.
->   - Interview Copilot: 1 lượt gọi Gemini cho cả lượt sàng lọc. Output Guardrail loại câu hỏi phân biệt đối xử hoặc không gắn tiêu chí chưa được chứng minh.
->
-> - **RAG (code xong, CHƯA nạp dữ liệu):**
->   - Ba nguồn tri thức nháp trong `data/knowledge_base/` do AI soạn, **chờ nhóm duyệt**. Script nạp từ chối file chưa `approved`.
->   - Truy xuất bằng pgvector cho Agent 1 (đề xuất rubric) và Interview Copilot. Nếu embedding lỗi thì chuyển sang tìm theo từ khóa.
-> - **Benchmark & eval:** hướng dẫn gán nhãn `data/benchmark/LABELING_GUIDE.md`, script sinh mẫu nhãn, `evals/run_eval.py` (báo cáo riêng Quote Existence và Support Correctness). **Chưa có nhãn**: cần người của nhóm gán.
->
-> **Chưa có**: Langfuse (cần khóa), PostgreSQL checkpointer (F28), Docker (máy chưa bật ảo hóa).
->
-> **Lưu ý vận hành:** PostgreSQL local không phải Windows service. Sau khi khởi động lại máy hoặc đóng Claude Desktop, chạy `scripts/start-db.ps1`. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+> **AI đề xuất – hệ thống kiểm chứng – con người quyết định.**
+> HR / Recruiter vận hành hệ thống. Hiring Manager phê duyệt rubric và quyết định shortlist chuyên môn. Hệ thống không tự động tuyển hay loại ứng viên.
 
-## Cấu trúc
+## Trạng thái thực tế (15/11/2026)
+
+| Phần | Trạng thái |
+|---|---|
+| Agent 1 – Phân tích JD → rubric; HR rà soát, Hiring Manager phê duyệt và khóa | ✅ Đã chạy thật với Gemini |
+| Agent 2 – Đọc CV PDF/DOCX, ẩn danh PII, gán `CAND-xxx` | ✅ Đã chạy thật trên 5 CV demo |
+| Agent 3 – Đánh giá theo tiêu chí, Evidence Validator 2 lớp, đánh giá lại tối đa 2 lần, Python scoring, cờ Must-have | ⚠️ Code và test xong; **chưa chạy thật** vì hết quota Gemini miễn phí |
+| Agent 4 – Shortlist tham khảo, Radar Chart, bảng so sánh, Interview Copilot + Output Guardrail | ⚠️ Code và test xong; giao diện đã kiểm tra bằng LLM giả; **chưa chạy thật** |
+| LangGraph – 1 workflow có state chung, conditional edges, điểm dừng chờ duyệt (HITL), PostgreSQL checkpointer | ✅ |
+| RAG – Skill Dictionary, Competency Framework, Interview Question Bank (pgvector) | ⚠️ Code xong; dữ liệu là **bản nháp chờ nhóm duyệt**, chưa nạp |
+| Benchmark & eval | ⚠️ Có hướng dẫn gán nhãn và script eval; **chưa có nhãn** của người rà soát |
+| Langfuse | ❌ Chưa tích hợp (cần khóa Langfuse) |
+| Docker Compose | ⚠️ Đã viết `docker-compose.yml` nhưng **chưa chạy thử** (máy dev chưa bật ảo hóa / WSL2) |
+
+Kế hoạch, các quyết định đã chốt và rủi ro: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+
+## Kiến trúc
 
 ```
-backend/    FastAPI + LangGraph + SQLAlchemy/Alembic (Python 3.11)
-frontend/   Next.js 15 (App Router, TypeScript, Tailwind)
-data/       JD/CV mẫu tổng hợp + manifest.yaml (demo / benchmark)
-docker-compose.yml   PostgreSQL(pgvector) + backend + frontend — CHƯA kiểm chứng
+Next.js (frontend, :3000) ──HTTP + header X-Role──▶ FastAPI (backend, :8000)
+                                                       │
+                     ┌─────────────────────────────────┼─────────────────────────────┐
+                     ▼                                 ▼                             ▼
+          LangGraph workflow (4 Agent)          Tool registry                 PostgreSQL + pgvector
+   Agent 1 ─▶ HITL ─▶ gate ─▶ [mỗi CV: Agent 2   parse_document,              nghiệp vụ · PII tách riêng
+   ─▶ Agent 3] ─▶ Agent 4                       validate_evidence,            · tri thức RAG · checkpoint
+                     │                          calculate_score,
+                     ▼                          build_comparison,
+             Gemini Flash API                   generate_radar_data,
+   (chỉ nhận văn bản CV ĐÃ ẩn danh)             retrieve_knowledge
 ```
 
-## Chạy local (không dùng Docker)
+Nguyên tắc cài đặt chính:
+- **PII được tách bằng luật cố định trước mọi lời gọi LLM.** Bảng ánh xạ danh tính chỉ vai trò HR xem được, và mỗi lần xem đều ghi audit.
+- **Bằng chứng phải qua 2 lớp kiểm chứng:**
+  - Quote Existence: luật cố định kiểm tra trích dẫn có thật trong CV.
+  - Support Correctness: luật cố định cộng một lượt LLM kiểm chứng độc lập.
+  - Chỉ những trích dẫn qua cả hai lớp mới được giữ trạng thái `supported` / `partial`.
+- **Điểm chỉ do Python tính** theo rubric đã khóa: supported 100%, partial 50%, missing và insufficient_information 0%.
+- **Rubric đã khóa là bất biến**, kể cả ở tầng DB (trigger). Không thể sàng lọc khi rubric chưa khóa: chặn ở API, workflow và DB.
 
-Yêu cầu: Python 3.11, Node.js 24 LTS, PostgreSQL 16 có extension `pgvector`.
+## Cấu trúc thư mục
+
+```
+backend/
+  app/agents/        graph.py (LangGraph), nodes/ (job_analysis, cv_parsing, screening, copilot), prompts/ (có version)
+  app/services/      documents, normalization, pii, validator, scoring, comparison, question_guardrail, rubrics, runs, results, llm
+  app/tools/         tool registry có schema
+  app/rag/           nạp + truy xuất tri thức (pgvector)
+  app/api/           jobs, rubrics, runs
+  migrations/        Alembic (kèm trigger bảo vệ rubric đã khóa)
+  tests/             pytest (LLM giả, DB test)
+frontend/            Next.js 15 + TypeScript + Tailwind + Recharts
+data/
+  jd_samples/, cv_samples/   JD/CV mẫu (tổng hợp, PII giả)
+  edge_cases/                file lỗi/scan/2 cột/prompt injection để kiểm thử
+  knowledge_base/            3 nguồn tri thức RAG (bản nháp chờ duyệt)
+  benchmark/                 hướng dẫn gán nhãn, nhãn của người rà soát
+  manifest.yaml              phân chia demo / benchmark / edge case
+evals/run_eval.py            so kết quả với nhãn người
+scripts/                     start-db.ps1, make_demo_cvs.py, make_edge_cases.py, make_label_templates.py, ingest_knowledge.py
+```
+
+## Chạy local trên Windows (không dùng Docker)
+
+Yêu cầu: Python 3.11, Node.js 24 LTS, PostgreSQL 16 có extension `pgvector`, và Gemini API key.
+
+**1. Database.** Trên máy dev hiện tại, PostgreSQL chạy bản conda-forge và không phải Windows service. Sau mỗi lần khởi động lại máy, chạy:
+
+```bash
+powershell -File scripts/start-db.ps1
+```
+
+**2. Backend**
 
 ```bash
 cd backend
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-copy .env.example .env    # rồi điền DATABASE_URL, GEMINI_API_KEY, GEMINI_MODEL
+copy .env.example .env
 .venv\Scripts\python -m alembic upgrade head
 .venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
+Trong `backend/.env`, điền `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL` (đang dùng `gemini-3.5-flash`) và `GEMINI_EMBEDDING_MODEL` (`gemini-embedding-001`).
+
+**3. Frontend**
+
 ```bash
 cd frontend
 npm install
-npm run dev               # http://localhost:3000
+npm run dev
 ```
 
-Kiểm tra: `GET http://localhost:8000/api/health`.
+Mở http://localhost:3000 và kiểm tra http://localhost:8000/api/health.
 
-## Kiểm thử
+## Kịch bản demo
+
+1. Chọn vai trò **HR**, vào **Job Description**, tải `data/jd_samples/JD_001.docx`, rồi bấm **Phân tích JD**.
+2. Trên rubric do Agent 1 đề xuất: chỉnh sửa nếu cần, bấm **Lưu**, rồi **Đánh dấu HR đã rà soát**.
+3. Đổi sang **Hiring Manager** và bấm **Phê duyệt & khóa rubric**.
+4. Quay về **HR**: ở trang JD, phần **Sàng lọc CV**, tải 5 file `data/cv_samples/JD_001/CV_00*.pdf`.
+5. Xem lượt sàng lọc: trạng thái đọc CV, điểm, cờ Must-have, shortlist tham khảo, Radar Chart, bảng so sánh. Bấm từng mã ứng viên để xem bằng chứng theo tiêu chí và câu hỏi phỏng vấn.
+6. Ở vai trò HR, bấm **Hiện danh tính** để xem bảng ánh xạ `CAND-xxx` ↔ họ tên. Hiring Manager không thấy nút này.
+
+## Kiểm thử và đánh giá
 
 ```bash
 cd backend
 .venv\Scripts\python -m pytest
 ```
 
-Test DB chạy trên database `recruit_test` (cấu hình qua `TEST_DATABASE_URL`) và sẽ bị bỏ qua (skip) nếu không kết nối được.
+- 127 test, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
+- Các nhóm test: schema; đọc PDF/DOCX và edge case; ẩn danh PII; vòng đời rubric và phân quyền vai trò; ràng buộc DB; Evidence Validator; scoring (tính xác định); vòng đánh giá lại và hạ trạng thái; chống prompt injection; Output Guardrail; so sánh và Radar; RAG; checkpointer; script eval.
+- Eval trên benchmark: xem [data/benchmark/LABELING_GUIDE.md](data/benchmark/LABELING_GUIDE.md), rồi chạy `python evals/run_eval.py --run-id <id>`.
 
 ## Vai trò người dùng
 
-MVP **không có đăng nhập**. Vai trò (HR / Hiring Manager) được chọn trên giao diện và gửi qua header `X-Role`. Backend kiểm tra vai trò cho các thao tác: HR rà soát rubric, Hiring Manager phê duyệt và khóa rubric, chỉ HR xem bảng ánh xạ danh tính ứng viên. Đây là **mô phỏng cho demo, không phải bảo mật production**.
+MVP **không có đăng nhập**. Vai trò (HR / Hiring Manager) được chọn trên giao diện và gửi qua header `X-Role`. Backend kiểm tra vai trò cho các thao tác:
+- rà soát rubric: chỉ HR;
+- phê duyệt và khóa rubric: chỉ Hiring Manager;
+- xem bảng danh tính ứng viên: chỉ HR.
+
+Đây là **mô phỏng cho demo, không phải bảo mật production**.
 
 ## Giới hạn đã biết
 
-- Docker Compose chưa được chạy thử.
-- Chưa cấu hình Gemini nên mọi chức năng AI chưa hoạt động.
-- CV_004 và CV_005 của JD_001 là CV tổng hợp do AI sinh (PII giả), chỉ dùng cho demo, đang chờ nhóm rà soát.
+- **Quota Gemini miễn phí chỉ 20 lượt gọi/ngày cho mỗi model.** Một lượt 5 CV cần khoảng 15–35 lượt gọi. Đặt `STRUCTURE_CV_ENABLED=false` sẽ bớt 1 lượt gọi cho mỗi CV mà không ảnh hưởng điểm.
+- Không có OCR: CV dạng ảnh được gắn `needs_ocr` và không được chấm điểm.
+- Việc phát hiện bố cục nhiều cột và tên không có nhãn ("Họ tên:") dùng heuristic. Khi không chắc chắn, hệ thống gắn cờ `needs_review` để HR kiểm tra.
+- Benchmark nhỏ (6 ca). Kết quả eval là phân tích lỗi theo từng ca, không phải độ chính xác tổng quát.
+- CV_004 và CV_005 của JD_001 là CV tổng hợp do AI sinh, chỉ dùng cho demo. Toàn bộ dữ liệu mẫu dùng PII giả.
+- Không có HTTPS, sao lưu hay chính sách lưu trữ dữ liệu (ngoài phạm vi MVP).

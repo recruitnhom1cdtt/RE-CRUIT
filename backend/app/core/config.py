@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # switched off to save API quota (saves one Gemini call per CV).
     structure_cv_enabled: bool = True
 
+    # LangGraph checkpointer: "postgres" (F28, persists HITL state) or "memory"
+    checkpointer: str = "postgres"
+
     # Concurrency for per-CV branches
     max_parallel_cvs: int = 3
 

@@ -47,8 +47,12 @@ export default function RubricPage() {
     setDirty(false);
   };
 
+  const [wf, setWf] = useState<{ thread_id: string | null; persisted: boolean; next: string[] } | null>(null);
   const load = useCallback(() => {
     api<Rubric>(`/api/rubrics/${id}`, role).then(apply).catch((e: ApiError) => setError(e.message));
+    api<{ thread_id: string | null; persisted: boolean; next: string[] }>(`/api/rubrics/${id}/workflow`, role)
+      .then(setWf)
+      .catch(() => setWf(null));
   }, [id, role]);
   useEffect(load, [load]);
 
@@ -102,7 +106,10 @@ export default function RubricPage() {
     const r = await act(path, "POST");
     if (!r) return;
     if (r.id !== rubric?.id) router.push(`/rubrics/${r.id}`);
-    else apply(r);
+    else {
+      apply(r);
+      load();
+    }
   };
 
   if (!rubric) return <ErrorText message={error} />;
@@ -124,6 +131,16 @@ export default function RubricPage() {
       </div>
 
       <div className="rounded-lg border border-border bg-surface p-3 text-sm">
+        {wf?.thread_id ? (
+          <p className="mb-1 text-xs text-muted">
+            Workflow LangGraph <span className="font-mono">{wf.thread_id}</span>:{" "}
+            {wf.next.includes("await_rubric_approval")
+              ? "đang tạm dừng chờ phê duyệt rubric (trạng thái lưu trong PostgreSQL)."
+              : wf.persisted
+                ? "đã tiếp tục sau khi rubric được khóa."
+                : "không tìm thấy trạng thái đã lưu."}
+          </p>
+        ) : null}
         {locked ? (
           <>
             Rubric đã khóa và không thể sửa. Có thể dùng để sàng lọc CV. Muốn thay đổi, hãy tạo phiên bản mới
