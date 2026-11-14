@@ -79,3 +79,20 @@ def test_documents_are_wrapped_as_untrusted_data():
     assert "INJECTED-7f3a" not in call["system"] and "INJECTED-7f3a" not in call["task"]
     wrapped = wrap_documents(call["documents"])
     assert wrapped.count("</document>") == 1  # injected closing tag neutralised
+
+
+def test_gemini_quota_error_is_not_retried(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.services import llm as llm_mod
+
+    class Boom(Exception):
+        code = 429
+
+    calls = []
+    fake = llm_mod.GeminiLLM.__new__(llm_mod.GeminiLLM)
+    fake._settings = SimpleNamespace(gemini_model="m", llm_temperature=0.1, schema_max_retry=2)
+    fake._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kw: calls.append(1) or (_ for _ in ()).throw(Boom())))
+    with pytest.raises(LLMError) as e:
+        fake.generate(JDAnalysis, "sys", "task", [], "p", "v1")
+    assert e.value.code == "llm_quota_exceeded" and len(calls) == 1

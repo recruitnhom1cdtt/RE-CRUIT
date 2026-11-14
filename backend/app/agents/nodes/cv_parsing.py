@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from app.agents.prompts import load_prompt
 from app.schemas.common import ParseStatus, ParseWarning
 from app.schemas.cv import CVSegment, CVStructured, ParseResult
-from app.services.documents import parse_document
+from app import tools
 from app.services.llm import DocumentBlock, LLMCallMeta, StructuredLLM
 from app.services.pii import RedactionResult, injection_suspected, redact_segments
 
@@ -44,7 +44,7 @@ def structure_cv(llm: StructuredLLM, segments: list[CVSegment]) -> tuple[CVStruc
 
 
 def process_cv(llm: StructuredLLM | None, filename: str, data: bytes) -> CVParseOutcome:
-    parse = parse_document(filename, data)
+    parse = tools.call("parse_document", filename=filename, data=data)
     if parse.status != ParseStatus.parsed:
         return CVParseOutcome(parse=parse, warnings=list(parse.warnings))
 

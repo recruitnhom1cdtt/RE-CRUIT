@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { EvidenceBreakdown, ScoreSummary } from "@/components/EvidenceBreakdown";
 import { Card, ErrorText } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
@@ -35,6 +36,19 @@ export default function CandidatePage() {
           </p>
         ) : null}
       </div>
+
+      {c.score && c.assessments ? (
+        <>
+          <Card title="Kết quả đánh giá (Agent 3 + Python scoring)">
+            <ScoreSummary score={c.score} groups={c.competency_groups ?? []} assessments={c.assessments} />
+          </Card>
+          <Card title="Đánh giá theo tiêu chí">
+            <EvidenceBreakdown assessments={c.assessments} />
+          </Card>
+        </>
+      ) : c.parse_status === "parsed" ? (
+        <p className="text-sm text-muted">Chưa có kết quả đánh giá cho ứng viên này.</p>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Dữ liệu có cấu trúc (Agent 2)">

@@ -124,6 +124,10 @@ export type RunCandidate = {
   parse_warnings: string[];
   parse_error: string | null;
   structured_summary: { experience: number; skills: number } | null;
+  total_score: number | null;
+  group_scores: Record<string, number> | null;
+  must_have_flags: string[];
+  screening_error: string | null;
 };
 
 export type Run = {
@@ -158,4 +162,57 @@ export type CandidateDetail = {
     languages: string[];
   } | null;
   injection_suspected: boolean;
+  competency_groups?: string[];
+  assessments?: Assessment[];
+  score?: CandidateScore | null;
+};
+
+export type RequirementStatus = "supported" | "partial" | "missing" | "insufficient_information";
+
+export const REQ_STATUS_LABEL: Record<RequirementStatus, string> = {
+  supported: "Đáp ứng",
+  partial: "Đáp ứng một phần",
+  missing: "Không tìm thấy bằng chứng",
+  insufficient_information: "Chưa đủ thông tin",
+};
+
+export const REQ_STATUS_HINT: Record<RequirementStatus, string> = {
+  supported: "Có bằng chứng đã được kiểm chứng, đáp ứng tiêu chí.",
+  partial: "Có bằng chứng đã được kiểm chứng, đáp ứng một phần.",
+  missing: "CV không có nội dung liên quan. Không khẳng định ứng viên không có năng lực.",
+  insufficient_information: "Có nội dung liên quan nhưng mơ hồ hoặc chỉ là mong muốn. Không khẳng định ứng viên không có năng lực.",
+};
+
+export type EvidenceItem = {
+  quote: string;
+  segment_id: string | null;
+  page: number | null;
+  paragraph: number | null;
+  quote_exists: boolean;
+  match_type: "exact" | "normalized" | "fuzzy_located" | "not_found";
+  support_correct: boolean | null;
+  support_reason: string | null;
+  retry_count: number;
+};
+
+export type Assessment = {
+  criterion_id: string;
+  name: string;
+  priority: Priority | null;
+  competency_group: string | null;
+  weight_normalized: number | null;
+  status: RequirementStatus;
+  contribution: number;
+  attempts: number;
+  downgraded: boolean;
+  downgrade_reason: string | null;
+  rationale: string | null;
+  evidence: EvidenceItem[];
+};
+
+export type CandidateScore = {
+  total_score: number;
+  group_scores: Record<string, number>;
+  must_have_flags: string[];
+  scoring_version: string;
 };

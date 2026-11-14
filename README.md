@@ -15,7 +15,13 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 >   - Trạng thái đọc CV: `parsed` / `needs_ocr` / `parse_failed` / `unreadable_file`, kèm cảnh báo nhiều cột hoặc nghi prompt injection.
 >   - Thông tin cá nhân được tách bằng luật cố định **trước** khi gửi Gemini, và gán mã `CAND-xxx`. Chỉ HR xem được bảng ánh xạ danh tính, mỗi lần xem đều ghi audit.
 >
-> **Chưa có**: Agent 3 (screening, evidence validator, scoring), Agent 4 (so sánh, Radar, câu hỏi phỏng vấn), RAG, Langfuse. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+> - **Giai đoạn 4 – Screening & Evidence (code xong, CHƯA chạy thật được vì hết quota Gemini miễn phí):**
+>   - Agent 3 gán trạng thái và trích dẫn cho từng tiêu chí.
+>   - Evidence Validator có 2 lớp: Quote Existence (luật cố định) và Support Correctness (luật + LLM kiểm chứng độc lập).
+>   - Đánh giá lại tối đa 2 lần, sau đó hạ trạng thái. Python tính điểm và cờ Must-have.
+>   - Trang bằng chứng theo tiêu chí. Lỗi chấm điểm (ví dụ hết quota) hiển thị rõ cho HR.
+>
+> **Chưa có**: Agent 4 (so sánh, Radar, câu hỏi phỏng vấn), RAG, Langfuse. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Cấu trúc
 

@@ -567,6 +567,10 @@ Nhóm trả lời: "làm theo khuyến nghị", và yêu cầu agent tự cài m
 
 **Model đã chốt sau smoke test (14/11/2026):** `GEMINI_MODEL=gemini-3.5-flash`, `GEMINI_EMBEDDING_MODEL=gemini-embedding-001` (768 chiều). Lý do: tại thời điểm test, `gemini-3.8-flash` trả lỗi 503 (quá tải), còn `gemini-2.5-flash` đã ngừng cấp cho người dùng mới. Agent 1 chạy thật trên JD_001 mất khoảng 44 giây.
 
+**Rủi ro R3 đã xảy ra (14/11/2026, khoảng 22h):** gói miễn phí Gemini chỉ cho **20 lượt gọi mỗi ngày cho mỗi model**. Thông báo lỗi 429 của Google ghi model là `gemini-3.6-flash`, tức tên `gemini-3.5-flash` có thể là alias. Từ nay phiên bản model Google thực sự trả về được ghi vào `LLMCallMeta.model`.
+
+Một lượt 5 CV cần khoảng 15–35 lượt gọi (structure + screening + verifier + retry), nên quota miễn phí không đủ để phát triển, chạy eval và demo. **Cần nhóm quyết định:** bật thanh toán cho Gemini API, hay chấp nhận chạy ít.
+
 **Môi trường dev hiện tại** (khi chưa có Docker): PostgreSQL chạy từ `%USERPROFILE%\recruit-pg`, dữ liệu ở `%USERPROFILE%\recruit-pgdata`, cổng 5432, các DB `recruit` và `recruit_test`. Docker Compose vẫn là mục tiêu bàn giao (F39).
 
 > **Nguyên tắc xuyên suốt:** AI đề xuất – hệ thống kiểm chứng – con người quyết định.

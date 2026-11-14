@@ -137,6 +137,7 @@ class Candidate(TimestampMixin, Base):
     parse_status: Mapped[ParseStatus] = mapped_column(_enum(ParseStatus, "parse_status"))
     parse_warnings: Mapped[list] = mapped_column(JSONB, default=list)
     parse_error: Mapped[str | None] = mapped_column(Text)
+    screening_error: Mapped[str | None] = mapped_column(Text)
 
 
 class CandidateIdentity(Base):

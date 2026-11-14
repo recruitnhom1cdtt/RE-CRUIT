@@ -13,12 +13,14 @@ from tests.fakes import JD_ANALYSIS, RUBRIC_PROPOSAL, FakeLLM
 
 HR = {"X-Role": "hr"}
 HM = {"X-Role": "hiring_manager"}
+SCREEN = {"judgements": [{"criterion_id": f"C0{i}", "status": "missing", "quotes": [], "rationale": "x"} for i in range(1, 7)]}
 CV_STRUCT = {"experience": [{"title": "Đồ án", "kind": "course_project", "bullets": ["Viết User Story"]}], "skills": ["Excel"]}
 
 
 @pytest.fixture
 def env(api_client, test_engine, tmp_path, monkeypatch):
-    llm = FakeLLM({"JDAnalysis": [JD_ANALYSIS], "LLMRubricProposal": [RUBRIC_PROPOSAL], "CVStructured": [CV_STRUCT]})
+    llm = FakeLLM({"JDAnalysis": [JD_ANALYSIS], "LLMRubricProposal": [RUBRIC_PROPOSAL], "CVStructured": [CV_STRUCT],
+                   "LLMScreeningOut": [SCREEN]})
     set_llm(llm)
     monkeypatch.setattr(get_settings(), "upload_dir", tmp_path)
     runs_api.execution_overrides.update(llm=llm, session_factory=sessionmaker(bind=test_engine, expire_on_commit=False))
@@ -74,6 +76,15 @@ def test_run_parses_each_cv_independently_and_keeps_pii_out(env):
     inj = [c for c in run["candidates"] if "injection_suspected" in c["parse_warnings"]]
     assert len(inj) == 1
 
+    # Every parsed CV was screened and scored by Python; failed ones were not.
+    for c in run["candidates"]:
+        if c["parse_status"] == "parsed":
+            assert c["total_score"] == 0.0 and c["must_have_flags"] == ["C01", "C02", "C03"]
+        else:
+            assert c["total_score"] is None
+    screen_calls = [c for c in llm.calls if c["schema"] == "LLMScreeningOut"]
+    assert len(screen_calls) == 3
+
     # Only the 3 parsed CVs reached the LLM, and none of their PII did.
     cv_calls = [c for c in llm.calls if c["schema"] == "CVStructured"]
     assert len(cv_calls) == 3
@@ -92,6 +103,7 @@ def test_run_parses_each_cv_independently_and_keeps_pii_out(env):
     for c in parsed:
         detail = client.get(f"/api/runs/{run_id}/candidates/{c['candidate_id']}", headers=HM).json()
         blob = str(detail)
+        assert len(detail["assessments"]) == 6 and detail["score"]["total_score"] == 0.0
         assert "@example.com" not in blob and "Phạm Hoàng Nam" not in blob
 
     with engine.connect() as conn:
@@ -106,3 +118,25 @@ def test_too_many_files_rejected(env):
     cv = DATA / "cv_samples" / "JD_001" / "CV_001.pdf"
     r = client.post("/api/runs", headers=HR, data={"rubric_id": rid}, files=_files(*([cv] * 11)))
     assert r.status_code == 400 and r.json()["error"]["code"] == "too_many_files"
+
+
+class QuotaLLM(FakeLLM):
+    def generate(self, schema, *a, **kw):
+        if schema.__name__ == "LLMScreeningOut":
+            from app.services.llm import LLMError
+            raise LLMError("llm_quota_exceeded", "Đã hết quota Gemini API (giới hạn lượt gọi).")
+        return super().generate(schema, *a, **kw)
+
+
+def test_screening_failure_is_visible_not_hidden(env):
+    client, _, engine = env
+    rid = _rubric(client, lock=True)
+    quota = QuotaLLM({"CVStructured": [CV_STRUCT]})
+    runs_api.execution_overrides["llm"] = quota
+    r = client.post("/api/runs", headers=HR, data={"rubric_id": rid},
+                    files=_files(DATA / "cv_samples" / "JD_001" / "CV_001.pdf"))
+    run = client.get(f"/api/runs/{r.json()['id']}", headers=HR).json()
+    c = run["candidates"][0]
+    assert c["parse_status"] == "parsed" and c["total_score"] is None
+    assert "quota" in c["screening_error"]
+    assert run["error_message"] and "chưa chấm điểm được" in run["error_message"]

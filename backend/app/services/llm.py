@@ -100,6 +100,12 @@ class GeminiLLM:
                 resp = self._client.models.generate_content(model=s.gemini_model, contents=contents, config=config)
             except Exception as exc:
                 errors.append(f"api:{type(exc).__name__}")
+                code = getattr(exc, "code", None)
+                if code == 429:  # quota / rate limit: retrying immediately only wastes time
+                    raise LLMError("llm_quota_exceeded",
+                                   "Đã hết quota Gemini API (giới hạn lượt gọi). Thử lại sau hoặc nâng cấp gói API.") from exc
+                if isinstance(code, int) and 400 <= code < 500:  # other client errors are not transient
+                    raise LLMError("llm_api_error", f"Gemini từ chối yêu cầu (HTTP {code}).") from exc
                 if attempt > s.schema_max_retry:
                     raise LLMError("llm_api_error", "Gọi Gemini thất bại.") from exc
                 time.sleep(min(2**attempt, 8))
@@ -113,7 +119,8 @@ class GeminiLLM:
                 continue
             usage = getattr(resp, "usage_metadata", None)
             return parsed, LLMCallMeta(
-                model=s.gemini_model,
+                # The configured name may be an alias; record the version Google actually served.
+                model=getattr(resp, "model_version", None) or s.gemini_model,
                 prompt_name=prompt_name,
                 prompt_version=prompt_version,
                 attempts=attempt,

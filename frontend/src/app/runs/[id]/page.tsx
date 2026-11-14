@@ -100,6 +100,8 @@ export default function RunPage() {
                 <tr>
                   <th className="py-2 pr-3">Mã ứng viên</th>
                   {ids ? <th className="py-2 pr-3">Danh tính (HR)</th> : null}
+                  <th className="py-2 pr-3 text-right">Điểm</th>
+                  <th className="py-2 pr-3">Cờ Must-have</th>
                   <th className="py-2 pr-3">Trạng thái đọc CV</th>
                   <th className="py-2 pr-3">Cảnh báo</th>
                   <th className="py-2">Trang</th>
@@ -123,6 +125,23 @@ export default function RunPage() {
                         <div className="text-xs text-muted">{ids[c.candidate_id]?.original_filename}</div>
                       </td>
                     ) : null}
+                    <td className="py-2 pr-3 text-right font-medium tabular-nums">
+                      {c.total_score === null ? "—" : c.total_score.toFixed(1)}
+                      {c.screening_error ? (
+                        <div className="max-w-56 text-left text-xs font-normal text-red-700 dark:text-red-400">Chưa chấm được: {c.screening_error}</div>
+                      ) : null}
+                    </td>
+                    <td className="py-2 pr-3">
+                      {c.total_score === null ? (
+                        <span className="text-muted">—</span>
+                      ) : c.must_have_flags.length ? (
+                        <span className="text-amber-700 dark:text-amber-400" title={c.must_have_flags.join(", ")}>
+                          ⚑ {c.must_have_flags.length} tiêu chí
+                        </span>
+                      ) : (
+                        <span className="text-muted">Không</span>
+                      )}
+                    </td>
                     <td className={`py-2 pr-3 ${PARSE_STYLE[c.parse_status]}`}>
                       {PARSE_STATUS_LABEL[c.parse_status]}
                       {c.parse_error && c.parse_status !== "parsed" ? (
@@ -151,7 +170,7 @@ export default function RunPage() {
           </div>
         )}
         <p className="mt-3 text-xs text-muted">
-          Đánh giá theo tiêu chí, bằng chứng và điểm sẽ có ở giai đoạn tiếp theo (Agent 3). AI không tự động loại hay tuyển ứng viên.
+          Điểm do Python tính theo rubric đã khóa. Bấm mã ứng viên để xem bằng chứng từng tiêu chí. Cờ Must-have hiển thị riêng, không tự động loại. So sánh và shortlist tham khảo có ở giai đoạn tiếp theo. AI không tự động loại hay tuyển ứng viên; Hiring Manager quyết định.
         </p>
       </Card>
     </div>
