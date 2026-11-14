@@ -125,7 +125,10 @@ export default function RubricPage() {
 
       <div className="rounded-lg border border-border bg-surface p-3 text-sm">
         {locked ? (
-          <>Rubric đã khóa và không thể sửa. Có thể dùng để sàng lọc CV. Muốn thay đổi, hãy tạo phiên bản mới.</>
+          <>
+            Rubric đã khóa và không thể sửa. Có thể dùng để sàng lọc CV. Muốn thay đổi, hãy tạo phiên bản mới
+            {role === "hr" ? " bằng nút “Tạo phiên bản mới” bên dưới." : <> (chuyển vai trò sang <b>HR</b> để thấy nút “Tạo phiên bản mới”).</>}
+          </>
         ) : rubric.status === "hr_reviewed" ? (
           <>HR đã rà soát. <b>Hiring Manager</b> xác nhận yêu cầu chuyên môn rồi phê duyệt và khóa. Chưa thể sàng lọc CV.</>
         ) : (
