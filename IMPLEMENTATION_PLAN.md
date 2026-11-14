@@ -565,6 +565,8 @@ Nhóm trả lời: "làm theo khuyến nghị", và yêu cầu agent tự cài m
 | CXN-14 | AI soạn nháp dữ liệu tri thức, nhóm duyệt trước khi nạp | Duyệt dữ liệu tri thức |
 | CXN-15 | Tiêu chí hậu cần/điều kiện được gắn `eligibility_or_logistics`, mặc định không tính điểm, HR/HM quyết định | — |
 
+**Model đã chốt sau smoke test (14/11/2026):** `GEMINI_MODEL=gemini-3.5-flash`, `GEMINI_EMBEDDING_MODEL=gemini-embedding-001` (768 chiều). Lý do: tại thời điểm test, `gemini-3.8-flash` trả lỗi 503 (quá tải), còn `gemini-2.5-flash` đã ngừng cấp cho người dùng mới. Agent 1 chạy thật trên JD_001 mất khoảng 44 giây.
+
 **Môi trường dev hiện tại** (khi chưa có Docker): PostgreSQL chạy từ `%USERPROFILE%\recruit-pg`, dữ liệu ở `%USERPROFILE%\recruit-pgdata`, cổng 5432, các DB `recruit` và `recruit_test`. Docker Compose vẫn là mục tiêu bàn giao (F39).
 
 > **Nguyên tắc xuyên suốt:** AI đề xuất – hệ thống kiểm chứng – con người quyết định.
