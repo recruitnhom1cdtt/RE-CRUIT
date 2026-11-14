@@ -121,7 +121,7 @@ def build_graph(deps: WorkflowDeps, checkpointer: Any | None = None):
         cvs = state.get("cv_inputs") or []
         if not cvs:
             return "copilot"
-        return [Send("cv_branch", {"rubric_id": state["rubric_id"], "cv": cv}) for cv in cvs]
+        return [Send("cv_branch", {"rubric_id": state["rubric_id"], "run_id": state.get("run_id"), "cv": cv}) for cv in cvs]
 
     g.add_conditional_edges("screening_gate", fan_out, ["cv_branch", "copilot", END])
     g.add_edge("cv_branch", "copilot")

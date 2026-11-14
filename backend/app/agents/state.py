@@ -4,9 +4,10 @@ import operator
 from typing import Annotated, Any, TypedDict
 
 
-class CVInput(TypedDict):
+class CVInput(TypedDict, total=False):
     file_path: str
-    file_type: str  # "pdf" | "docx"
+    file_type: str  # "pdf" | "docx" | other (rejected by validation)
+    original_filename: str
     candidate_id: str | None
 
 
@@ -27,6 +28,7 @@ class WorkflowState(TypedDict, total=False):
     rubric_proposal: dict[str, Any] | None
     llm_calls: Annotated[list[dict[str, Any]], operator.add]
     rubric_id: int | None
+    run_id: int | None
     rubric_status: str | None
     stop_reason: str | None
     cv_inputs: list[CVInput]
@@ -41,5 +43,6 @@ class CVBranchState(TypedDict, total=False):
     """State for one CV branch. Errors stay inside the branch (one bad CV never crashes the run)."""
 
     rubric_id: int
+    run_id: int | None
     cv: CVInput
     candidate: CandidateResult

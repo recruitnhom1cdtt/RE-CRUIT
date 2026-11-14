@@ -10,7 +10,12 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 > - Data contract, schema PostgreSQL + pgvector, khung workflow LangGraph có điểm dừng chờ duyệt.
 > - Phần đọc PDF/DOCX và chuẩn hóa văn bản ở mức cơ bản.
 >
-> **Chưa có**: Agent 2 (ẩn danh PII, cấu trúc CV), Agent 3 (screening, evidence validator, scoring), Agent 4 (so sánh, Radar, câu hỏi phỏng vấn), RAG, Langfuse. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+> - **Giai đoạn 3 – CV Parsing & Privacy:**
+>   - HR tải tối đa 10 CV (PDF/DOCX) với một rubric đã khóa. Mỗi CV được xử lý độc lập, một CV lỗi không làm hỏng cả lượt.
+>   - Trạng thái đọc CV: `parsed` / `needs_ocr` / `parse_failed` / `unreadable_file`, kèm cảnh báo nhiều cột hoặc nghi prompt injection.
+>   - Thông tin cá nhân được tách bằng luật cố định **trước** khi gửi Gemini, và gán mã `CAND-xxx`. Chỉ HR xem được bảng ánh xạ danh tính, mỗi lần xem đều ghi audit.
+>
+> **Chưa có**: Agent 3 (screening, evidence validator, scoring), Agent 4 (so sánh, Radar, câu hỏi phỏng vấn), RAG, Langfuse. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Cấu trúc
 

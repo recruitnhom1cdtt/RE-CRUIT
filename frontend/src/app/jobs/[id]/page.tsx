@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { RunLauncher } from "@/components/RunLauncher";
 import { Button, Card, ErrorText, StatusBadge } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
@@ -75,6 +76,8 @@ export default function JobDetailPage() {
           </ul>
         )}
       </Card>
+
+      <RunLauncher jobId={job.id} rubrics={rubrics} />
 
       <Card title="Nội dung JD đã trích xuất">
         <pre className="max-h-96 overflow-auto whitespace-pre-wrap text-sm leading-relaxed">{job.raw_text}</pre>

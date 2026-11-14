@@ -1,0 +1,108 @@
+"""Phase 3 through the API: locked-rubric gate, per-CV isolation, PII never reaches the LLM,
+HR-only identity mapping."""
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.orm import sessionmaker
+
+from app.api import runs as runs_api
+from app.core.config import get_settings
+from app.services.llm import set_llm
+from tests.conftest import DATA
+from tests.fakes import JD_ANALYSIS, RUBRIC_PROPOSAL, FakeLLM
+
+HR = {"X-Role": "hr"}
+HM = {"X-Role": "hiring_manager"}
+CV_STRUCT = {"experience": [{"title": "Đồ án", "kind": "course_project", "bullets": ["Viết User Story"]}], "skills": ["Excel"]}
+
+
+@pytest.fixture
+def env(api_client, test_engine, tmp_path, monkeypatch):
+    llm = FakeLLM({"JDAnalysis": [JD_ANALYSIS], "LLMRubricProposal": [RUBRIC_PROPOSAL], "CVStructured": [CV_STRUCT]})
+    set_llm(llm)
+    monkeypatch.setattr(get_settings(), "upload_dir", tmp_path)
+    runs_api.execution_overrides.update(llm=llm, session_factory=sessionmaker(bind=test_engine, expire_on_commit=False))
+    yield api_client, llm, test_engine
+    runs_api.execution_overrides.clear()
+    set_llm(None)
+
+
+def _rubric(client, lock: bool) -> int:
+    jd = (DATA / "jd_samples" / "JD_001.docx").read_bytes()
+    job = client.post("/api/jobs", headers=HR, files={"file": ("JD_001.docx", jd)}).json()
+    rid = client.post(f"/api/jobs/{job['id']}/analyze", headers=HR).json()["rubric"]["id"]
+    if lock:
+        client.post(f"/api/rubrics/{rid}/hr-review", headers=HR)
+        assert client.post(f"/api/rubrics/{rid}/approve", headers=HM).json()["status"] == "approved_locked"
+    return rid
+
+
+def _files(*paths):
+    return [("files", (p.name, p.read_bytes())) for p in paths]
+
+
+def test_run_rejected_when_rubric_not_locked(env):
+    client, _, _ = env
+    rid = _rubric(client, lock=False)
+    r = client.post("/api/runs", headers=HR, data={"rubric_id": rid},
+                    files=_files(DATA / "cv_samples" / "JD_001" / "CV_001.pdf"))
+    assert r.status_code == 409 and r.json()["error"]["code"] == "rubric_not_locked"
+
+
+def test_only_hr_starts_runs(env):
+    client, _, _ = env
+    rid = _rubric(client, lock=True)
+    r = client.post("/api/runs", headers=HM, data={"rubric_id": rid}, files=_files(DATA / "cv_samples" / "JD_001" / "CV_001.pdf"))
+    assert r.status_code == 403
+
+
+def test_run_parses_each_cv_independently_and_keeps_pii_out(env):
+    client, llm, engine = env
+    rid = _rubric(client, lock=True)
+    paths = [DATA / "cv_samples" / "JD_001" / "CV_001.pdf", DATA / "cv_samples" / "JD_003" / "CV_003.pdf",
+             DATA / "edge_cases" / "corrupt.pdf", DATA / "edge_cases" / "scanned.pdf",
+             DATA / "edge_cases" / "prompt_injection.pdf"]
+    r = client.post("/api/runs", headers=HR, data={"rubric_id": rid}, files=_files(*paths))
+    assert r.status_code == 200, r.text
+    run_id = r.json()["id"]
+
+    run = client.get(f"/api/runs/{run_id}", headers=HM).json()  # background task already ran in TestClient
+    assert run["status"] == "completed"
+    statuses = sorted(c["parse_status"] for c in run["candidates"])
+    assert statuses == ["needs_ocr", "parse_failed", "parsed", "parsed", "parsed"]
+    assert all(c["candidate_id"].startswith("CAND-") for c in run["candidates"])
+    inj = [c for c in run["candidates"] if "injection_suspected" in c["parse_warnings"]]
+    assert len(inj) == 1
+
+    # Only the 3 parsed CVs reached the LLM, and none of their PII did.
+    cv_calls = [c for c in llm.calls if c["schema"] == "CVStructured"]
+    assert len(cv_calls) == 3
+    sent = "\n".join(d.content for c in cv_calls for d in c["documents"])
+    for pii in ("hoangnam.demo@example.com", "Phạm Hoàng Nam", "0900 111 222", "Đặng Ngọc Anh",
+                "12/03/2004", "022204000111", "Hải Phòng"):
+        assert pii not in sent
+
+    # Identity mapping: HR yes, Hiring Manager no
+    assert client.get(f"/api/runs/{run_id}/identities", headers=HM).status_code == 403
+    ids = client.get(f"/api/runs/{run_id}/identities", headers=HR).json()
+    assert {"Phạm Hoàng Nam", "Đặng Ngọc Anh"} <= {i["full_name"] for i in ids}
+
+    # Candidate detail (visible to HM) is redacted
+    parsed = [c for c in run["candidates"] if c["parse_status"] == "parsed"]
+    for c in parsed:
+        detail = client.get(f"/api/runs/{run_id}/candidates/{c['candidate_id']}", headers=HM).json()
+        blob = str(detail)
+        assert "@example.com" not in blob and "Phạm Hoàng Nam" not in blob
+
+    with engine.connect() as conn:
+        audited = conn.execute(text("SELECT count(*) FROM audit_events WHERE action='pii_mapping_viewed' AND entity_id=:r"),
+                               {"r": str(run_id)}).scalar()
+    assert audited == 1
+
+
+def test_too_many_files_rejected(env):
+    client, _, _ = env
+    rid = _rubric(client, lock=True)
+    cv = DATA / "cv_samples" / "JD_001" / "CV_001.pdf"
+    r = client.post("/api/runs", headers=HR, data={"rubric_id": rid}, files=_files(*([cv] * 11)))
+    assert r.status_code == 400 and r.json()["error"]["code"] == "too_many_files"

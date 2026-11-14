@@ -78,3 +78,84 @@ export type JobSummary = {
 };
 
 export type JobDetail = JobSummary & { raw_text: string; analysis: Record<string, unknown> | null };
+
+export type ParseStatus = "parsed" | "needs_ocr" | "parse_failed" | "unreadable_file";
+export type RunStatus = "pending" | "running" | "completed" | "failed" | "stopped";
+
+export const PARSE_STATUS_LABEL: Record<ParseStatus, string> = {
+  parsed: "Đọc thành công",
+  needs_ocr: "CV dạng ảnh – cần OCR",
+  parse_failed: "Lỗi đọc file",
+  unreadable_file: "File không hợp lệ",
+};
+
+export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
+  pending: "Đang chờ",
+  running: "Đang xử lý",
+  completed: "Hoàn tất",
+  failed: "Lỗi",
+  stopped: "Đã dừng",
+};
+
+export const WARNING_LABEL: Record<string, string> = {
+  multi_column_suspected: "Nghi bố cục nhiều cột",
+  needs_review: "Cần HR kiểm tra",
+  pii_redaction_uncertain: "Ẩn danh có thể chưa đầy đủ",
+  injection_suspected: "Nghi chứa chỉ dẫn giả mạo",
+};
+
+export const PARSE_ERROR_LABEL: Record<string, string> = {
+  empty_file: "File rỗng",
+  file_too_large: "File vượt quá 10 MB",
+  unsupported_or_mismatched_type: "Không phải PDF/DOCX hoặc đuôi file không khớp nội dung",
+  too_many_pages: "Vượt quá 10 trang",
+  encrypted_pdf: "PDF có mật khẩu",
+  no_text_layer: "Không có lớp văn bản (CV scan)",
+  no_pages: "PDF hỏng cấu trúc",
+  pdf_open_failed: "Không mở được PDF",
+  docx_open_failed: "Không mở được DOCX",
+};
+
+export type RunCandidate = {
+  candidate_id: string;
+  file_type: string;
+  page_count: number | null;
+  parse_status: ParseStatus;
+  parse_warnings: string[];
+  parse_error: string | null;
+  structured_summary: { experience: number; skills: number } | null;
+};
+
+export type Run = {
+  id: number;
+  job_id: number;
+  rubric_id: number;
+  status: RunStatus;
+  model_name: string | null;
+  error_message: string | null;
+  created_at: string;
+  finished_at: string | null;
+  candidates: RunCandidate[];
+};
+
+export type RunRef = { id: number; job_id: number; rubric_id: number; status: RunStatus; created_at: string };
+
+export type Identity = { candidate_id: string; original_filename: string | null; full_name: string | null; email: string | null; phone: string | null };
+
+export type CVSegment = { segment_id: string; page: number | null; paragraph: number | null; text: string };
+
+export type CandidateDetail = {
+  candidate_id: string;
+  parse_status: ParseStatus;
+  parse_warnings: string[];
+  page_count: number | null;
+  segments: CVSegment[];
+  structured: {
+    education: { degree_or_major: string | null; period: string | null; details: string[] }[];
+    experience: { title: string; kind: string; period: string | null; bullets: string[]; segment_ids: string[] }[];
+    skills: string[];
+    certifications: string[];
+    languages: string[];
+  } | null;
+  injection_suspected: boolean;
+};

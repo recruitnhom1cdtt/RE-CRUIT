@@ -68,8 +68,8 @@ def _parse_pdf(data: bytes, max_pages: int) -> ParseResult:
         return ParseResult(status=ParseStatus.parse_failed, error_message="pdf_open_failed")
     if doc.needs_pass:
         return ParseResult(status=ParseStatus.unreadable_file, error_message="encrypted_pdf")
-    if doc.page_count == 0:
-        return ParseResult(status=ParseStatus.unreadable_file, error_message="no_pages")
+    if doc.page_count == 0:  # opened leniently but structurally broken
+        return ParseResult(status=ParseStatus.parse_failed, error_message="no_pages")
     if doc.page_count > max_pages:
         return ParseResult(status=ParseStatus.unreadable_file, page_count=doc.page_count, error_message="too_many_pages")
 

@@ -1,0 +1,64 @@
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.errors import AppError
+from app.core.roles import Role, current_role, require_role
+from app.db.models import ScreeningRun
+from app.db.session import get_db
+from app.services import runs
+
+router = APIRouter(prefix="/api/runs", tags=["runs"])
+
+DB = Annotated[Session, Depends(get_db)]
+
+# Test hook: lets tests point background execution at the test database / fake LLM.
+execution_overrides: dict = {}
+
+
+def _get_run(db: Session, run_id: int) -> ScreeningRun:
+    run = db.get(ScreeningRun, run_id)
+    if run is None:
+        raise AppError("run_not_found", "Không tìm thấy lượt sàng lọc.", 404)
+    return run
+
+
+@router.post("")
+async def create_run(
+    db: DB,
+    background: BackgroundTasks,
+    rubric_id: Annotated[int, Form()],
+    files: Annotated[list[UploadFile], File()],
+    _: Annotated[Role, Depends(require_role(Role.hr))],
+):
+    payload = [(f.filename or "cv", await f.read()) for f in files]
+    run, cv_inputs = runs.create_run(db, rubric_id, payload)
+    background.add_task(runs.execute_run, run.id, cv_inputs, **execution_overrides)
+    return runs.serialize_run(db, run)
+
+
+@router.get("")
+def list_runs(db: DB, _: Annotated[Role, Depends(current_role)], job_id: int | None = None):
+    q = select(ScreeningRun).order_by(ScreeningRun.id.desc())
+    if job_id is not None:
+        q = q.where(ScreeningRun.job_id == job_id)
+    return [{"id": r.id, "job_id": r.job_id, "rubric_id": r.rubric_id, "status": r.status.value,
+             "created_at": r.created_at} for r in db.execute(q).scalars()]
+
+
+@router.get("/{run_id}")
+def get_run(run_id: int, db: DB, _: Annotated[Role, Depends(current_role)]):
+    return runs.serialize_run(db, _get_run(db, run_id))
+
+
+@router.get("/{run_id}/candidates/{candidate_id}")
+def get_candidate(run_id: int, candidate_id: str, db: DB, _: Annotated[Role, Depends(current_role)]):
+    return runs.candidate_detail(db, run_id, candidate_id)
+
+
+@router.get("/{run_id}/identities")
+def get_identities(run_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    _get_run(db, run_id)
+    return runs.identities(db, run_id, role)
