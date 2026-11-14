@@ -133,3 +133,23 @@ def test_omitted_criterion_is_retried_then_missing():
     llm = ScriptedLLM(rounds, lambda q: "supports")
     a = _by_id(screen_candidate(llm, "CAND-001", 1, CRITERIA, GROUPS, SEGS))["C04"]
     assert a.status is S.missing and a.downgraded and a.attempts == 3
+
+
+def test_verdicts_for_unsent_items_are_ignored():
+    """Regression: a verifier 'supports' answer for a quote that does not exist in the CV
+    (never sent for verification) must not turn the criterion into supported."""
+
+    class HallucinatingVerifier(ScriptedLLM):
+        def generate(self, schema, system_instruction, task, documents, prompt_name, prompt_version):
+            if schema is LLMVerifyOut:
+                self.verify_calls += 1
+                ids = [f"C0{i}#0" for i in range(1, 5)]  # answers for everything, sent or not
+                return LLMVerifyOut.model_validate({"verdicts": [{"item_id": i, "support": "supports"} for i in ids]}), \
+                    LLMCallMeta("fake", prompt_name, prompt_version, 1, 0)
+            return super().generate(schema, system_instruction, task, documents, prompt_name, prompt_version)
+
+    rounds = [[j("C01", "supported", "viết 18 User Story"), j("C02", "supported", "Không có câu này trong CV"),
+               j("C03", "missing"), j("C04", "missing")]] + [[j("C02", "supported", "Không có câu này trong CV")]] * 2
+    a = _by_id(screen_candidate(HallucinatingVerifier(rounds, None), "CAND-001", 1, CRITERIA, GROUPS, SEGS))
+    assert a["C01"].status is S.supported
+    assert a["C02"].status is S.missing and a["C02"].downgraded

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { Comparison } from "@/components/Comparison";
 import { Button, Card, ErrorText } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
@@ -170,9 +171,11 @@ export default function RunPage() {
           </div>
         )}
         <p className="mt-3 text-xs text-muted">
-          Điểm do Python tính theo rubric đã khóa. Bấm mã ứng viên để xem bằng chứng từng tiêu chí. Cờ Must-have hiển thị riêng, không tự động loại. So sánh và shortlist tham khảo có ở giai đoạn tiếp theo. AI không tự động loại hay tuyển ứng viên; Hiring Manager quyết định.
+          Điểm do Python tính theo rubric đã khóa. Bấm mã ứng viên để xem bằng chứng từng tiêu chí. Cờ Must-have hiển thị riêng, không tự động loại. AI không tự động loại hay tuyển ứng viên; Hiring Manager quyết định.
         </p>
       </Card>
+
+      {!busy && run.candidates.some((c) => c.total_score !== null) ? <Comparison runId={run.id} /> : null}
     </div>
   );
 }

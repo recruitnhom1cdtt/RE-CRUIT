@@ -164,8 +164,21 @@ def _deps(llm: StructuredLLM | None, session_factory=SessionLocal, rubric_data=N
         return {**parsed, "score": outcome.score.model_dump(),
                 "assessments": [a.model_dump(mode="json") for a in outcome.assessments]}
 
+    def build_copilot(state):
+        # Agent 4: comparison/radar are computed on read (deterministic); questions need one LLM call.
+        from app.services import results
+        if not any(c.get("score") for c in state.get("candidates", [])):
+            return {}
+        try:
+            with session_factory() as db:
+                n = results.run_copilot(db, llm, state["run_id"])
+            return {"questions": [{"count": n}]}
+        except Exception as exc:
+            message = str(exc) if isinstance(exc, LLMError) else type(exc).__name__
+            return {"questions": [{"error": f"Chưa sinh được câu hỏi phỏng vấn: {message}"}]}
+
     return WorkflowDeps(get_rubric_status=get_status, parse_cv=parse_cv, screen_cv=screen_cv,
-                        build_copilot=lambda state: {})
+                        build_copilot=build_copilot)
 
 
 def execute_run(run_id: int, cv_inputs: list[dict], llm: StructuredLLM | None = None,
@@ -186,16 +199,20 @@ def execute_run(run_id: int, cv_inputs: list[dict], llm: StructuredLLM | None = 
                            {"configurable": {"thread_id": thread_id}, "max_concurrency": get_settings().max_parallel_cvs})
         status = RunStatus.stopped if out.get("stop_reason") else RunStatus.completed
         error = out.get("stop_reason")
+        q_err = next((q["error"] for q in out.get("questions") or [] if "error" in q), None)
         failed = [c for c in out.get("candidates", []) if c.get("parse_status") == "parsed" and c.get("score") is None]
         if failed and not error:
             reason = failed[0].get("error") or "lỗi không xác định"
             error = f"{len(failed)} CV đọc được nhưng chưa chấm điểm được: {reason}"
+        if q_err:
+            error = f"{error} | {q_err}" if error else q_err
     except Exception as exc:
         status, error = RunStatus.failed, f"{type(exc).__name__}: {str(exc)[:300]}"
     with session_factory() as db:
         run = db.get(ScreeningRun, run_id)
         run.status, run.error_message, run.finished_at = status, error, _now()
-        run.prompt_versions = {"structure_cv": "v1", "screen_cv": "v1", "verify_support": "v1"}
+        run.prompt_versions = {"structure_cv": "v1", "screen_cv": "v1", "verify_support": "v1",
+                              "interview_questions": "v1"}
         db.commit()
 
 

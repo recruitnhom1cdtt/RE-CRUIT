@@ -140,3 +140,29 @@ def test_screening_failure_is_visible_not_hidden(env):
     assert c["parse_status"] == "parsed" and c["total_score"] is None
     assert "quota" in c["screening_error"]
     assert run["error_message"] and "chưa chấm điểm được" in run["error_message"]
+
+
+def test_results_radar_and_questions_endpoints(env):
+    client, llm, _ = env
+    rid = _rubric(client, lock=True)
+    llm.responses["LLMScreeningOut"] = [{"judgements": [
+        {"criterion_id": "C01", "status": "supported", "quotes": [{"quote": "18 User Story"}], "rationale": "x"},
+        *[{"criterion_id": f"C0{i}", "status": "missing", "quotes": [], "rationale": "x"} for i in range(2, 7)]]}]
+    llm.responses["LLMVerifyOut"] = [{"verdicts": [{"item_id": "C01#0", "support": "supports", "reason": "ok"}]}]
+    llm.responses["LLMQuestionsOut"] = [{"candidates": [{"candidate_id": "PLACEHOLDER", "questions": []}]}]
+    paths = [DATA / "cv_samples" / "JD_001" / "CV_001.pdf", DATA / "cv_samples" / "JD_001" / "CV_002.pdf"]
+    run_id = client.post("/api/runs", headers=HR, data={"rubric_id": rid}, files=_files(*paths)).json()["id"]
+
+    res = client.get(f"/api/runs/{run_id}/results", headers=HM).json()
+    assert len(res["rows"]) == 2 and res["rows"][0]["rank"] == 1
+    top = res["rows"][0]
+    assert top["total_score"] > 0  # CV_001 contains "18 User Story" -> C01 supported
+    assert "Hiring Manager quyết định" in res["notice"]
+    ids = ",".join(r["candidate_id"] for r in res["rows"])
+    radar = client.get(f"/api/runs/{run_id}/radar", headers=HM, params={"ids": ids}).json()
+    assert radar["axes"] == res["competency_groups"] and len(radar["series"]) == 2
+    many = ",".join([res["rows"][0]["candidate_id"]] * 4)
+    assert client.get(f"/api/runs/{run_id}/radar", headers=HM, params={"ids": many}).status_code == 400
+    q = client.get(f"/api/runs/{run_id}/candidates/{top['candidate_id']}/questions", headers=HM).json()
+    assert q == {"questions": [], "rejected": []}  # placeholder candidate id ignored by Copilot
+    assert any(c["schema"] == "LLMQuestionsOut" for c in llm.calls)

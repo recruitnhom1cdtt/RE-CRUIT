@@ -4,8 +4,8 @@ Tools are plain Python functions with typed input schemas. The workflow (not the
 to call them; `call()` validates the input, executes, records a call log entry, and turns any
 failure into a controlled `ToolError`. The model never executes code or touches the DB directly.
 
-Registered: parse_document, validate_evidence, calculate_score, retrieve_knowledge (P1 stub).
-build_comparison and generate_radar_data are added with Agent 4.
+Registered: parse_document, validate_evidence, calculate_score, build_comparison,
+generate_radar_data, retrieve_knowledge (P1 stub until the knowledge base is loaded).
 """
 
 import time
@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.schemas.common import KnowledgeSource, RequirementStatus
 from app.schemas.cv import CVSegment
-from app.services import documents, scoring, validator
+from app.services import comparison, documents, scoring, validator
 
 
 class ToolError(Exception):
@@ -46,6 +46,16 @@ class CalculateScoreIn(_In):
     criteria: list[Any]
     competency_groups: list[str]
     statuses: dict[str, RequirementStatus]
+
+
+class BuildComparisonIn(_In):
+    candidates: list[Any]
+    criteria: list[Any]
+
+
+class GenerateRadarIn(_In):
+    candidates: list[Any]
+    competency_groups: list[str]
 
 
 class RetrieveKnowledgeIn(_In):
@@ -79,6 +89,9 @@ REGISTRY: dict[str, Tool] = {
         Tool("calculate_score", CalculateScoreIn,
              lambda i: scoring.calculate_score(i.candidate_id, i.rubric_id, i.criteria, i.competency_groups, i.statuses)),
         Tool("retrieve_knowledge", RetrieveKnowledgeIn, _retrieve_knowledge),
+        Tool("build_comparison", BuildComparisonIn, lambda i: comparison.build_comparison(i.candidates, i.criteria)),
+        Tool("generate_radar_data", GenerateRadarIn,
+             lambda i: comparison.generate_radar_data(i.candidates, i.competency_groups)),
     ]
 }
 

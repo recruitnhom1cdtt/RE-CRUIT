@@ -211,6 +211,10 @@ def screen_candidate(
         verdicts, vmeta = _ask_verifier(llm, verify_items)
         if vmeta:
             metas.append(vmeta)
+        # Accept verdicts ONLY for items we actually sent (quote exists, not rejected by rules).
+        # A verifier answer for any other id (e.g. hallucinated) is ignored.
+        sent_ids = {i["item_id"] for i in verify_items}
+        verdicts = {k: v for k, v in verdicts.items() if k in sent_ids}
 
         feedback = {}
         for cid in pending:

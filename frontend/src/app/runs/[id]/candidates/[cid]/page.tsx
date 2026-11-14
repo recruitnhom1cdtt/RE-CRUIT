@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { EvidenceBreakdown, ScoreSummary } from "@/components/EvidenceBreakdown";
+import { InterviewQuestions } from "@/components/InterviewQuestions";
 import { Card, ErrorText } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
@@ -45,6 +46,7 @@ export default function CandidatePage() {
           <Card title="Đánh giá theo tiêu chí">
             <EvidenceBreakdown assessments={c.assessments} />
           </Card>
+          <InterviewQuestions runId={id} candidateId={cid} assessments={c.assessments} />
         </>
       ) : c.parse_status === "parsed" ? (
         <p className="text-sm text-muted">Chưa có kết quả đánh giá cho ứng viên này.</p>

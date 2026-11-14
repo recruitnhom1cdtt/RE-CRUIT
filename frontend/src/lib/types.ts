@@ -216,3 +216,31 @@ export type CandidateScore = {
   must_have_flags: string[];
   scoring_version: string;
 };
+
+export type ComparisonCell = { criterion_id: string; status: RequirementStatus; weight_normalized: number; contribution: number };
+export type ComparisonRow = {
+  candidate_id: string;
+  rank: number;
+  total_score: number;
+  must_have_flags: string[];
+  gaps: string[];
+  explanation: string;
+  cells: ComparisonCell[];
+};
+export type RunResults = {
+  run_id: number;
+  rubric_id: number;
+  competency_groups: string[];
+  criteria: { criterion_id: string; name: string; priority: Priority; weight_normalized: number; competency_group: string }[];
+  rows: ComparisonRow[];
+  group_scores: Record<string, Record<string, number>>;
+  notice: string;
+};
+export type InterviewQuestion = {
+  criterion_id: string;
+  question: string;
+  purpose: string | null;
+  question_bank_ref: string | null;
+  guardrail_reason: string | null;
+};
+export type QuestionsResponse = { questions: InterviewQuestion[]; rejected: InterviewQuestion[] };

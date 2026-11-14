@@ -8,7 +8,7 @@ from app.core.errors import AppError
 from app.core.roles import Role, current_role, require_role
 from app.db.models import ScreeningRun
 from app.db.session import get_db
-from app.services import runs
+from app.services import results, runs
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 
@@ -62,3 +62,18 @@ def get_candidate(run_id: int, candidate_id: str, db: DB, _: Annotated[Role, Dep
 def get_identities(run_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
     _get_run(db, run_id)
     return runs.identities(db, run_id, role)
+
+
+@router.get("/{run_id}/results")
+def get_results(run_id: int, db: DB, _: Annotated[Role, Depends(current_role)]):
+    return results.comparison_view(db, run_id)
+
+
+@router.get("/{run_id}/radar")
+def get_radar(run_id: int, ids: str, db: DB, _: Annotated[Role, Depends(current_role)]):
+    return results.radar_view(db, run_id, [i.strip() for i in ids.split(",") if i.strip()])
+
+
+@router.get("/{run_id}/candidates/{candidate_id}/questions")
+def get_questions(run_id: int, candidate_id: str, db: DB, _: Annotated[Role, Depends(current_role)]):
+    return results.questions_view(db, run_id, candidate_id)

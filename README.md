@@ -21,7 +21,12 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 >   - Đánh giá lại tối đa 2 lần, sau đó hạ trạng thái. Python tính điểm và cờ Must-have.
 >   - Trang bằng chứng theo tiêu chí. Lỗi chấm điểm (ví dụ hết quota) hiển thị rõ cho HR.
 >
-> **Chưa có**: Agent 4 (so sánh, Radar, câu hỏi phỏng vấn), RAG, Langfuse. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+> - **Giai đoạn 5 – Agent 4 (code xong, mới kiểm tra bằng LLM giả, CHƯA chạy thật):**
+>   - Shortlist tham khảo xếp theo điểm, kèm giải thích dựng từ dữ liệu, không có ngưỡng loại.
+>   - Radar Chart theo nhóm năng lực (tối đa 3 ứng viên, có bảng số liệu) và bảng so sánh theo tiêu chí.
+>   - Interview Copilot: 1 lượt gọi Gemini cho cả lượt sàng lọc. Output Guardrail loại câu hỏi phân biệt đối xử hoặc không gắn tiêu chí chưa được chứng minh.
+>
+> **Chưa có**: RAG (Skill Dictionary, Competency Framework, Interview Question Bank), Langfuse. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Cấu trúc
 

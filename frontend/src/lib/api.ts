@@ -24,7 +24,7 @@ export async function api<T>(path: string, role: Role, init: RequestInit = {}): 
     } catch {
       /* non-JSON error */
     }
-    throw new ApiError(res.status, body?.error.code ?? "http_error", body?.error.message ?? `Lỗi ${res.status}`, body?.error.details);
+    throw new ApiError(res.status, body?.error?.code ?? "http_error", body?.error?.message ?? `Lỗi ${res.status}`, body?.error?.details);
   }
   return (await res.json()) as T;
 }
