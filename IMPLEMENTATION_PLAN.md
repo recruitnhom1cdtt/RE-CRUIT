@@ -549,7 +549,7 @@ Nhóm trả lời: "làm theo khuyến nghị", và yêu cầu agent tự cài m
 
 | ID | Quyết định đã chốt | Việc con người còn phải làm |
 |---|---|---|
-| CXN-1 | Demo dùng JD_001. Bổ sung 2 CV tổng hợp cho JD_001 | **Nhóm viết 2 CV** (`data/cv_samples/JD_001/CV_004.pdf`, `CV_005.pdf`). Trong lúc chờ, demo chạy với 3 CV |
+| CXN-1 | Demo dùng JD_001. Bổ sung 2 CV tổng hợp cho JD_001. Cập nhật 14/11: theo yêu cầu người dùng, agent đã sinh `CV_004.pdf` và `CV_005.pdf` (PII giả, script `scripts/make_demo_cvs.py`). Hai CV này chỉ dùng cho demo, không dùng cho benchmark | Nhóm đọc qua 2 CV mới |
 | CXN-2 | Benchmark gồm 6 cặp của JD_002 và JD_003, cộng các edge case | **Nhóm chỉ định** người gán nhãn chính và người rà soát thứ hai |
 | CXN-3 | 9 CV được coi là dữ liệu tổng hợp, được commit và gửi văn bản đã ẩn danh tới Gemini | — |
 | CXN-4 | Agent sinh fixture parsing. Nội dung CV prompt injection cần nhóm duyệt | Duyệt fixture injection |

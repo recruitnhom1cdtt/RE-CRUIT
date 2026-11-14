@@ -16,8 +16,10 @@ cvs:
   - {file: cv_samples/JD_001/CV_001.pdf, jd: JD_001, split: demo, language: vi, notes: dense quantified evidence}
   - {file: cv_samples/JD_001/CV_002.pdf, jd: JD_001, split: demo, language: vi, notes: skill list + aspiration statements ("mong muốn được học")}
   - {file: cv_samples/JD_001/CV_003.pdf, jd: JD_001, split: demo, language: vi, notes: off-domain (marketing); Figma used for graphic design}
-  - {file: cv_samples/JD_001/CV_004.pdf, jd: JD_001, split: demo, status: pending_team, notes: to be written by team}
-  - {file: cv_samples/JD_001/CV_005.pdf, jd: JD_001, split: demo, status: pending_team, notes: to be written by team}
+  # CV_004/005: AI-generated synthetic demo CVs (scripts/make_demo_cvs.py), fake PII. Demo only,
+  # never used as benchmark or ground truth. Pending team review.
+  - {file: cv_samples/JD_001/CV_004.pdf, jd: JD_001, split: demo, language: vi, origin: ai_generated, review: pending_team, notes: strong DB/ERD/SQL + dev internship; little BA documentation}
+  - {file: cv_samples/JD_001/CV_005.pdf, jd: JD_001, split: demo, language: vi, origin: ai_generated, review: pending_team, notes: HR-domain internship (timekeeping/payroll/insurance) + Excel; vague course-project contribution; no diagram tools}
 
   # ---- Benchmark set (CXN-2): 6 JD-CV cases, separate from demo; do NOT tune prompts on these ----
   - {file: cv_samples/JD_002/CV_001.pdf, jd: JD_002, split: benchmark, case_id: B01, language: vi}

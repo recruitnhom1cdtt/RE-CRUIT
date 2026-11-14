@@ -54,4 +54,4 @@ MVP **không có đăng nhập**. Vai trò (HR / Hiring Manager) được chọn
 
 - Docker Compose chưa được chạy thử.
 - Chưa cấu hình Gemini nên mọi chức năng AI chưa hoạt động.
-- Dữ liệu demo JD_001 hiện có 3/5 CV; 2 CV còn lại do nhóm bổ sung.
+- CV_004 và CV_005 của JD_001 là CV tổng hợp do AI sinh (PII giả), chỉ dùng cho demo, đang chờ nhóm rà soát.
