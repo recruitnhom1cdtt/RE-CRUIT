@@ -5,7 +5,7 @@ to call them; `call()` validates the input, executes, records a call log entry, 
 failure into a controlled `ToolError`. The model never executes code or touches the DB directly.
 
 Registered: parse_document, validate_evidence, calculate_score, build_comparison,
-generate_radar_data, retrieve_knowledge (P1 stub until the knowledge base is loaded).
+generate_radar_data, retrieve_knowledge (empty until the reviewed knowledge base is ingested).
 """
 
 import time
@@ -70,8 +70,9 @@ def _validate_evidence(i: ValidateEvidenceIn) -> dict:
     return {"check": chk, "rule_support": rule, "rule_reason": reason}
 
 
-def _retrieve_knowledge(_: RetrieveKnowledgeIn) -> list[dict]:
-    return []  # P1 (F05/F22): returns [] until the knowledge base is loaded
+def _retrieve_knowledge(i: RetrieveKnowledgeIn) -> list[dict]:
+    from app.rag.knowledge import retrieve  # returns [] until the knowledge base is ingested
+    return retrieve(i.query, i.source, i.k)
 
 
 @dataclass
@@ -94,6 +95,14 @@ REGISTRY: dict[str, Tool] = {
              lambda i: comparison.generate_radar_data(i.candidates, i.competency_groups)),
     ]
 }
+
+def call_optional(name: str, default: Any, **kwargs: Any) -> Any:
+    """For enrichment tools (e.g. retrieval): a failure must not break the main workflow."""
+    try:
+        return call(name, **kwargs)
+    except ToolError:
+        return default
+
 
 # Lightweight call log (Langfuse will consume this in F31). No document content is logged.
 CALL_LOG: list[dict] = []

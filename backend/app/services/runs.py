@@ -139,7 +139,8 @@ def _deps(llm: StructuredLLM | None, session_factory=SessionLocal, rubric_data=N
     def parse_cv(branch):
         cv = branch["cv"]
         data = Path(cv["file_path"]).read_bytes()
-        outcome = process_cv(llm, cv.get("original_filename") or cv["file_path"], data)
+        structuring_llm = llm if get_settings().structure_cv_enabled else None
+        outcome = process_cv(structuring_llm, cv.get("original_filename") or cv["file_path"], data)
         with session_factory() as db:
             cid = _persist_candidate(db, branch["run_id"], cv, data, outcome)
         return {"candidate_id": cid, "parse_status": outcome.parse.status.value,

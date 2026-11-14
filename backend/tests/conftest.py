@@ -47,6 +47,10 @@ def api_client(test_engine):
         finally:
             db.close()
 
+    from app.rag import knowledge
+
     app.dependency_overrides[get_db] = _db
+    knowledge.configure(session_factory=TestSession)
     yield TestClient(app)
     app.dependency_overrides.clear()
+    knowledge.configure()

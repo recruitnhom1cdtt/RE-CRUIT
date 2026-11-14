@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     max_quotes_per_criterion: int = 3
     max_quote_chars: int = 300
 
+    # Agent 2 LLM structuring (education/experience/skills view). Not used for scoring, so it can be
+    # switched off to save API quota (saves one Gemini call per CV).
+    structure_cv_enabled: bool = True
+
     # Concurrency for per-CV branches
     max_parallel_cvs: int = 3
 

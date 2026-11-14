@@ -1,0 +1,31 @@
+{
+  "source": "skill_dictionary",
+  "status": "draft_ai_pending_team_review",
+  "note": "Bản nháp do AI soạn (CXN-14). Nhóm cần rà soát và đổi status thành approved trước khi nạp vào RAG.",
+  "items": [
+    {"key": "SK-ELICIT", "name": "Thu thập yêu cầu (Requirements elicitation)", "aliases": ["phỏng vấn người dùng", "khảo sát", "bảng hỏi", "workshop", "elicitation"], "competency": "COMP-REQ", "evidence_examples": ["Phỏng vấn trưởng phòng nhân sự 3 buổi", "Thu thập yêu cầu từ 8 người dùng bằng bảng hỏi"]},
+    {"key": "SK-CRITICAL", "name": "Tư duy phản biện & logic", "aliases": ["critical thinking", "tư duy logic", "analytical thinking", "giải case"], "competency": "COMP-REQ", "evidence_examples": ["Chỉ ra 3 điểm bất hợp lý trong quy trình đặt hàng", "Top 5 cuộc thi giải case"]},
+    {"key": "SK-USERSTORY", "name": "User Story", "aliases": ["user stories", "câu chuyện người dùng"], "competency": "COMP-DOC", "evidence_examples": ["Viết 18 User Story cho module chấm công"]},
+    {"key": "SK-USECASE", "name": "Use Case / Use Case Diagram", "aliases": ["use case", "biểu đồ use case", "UC"], "competency": "COMP-DOC", "evidence_examples": ["Vẽ Use Case Diagram 8 use case"]},
+    {"key": "SK-SRS", "name": "Tài liệu đặc tả yêu cầu (SRS/BRD)", "aliases": ["SRS", "BRD", "đặc tả yêu cầu", "specification document", "tài liệu yêu cầu"], "competency": "COMP-DOC", "evidence_examples": ["Tài liệu SRS 35 trang", "Project specification document 12 pages"]},
+    {"key": "SK-AC", "name": "Acceptance criteria & business rule", "aliases": ["tiêu chí chấp nhận", "business rules", "quy tắc nghiệp vụ"], "competency": "COMP-DOC", "evidence_examples": ["Viết acceptance criteria cho từng User Story", "Business rule tính lương làm thêm giờ"]},
+    {"key": "SK-BPMN", "name": "Mô hình hóa quy trình (BPMN/Activity/Process Flow)", "aliases": ["BPMN", "activity diagram", "process flow", "sơ đồ quy trình", "luồng nghiệp vụ"], "competency": "COMP-DOC", "evidence_examples": ["Sơ đồ BPMN chấm công – duyệt đơn – tính lương có nhánh từ chối"]},
+    {"key": "SK-ERD", "name": "ERD / thiết kế dữ liệu", "aliases": ["ERD", "entity relationship", "mô hình dữ liệu", "thiết kế CSDL"], "competency": "COMP-DOC", "evidence_examples": ["ERD 5 bảng Nhân viên, Hợp đồng, Chấm công, Lương, Bảo hiểm"]},
+    {"key": "SK-SQL", "name": "SQL", "aliases": ["truy vấn SQL", "MySQL", "SQL Server", "PostgreSQL", "JOIN", "GROUP BY"], "competency": "COMP-DATA", "evidence_examples": ["Truy vấn JOIN, GROUP BY đối chiếu chấm công với bảng lương"]},
+    {"key": "SK-EXCEL", "name": "Excel / Google Sheets", "aliases": ["Excel", "PivotTable", "VLOOKUP", "Google Sheets", "bảng tính"], "competency": "COMP-DATA", "evidence_examples": ["Tổng hợp dữ liệu chấm công 120 nhân viên bằng Excel"]},
+    {"key": "SK-BI", "name": "BI / trực quan hóa dữ liệu", "aliases": ["Power BI", "Tableau", "Looker Studio", "dashboard"], "competency": "COMP-DATA", "evidence_examples": ["Dashboard doanh thu bằng Power BI"]},
+    {"key": "SK-FIGMA", "name": "Wireframe / prototype (Figma, Balsamiq)", "aliases": ["Figma", "Balsamiq", "wireframe", "mockup", "prototype"], "competency": "COMP-TOOLS", "evidence_examples": ["Wireframe 12 màn hình quản lý hợp đồng bằng Figma"], "caution": "Dùng Figma cho thiết kế đồ họa (poster, banner) khác với vẽ wireframe sản phẩm."},
+    {"key": "SK-DRAWIO", "name": "Draw.io / công cụ vẽ sơ đồ", "aliases": ["Draw.io", "diagrams.net", "Visio", "Lucidchart"], "competency": "COMP-TOOLS", "evidence_examples": ["Vẽ Process Flow bằng Draw.io"]},
+    {"key": "SK-JIRA", "name": "Quản lý backlog (Jira/Trello)", "aliases": ["Jira", "Trello", "backlog", "quản lý yêu cầu"], "competency": "COMP-TOOLS", "evidence_examples": ["Quản lý backlog sprint bằng Jira"]},
+    {"key": "SK-DB", "name": "Hiểu biết CSDL & cách hệ thống hoạt động", "aliases": ["cơ sở dữ liệu", "database", "khóa chính", "khóa ngoại", "hệ thống phần mềm"], "competency": "COMP-TOOLS", "evidence_examples": ["Thiết kế CSDL cho đồ án", "Đã học môn Cơ sở dữ liệu (mức cơ bản)"]},
+    {"key": "SK-RBAC", "name": "Phân quyền (RBAC) & multi-tenant", "aliases": ["RBAC", "phân quyền", "role-based", "multi-tenant", "nhiều doanh nghiệp dùng chung"], "competency": "COMP-TOOLS", "evidence_examples": ["Thiết kế phân quyền theo vai trò", "Tách dữ liệu theo CompanyID"]},
+    {"key": "SK-TESTCASE", "name": "Viết test case", "aliases": ["test case", "kiểm thử", "test plan", "QA"], "competency": "COMP-TEST", "evidence_examples": ["Viết 40 test case cho module đơn từ"]},
+    {"key": "SK-UAT", "name": "Hỗ trợ UAT", "aliases": ["UAT", "user acceptance testing", "nghiệm thu"], "competency": "COMP-TEST", "evidence_examples": ["Hỗ trợ UAT cùng khách hàng, xác nhận sửa 15 lỗi"]},
+    {"key": "SK-PRESENT", "name": "Trình bày & thuyết trình", "aliases": ["thuyết trình", "presentation", "trình bày ý tưởng"], "competency": "COMP-COMM", "evidence_examples": ["Thuyết trình trước ban giám khảo cuộc thi"]},
+    {"key": "SK-COLLAB", "name": "Phối hợp nhóm đa chức năng", "aliases": ["làm việc nhóm", "teamwork", "phối hợp developer", "nhóm trưởng"], "competency": "COMP-COMM", "evidence_examples": ["Làm việc trực tiếp với 2 developer và 1 designer để sửa lỗi"]},
+    {"key": "SK-HRDOMAIN", "name": "Nghiệp vụ nhân sự (chấm công, lương, bảo hiểm, hợp đồng)", "aliases": ["chấm công", "tính lương", "bảo hiểm xã hội", "hợp đồng lao động", "HRM", "payroll"], "competency": "COMP-REQ", "evidence_examples": ["Business rule trừ BHXH 8%, BHYT 1,5%", "Thực tập phòng nhân sự tổng hợp chấm công"]},
+    {"key": "SK-SCM", "name": "Nghiệp vụ chuỗi cung ứng / kho / mua hàng", "aliases": ["supply chain", "warehouse", "procurement", "kho", "mua hàng", "purchase-to-pay"], "competency": "COMP-REQ", "evidence_examples": ["Mapped purchase-to-pay process in BPMN"]},
+    {"key": "SK-ENGLISH", "name": "Đọc hiểu tài liệu tiếng Anh", "aliases": ["IELTS", "TOEIC", "tiếng Anh", "English"], "competency": "COMP-LEARN", "evidence_examples": ["IELTS 6.5; đọc và viết tài liệu đặc tả bằng tiếng Anh"]},
+    {"key": "SK-AI", "name": "Sử dụng công cụ AI có kiểm soát", "aliases": ["ChatGPT", "Notion AI", "Copilot", "AI tools"], "competency": "COMP-LEARN", "evidence_examples": ["Dùng ChatGPT soạn nháp tài liệu yêu cầu rồi tự kiểm tra lại"]}
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "source": "competency_framework",
+  "status": "draft_ai_pending_team_review",
+  "note": "Bản nháp do AI soạn (CXN-14). Nhóm cần rà soát và đổi status thành approved trước khi nạp vào RAG. Đây là tri thức tham chiếu, không phải ground truth đánh giá ứng viên.",
+  "items": [
+    {
+      "key": "COMP-REQ",
+      "name": "Phân tích yêu cầu nghiệp vụ",
+      "description": "Thu thập, làm rõ và phân tích yêu cầu từ khách hàng/người dùng; phát hiện chỗ thiếu, mâu thuẫn và trường hợp đặc biệt.",
+      "intern_basic": "Đã tham gia phỏng vấn/khảo sát người dùng trong đồ án và tổng hợp lại thành danh sách yêu cầu.",
+      "intern_strong": "Tự tổ chức thu thập yêu cầu (phỏng vấn, bảng hỏi), chỉ ra được mâu thuẫn/thiếu sót cụ thể và đề xuất cách làm rõ.",
+      "related_skills": ["SK-ELICIT", "SK-USERSTORY", "SK-USECASE", "SK-CRITICAL"]
+    },
+    {
+      "key": "COMP-DATA",
+      "name": "Phân tích dữ liệu (SQL/Excel/BI)",
+      "description": "Truy vấn và xử lý dữ liệu để kiểm tra, đối chiếu hoặc hỗ trợ ra quyết định.",
+      "intern_basic": "Dùng Excel cơ bản (hàm, lọc) hoặc SQL SELECT đơn giản trong bài tập.",
+      "intern_strong": "Viết truy vấn SQL có JOIN/GROUP BY hoặc dùng PivotTable/BI để trả lời một câu hỏi nghiệp vụ cụ thể.",
+      "related_skills": ["SK-SQL", "SK-EXCEL", "SK-BI"]
+    },
+    {
+      "key": "COMP-DOC",
+      "name": "Tài liệu & mô hình hóa quy trình",
+      "description": "Viết tài liệu đặc tả (SRS, User Story, Use Case, business rule, acceptance criteria) và mô hình hóa quy trình (BPMN, Activity, ERD).",
+      "intern_basic": "Đã viết một vài User Story/Use Case hoặc vẽ sơ đồ quy trình đơn giản trong đồ án.",
+      "intern_strong": "Có tài liệu đặc tả hoàn chỉnh (nhiều User Story kèm acceptance criteria, business rule) và sơ đồ BPMN/ERD có nhánh rẽ, trường hợp ngoại lệ.",
+      "related_skills": ["SK-SRS", "SK-USERSTORY", "SK-USECASE", "SK-AC", "SK-BPMN", "SK-ERD"]
+    },
+    {
+      "key": "COMP-TOOLS",
+      "name": "Công cụ & kiến thức nền tảng",
+      "description": "Sử dụng công cụ BA (Draw.io, Figma, Jira...) và hiểu cách một hệ thống phần mềm hoạt động (CSDL, phân quyền, quy trình phát triển).",
+      "intern_basic": "Liệt kê công cụ đã dùng; hiểu khái niệm cơ bản về CSDL (bảng, khóa).",
+      "intern_strong": "Dùng công cụ để tạo sản phẩm cụ thể (wireframe nhiều màn hình, sơ đồ, quản lý backlog) và giải thích được thiết kế CSDL/phân quyền.",
+      "related_skills": ["SK-FIGMA", "SK-DRAWIO", "SK-JIRA", "SK-DB", "SK-RBAC"]
+    },
+    {
+      "key": "COMP-TEST",
+      "name": "Kiểm thử & đảm bảo chất lượng",
+      "description": "Viết test case, hỗ trợ kiểm thử và UAT để đảm bảo sản phẩm đúng yêu cầu.",
+      "intern_basic": "Đã viết một số test case đơn giản cho đồ án.",
+      "intern_strong": "Viết bộ test case theo acceptance criteria, ghi nhận và theo dõi lỗi, hỗ trợ UAT cùng người dùng.",
+      "related_skills": ["SK-TESTCASE", "SK-UAT"]
+    },
+    {
+      "key": "COMP-COMM",
+      "name": "Giao tiếp & làm việc nhóm",
+      "description": "Trình bày rõ ràng, phối hợp với developer/designer/khách hàng, chủ động đặt câu hỏi.",
+      "intern_basic": "Làm việc nhóm trong đồ án; tự nhận giao tiếp tốt.",
+      "intern_strong": "Có ví dụ cụ thể: điều phối nhóm, thuyết trình trước người đánh giá, làm việc trực tiếp với developer để giải quyết vấn đề.",
+      "related_skills": ["SK-PRESENT", "SK-COLLAB"]
+    },
+    {
+      "key": "COMP-LEARN",
+      "name": "Học tập & dự án thực hành",
+      "description": "Chủ động học hỏi, áp dụng kiến thức vào dự án/cuộc thi thực tế, sử dụng công cụ AI có trách nhiệm.",
+      "intern_basic": "Tham gia khóa học, câu lạc bộ hoặc cuộc thi liên quan.",
+      "intern_strong": "Có sản phẩm thực hành hoặc thành tích cuộc thi; dùng công cụ AI để tăng năng suất và tự kiểm tra lại kết quả.",
+      "related_skills": ["SK-AI", "SK-ENGLISH", "SK-CRITICAL"]
+    }
+  ]
+}

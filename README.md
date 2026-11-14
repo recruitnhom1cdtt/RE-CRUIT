@@ -26,7 +26,14 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 >   - Radar Chart theo nhóm năng lực (tối đa 3 ứng viên, có bảng số liệu) và bảng so sánh theo tiêu chí.
 >   - Interview Copilot: 1 lượt gọi Gemini cho cả lượt sàng lọc. Output Guardrail loại câu hỏi phân biệt đối xử hoặc không gắn tiêu chí chưa được chứng minh.
 >
-> **Chưa có**: RAG (Skill Dictionary, Competency Framework, Interview Question Bank), Langfuse. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+> - **RAG (code xong, CHƯA nạp dữ liệu):**
+>   - Ba nguồn tri thức nháp trong `data/knowledge_base/` do AI soạn, **chờ nhóm duyệt**. Script nạp từ chối file chưa `approved`.
+>   - Truy xuất bằng pgvector cho Agent 1 (đề xuất rubric) và Interview Copilot. Nếu embedding lỗi thì chuyển sang tìm theo từ khóa.
+> - **Benchmark & eval:** hướng dẫn gán nhãn `data/benchmark/LABELING_GUIDE.md`, script sinh mẫu nhãn, `evals/run_eval.py` (báo cáo riêng Quote Existence và Support Correctness). **Chưa có nhãn**: cần người của nhóm gán.
+>
+> **Chưa có**: Langfuse (cần khóa), PostgreSQL checkpointer (F28), Docker (máy chưa bật ảo hóa).
+>
+> **Lưu ý vận hành:** PostgreSQL local không phải Windows service. Sau khi khởi động lại máy hoặc đóng Claude Desktop, chạy `scripts/start-db.ps1`. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Cấu trúc
 

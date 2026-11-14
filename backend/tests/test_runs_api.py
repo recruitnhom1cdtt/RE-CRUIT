@@ -166,3 +166,15 @@ def test_results_radar_and_questions_endpoints(env):
     q = client.get(f"/api/runs/{run_id}/candidates/{top['candidate_id']}/questions", headers=HM).json()
     assert q == {"questions": [], "rejected": []}  # placeholder candidate id ignored by Copilot
     assert any(c["schema"] == "LLMQuestionsOut" for c in llm.calls)
+
+
+def test_structure_switch_saves_llm_calls(env, monkeypatch):
+    client, llm, _ = env
+    monkeypatch.setattr(get_settings(), "structure_cv_enabled", False)
+    rid = _rubric(client, lock=True)
+    before = sum(1 for c in llm.calls if c["schema"] == "CVStructured")
+    run_id = client.post("/api/runs", headers=HR, data={"rubric_id": rid},
+                         files=_files(DATA / "cv_samples" / "JD_001" / "CV_001.pdf")).json()["id"]
+    run = client.get(f"/api/runs/{run_id}", headers=HR).json()
+    assert sum(1 for c in llm.calls if c["schema"] == "CVStructured") == before
+    assert run["candidates"][0]["total_score"] is not None  # scoring still works

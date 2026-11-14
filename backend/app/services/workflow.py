@@ -5,6 +5,7 @@ from dataclasses import asdict
 
 from sqlalchemy.orm import Session
 
+from app import tools
 from app.agents.graph import WorkflowDeps, build_graph
 from app.agents.nodes import job_analysis
 from app.agents.nodes.job_analysis import RubricProposal
@@ -25,7 +26,10 @@ def _agent1_deps(db: Session, llm: StructuredLLM) -> WorkflowDeps:
 
     def propose(state):
         analysis = JDAnalysis(**state["jd_analysis"])
-        proposal, metas = job_analysis.propose_rubric(llm, state["jd_text"], analysis, knowledge=None)
+        query = " ".join(analysis.skills + analysis.responsibilities + analysis.domain_knowledge)[:1500]
+        hits = tools.call_optional("retrieve_knowledge", [], query=query or analysis.title, k=12)
+        knowledge = [f"[{h['source']}:{h['key']}] {h['content']}" for h in hits] or None
+        proposal, metas = job_analysis.propose_rubric(llm, state["jd_text"], analysis, knowledge=knowledge)
         return {"rubric_proposal": proposal.model_dump(mode="json"), "llm_calls": [asdict(m) for m in metas]}
 
     def validate_and_persist(state):
