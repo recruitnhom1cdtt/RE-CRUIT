@@ -1,0 +1,40 @@
+"""Shared LangGraph state (PROJECT_CONTEXT §6: one workflow, shared state)."""
+
+import operator
+from typing import Annotated, Any, TypedDict
+
+
+class CVInput(TypedDict):
+    file_path: str
+    file_type: str  # "pdf" | "docx"
+    candidate_id: str | None
+
+
+class CandidateResult(TypedDict, total=False):
+    candidate_id: str
+    parse_status: str
+    parse_warnings: list[str]
+    assessments: list[dict[str, Any]]
+    score: dict[str, Any] | None
+    error: str | None
+
+
+class WorkflowState(TypedDict, total=False):
+    job_id: int
+    rubric_id: int | None
+    rubric_status: str | None
+    stop_reason: str | None
+    cv_inputs: list[CVInput]
+    # Per-CV branches append here; reducer merges fan-out results.
+    candidates: Annotated[list[CandidateResult], operator.add]
+    comparison: list[dict[str, Any]]
+    radar: dict[str, Any] | None
+    questions: list[dict[str, Any]]
+
+
+class CVBranchState(TypedDict, total=False):
+    """State for one CV branch. Errors stay inside the branch (one bad CV never crashes the run)."""
+
+    rubric_id: int
+    cv: CVInput
+    candidate: CandidateResult

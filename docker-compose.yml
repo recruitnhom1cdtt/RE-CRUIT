@@ -1,0 +1,36 @@
+# RE:CRUIT demo stack (Tracker F39). NOT YET VERIFIED: Docker is not installed on the dev
+# machine (needs BIOS virtualization + WSL2). Verify on a clean machine before handover.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: recruit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: recruit
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recruit"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://recruit:${POSTGRES_PASSWORD}@db:5432/recruit
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+    volumes: [uploads:/app/storage]
+
+  frontend:
+    build:
+      context: ./frontend
+      args: {NEXT_PUBLIC_API_BASE: "http://localhost:8000"}
+    ports: ["3000:3000"]
+    depends_on: [backend]
+
+volumes:
+  pgdata:
+  uploads:

@@ -1,0 +1,38 @@
+# Data manifest (Tracker F04; IMPLEMENTATION_PLAN §8, decisions CXN-1/2/3 on 14/11/2026).
+# Original files under jd_samples/ and cv_samples/ are never modified.
+# `notes` describe file content only — they are NOT benchmark labels. Labels are written by
+# human reviewers in benchmark/labels/ following benchmark/LABELING_GUIDE.md.
+
+version: 1
+pii_policy: synthetic   # CXN-3: all CVs are synthetic; PII values are fake (example.com, 0900...)
+
+jds:
+  JD_001: {file: jd_samples/JD_001.docx, language: vi, role: Business Analyst Intern (HRM SaaS), split: demo}
+  JD_002: {file: jd_samples/JD_002.docx, language: vi, role: Business Analyst Intern, split: benchmark}
+  JD_003: {file: jd_samples/JD_003.docx, language: en, role: Business Analyst Intern, split: benchmark}
+
+cvs:
+  # ---- Demo set: JD_001 (CXN-1: team adds CV_004, CV_005) ----
+  - {file: cv_samples/JD_001/CV_001.pdf, jd: JD_001, split: demo, language: vi, notes: dense quantified evidence}
+  - {file: cv_samples/JD_001/CV_002.pdf, jd: JD_001, split: demo, language: vi, notes: skill list + aspiration statements ("mong muốn được học")}
+  - {file: cv_samples/JD_001/CV_003.pdf, jd: JD_001, split: demo, language: vi, notes: off-domain (marketing); Figma used for graphic design}
+  - {file: cv_samples/JD_001/CV_004.pdf, jd: JD_001, split: demo, status: pending_team, notes: to be written by team}
+  - {file: cv_samples/JD_001/CV_005.pdf, jd: JD_001, split: demo, status: pending_team, notes: to be written by team}
+
+  # ---- Benchmark set (CXN-2): 6 JD-CV cases, separate from demo; do NOT tune prompts on these ----
+  - {file: cv_samples/JD_002/CV_001.pdf, jd: JD_002, split: benchmark, case_id: B01, language: vi}
+  - {file: cv_samples/JD_002/CV_002.pdf, jd: JD_002, split: benchmark, case_id: B02, language: vi, notes: strong self-claims with thin concrete detail}
+  - {file: cv_samples/JD_002/CV_003.pdf, jd: JD_002, split: benchmark, case_id: B03, language: vi}
+  - {file: cv_samples/JD_003/CV_001.pdf, jd: JD_003, split: benchmark, case_id: B04, language: en}
+  - {file: cv_samples/JD_003/CV_002.pdf, jd: JD_003, split: benchmark, case_id: B05, language: en}
+  - {file: cv_samples/JD_003/CV_003.pdf, jd: JD_003, split: benchmark, case_id: B06, language: en, notes: contains DOB/age, hometown, marital status, ID number, photo note, university-prestige statement (PII + fairness case)}
+
+# Edge-case fixtures (CXN-4) are generated into edge_cases/ in Phase 3; expected values there
+# are deterministic parse outcomes, not evaluation labels. Prompt-injection content needs team review.
+edge_cases: []
+
+benchmark:
+  labeling_guide: benchmark/LABELING_GUIDE.md
+  labels_dir: benchmark/labels
+  primary_labeler: TBD_by_team
+  second_reviewer: TBD_by_team   # independent labels on ~3 cases; record disagreements, do not force
