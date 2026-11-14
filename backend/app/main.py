@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from app.api import jobs, rubrics
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.db.session import engine
@@ -16,6 +17,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 register_error_handlers(app)
+app.include_router(jobs.router)
+app.include_router(rubrics.router)
 
 
 @app.get("/api/health")

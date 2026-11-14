@@ -4,34 +4,17 @@ Runs Alembic downgrade->upgrade so migrations themselves are exercised. Skipped 
 database is unreachable.
 """
 
-from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, text
-from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
-from app.core.config import get_settings
 
-BACKEND = Path(__file__).resolve().parents[1]
-URL = get_settings().test_database_url
 
 
 @pytest.fixture(scope="module")
-def engine():
-    eng = create_engine(URL)
-    try:
-        eng.connect().close()
-    except OperationalError:
-        pytest.skip("test database not reachable")
-    cfg = Config(str(BACKEND / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", URL.replace("%", "%%"))
-    command.downgrade(cfg, "base")
-    command.upgrade(cfg, "head")
-    yield eng
-    eng.dispose()
+def engine(test_engine):
+    return test_engine
 
 
 def _make_rubric(conn, status: str) -> int:

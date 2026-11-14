@@ -3,9 +3,14 @@
 Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của JD, dựa trên bằng chứng có thể kiểm chứng, và đề xuất câu hỏi phỏng vấn.
 **AI đề xuất – hệ thống kiểm chứng – con người quyết định.** HR vận hành hệ thống; Hiring Manager phê duyệt rubric và quyết định shortlist chuyên môn.
 
-> **Trạng thái thực tế (14/11/2026): Giai đoạn 1 – Đặc tả & nền tảng.**
-> Đã có: data contract (Pydantic), schema PostgreSQL + pgvector kèm migration và các ràng buộc ở tầng DB, khung workflow LangGraph (node giả), trang trạng thái hệ thống và bộ chọn vai trò.
-> **Chưa có**: Agent 1–4, phân tích JD, parsing CV, screening, scoring, so sánh, Radar Chart, câu hỏi phỏng vấn, RAG, Langfuse. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+> **Trạng thái thực tế (14/11/2026): xong Giai đoạn 2 – JD → Rubric.**
+> Đã có:
+> - Tải JD (PDF/DOCX). Agent 1 (Gemini `gemini-3.5-flash`) phân tích JD và đề xuất rubric. Python gán mã tiêu chí, trọng số mặc định 60/30/10 và chuẩn hóa tổng về 100.
+> - Giao diện cho HR sửa và rà soát rubric, Hiring Manager phê duyệt và khóa. Rubric đã khóa không sửa được, kể cả ở tầng DB.
+> - Data contract, schema PostgreSQL + pgvector, khung workflow LangGraph có điểm dừng chờ duyệt.
+> - Phần đọc PDF/DOCX và chuẩn hóa văn bản ở mức cơ bản.
+>
+> **Chưa có**: Agent 2 (ẩn danh PII, cấu trúc CV), Agent 3 (screening, evidence validator, scoring), Agent 4 (so sánh, Radar, câu hỏi phỏng vấn), RAG, Langfuse. Kế hoạch chi tiết xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Cấu trúc
 

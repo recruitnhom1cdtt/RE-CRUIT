@@ -1,0 +1,52 @@
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import sessionmaker
+
+from app.core.config import get_settings
+
+BACKEND = Path(__file__).resolve().parents[1]
+DATA = BACKEND.parent / "data"
+TEST_URL = get_settings().test_database_url
+
+
+@pytest.fixture(scope="session")
+def test_engine():
+    eng = create_engine(TEST_URL)
+    try:
+        eng.connect().close()
+    except OperationalError:
+        pytest.skip("test database not reachable")
+    cfg = Config(str(BACKEND / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", TEST_URL.replace("%", "%%"))
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture
+def api_client(test_engine):
+    """FastAPI TestClient bound to the test database."""
+    from fastapi.testclient import TestClient
+
+    from app.db.session import get_db
+    from app.main import app
+
+    TestSession = sessionmaker(bind=test_engine, autoflush=False, expire_on_commit=False)
+
+    def _db():
+        db = TestSession()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = _db
+    yield TestClient(app)
+    app.dependency_overrides.clear()

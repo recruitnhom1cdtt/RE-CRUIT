@@ -21,6 +21,11 @@ class CandidateResult(TypedDict, total=False):
 
 class WorkflowState(TypedDict, total=False):
     job_id: int
+    # Agent 1
+    jd_text: str
+    jd_analysis: dict[str, Any] | None
+    rubric_proposal: dict[str, Any] | None
+    llm_calls: Annotated[list[dict[str, Any]], operator.add]
     rubric_id: int | None
     rubric_status: str | None
     stop_reason: str | None

@@ -77,6 +77,8 @@ class Rubric(TimestampMixin, Base):
     parent_rubric_id: Mapped[int | None] = mapped_column(ForeignKey("rubrics.id"))
     competency_groups: Mapped[list] = mapped_column(JSONB)
     rationale: Mapped[str | None] = mapped_column(Text)
+    # JD requirements Agent 1 proposed NOT to score (eligibility/logistics, CXN-15); HR/HM decide.
+    excluded_requirements: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     hr_reviewed_by_role: Mapped[str | None] = mapped_column(String(50))
     hr_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approved_by_role: Mapped[str | None] = mapped_column(String(50))

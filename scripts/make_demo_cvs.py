@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-import fitz  # PyMuPDF
+import pymupdf  # PyMuPDF
 
 FONT = r"C:\Windows\Fonts\times.ttf"
 FONT_B = r"C:\Windows\Fonts\timesbd.ttf"
@@ -44,13 +44,13 @@ CVS = {
 
 
 def render(items, out: Path) -> None:
-    doc = fitz.open()
+    doc = pymupdf.open()
     page = doc.new_page(width=595, height=842)  # A4
     y, left, right = 72, 72, 523
 
     def write(text: str, font: str, size: float, indent: float = 0, gap: float = 6):
         nonlocal page, y
-        rect = fitz.Rect(left + indent, y, right, 800)
+        rect = pymupdf.Rect(left + indent, y, right, 800)
         name = "TB" if font == FONT_B else "TR"
         page.insert_font(fontname=name, fontfile=font)
         rc = page.insert_textbox(rect, text, fontname=name, fontsize=size, lineheight=1.35)
