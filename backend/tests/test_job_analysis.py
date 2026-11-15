@@ -91,8 +91,51 @@ def test_gemini_quota_error_is_not_retried(monkeypatch):
 
     calls = []
     fake = llm_mod.GeminiLLM.__new__(llm_mod.GeminiLLM)
-    fake._settings = SimpleNamespace(gemini_model="m", llm_temperature=0.1, schema_max_retry=2)
+    fake._settings = SimpleNamespace(gemini_model="m", llm_temperature=0.1, schema_max_retry=2, rate_limit_max_waits=3)
     fake._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kw: calls.append(1) or (_ for _ in ()).throw(Boom())))
     with pytest.raises(LLMError) as e:
         fake.generate(JDAnalysis, "sys", "task", [], "p", "v1")
     assert e.value.code == "llm_quota_exceeded" and len(calls) == 1
+
+
+def test_rate_limit_delay_parsing():
+    from app.services.llm import rate_limit_delay
+
+    per_min = Exception("429 RESOURCE_EXHAUSTED {'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', "
+                        "'retryDelay': '23s'}")
+    per_day = Exception("429 RESOURCE_EXHAUSTED {'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', "
+                        "'retryDelay': '23s'}")
+    assert rate_limit_delay(per_min) == 24.0
+    assert rate_limit_delay(per_day) is None  # daily quota: never wait
+    assert rate_limit_delay(Exception("429 ... PerMinute ...")) == 20.0
+    assert rate_limit_delay(Exception("429 quota exceeded")) is None
+    assert rate_limit_delay(Exception("'retryDelay': '300s' PerMinute")) is None  # too long to wait
+
+
+def test_per_minute_429_waits_then_succeeds(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.services import llm as llm_mod
+
+    class RateLimited(Exception):
+        code = 429
+
+        def __str__(self):
+            return "429 {'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'retryDelay': '2s'}"
+
+    sleeps = []
+    monkeypatch.setattr(llm_mod.time, "sleep", lambda s: sleeps.append(s))
+    good = JDAnalysis(title="BA Intern", language="vi").model_dump_json()
+    responses = [RateLimited(), RateLimited(), SimpleNamespace(text=good, usage_metadata=None, model_version="m-1")]
+
+    def gen(**kw):
+        r = responses.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    fake = llm_mod.GeminiLLM.__new__(llm_mod.GeminiLLM)
+    fake._settings = SimpleNamespace(gemini_model="m", llm_temperature=0.1, schema_max_retry=2, rate_limit_max_waits=3)
+    fake._client = SimpleNamespace(models=SimpleNamespace(generate_content=gen))
+    out, meta = fake.generate(JDAnalysis, "sys", "task", [], "p", "v1")
+    assert sleeps == [3.0, 3.0] and meta.attempts == 1 and out.title == "BA Intern"

@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     # Retry limits (PROJECT_CONTEXT §7.3, §7.8)
     evidence_max_retry: int = 2
     schema_max_retry: int = 2
+    # Waits on per-minute Gemini 429s (free tier) before giving up; daily quota is never waited on
+    rate_limit_max_waits: int = 3
 
     # Evidence limits (PROJECT_CONTEXT §8)
     max_quotes_per_criterion: int = 3

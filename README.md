@@ -11,12 +11,12 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 |---|---|
 | Agent 1 – Phân tích JD → rubric; HR rà soát, Hiring Manager phê duyệt và khóa | ✅ Đã chạy thật với Gemini |
 | Agent 2 – Đọc CV PDF/DOCX, ẩn danh PII, gán `CAND-xxx` | ✅ Đã chạy thật trên 5 CV demo |
-| Agent 3 – Đánh giá theo tiêu chí, Evidence Validator 2 lớp, đánh giá lại tối đa 2 lần, Python scoring, cờ Must-have | ⚠️ Code và test xong; **chưa chạy thật** vì hết quota Gemini miễn phí |
-| Agent 4 – Shortlist tham khảo, Radar Chart, bảng so sánh, Interview Copilot + Output Guardrail | ⚠️ Code và test xong; giao diện đã kiểm tra bằng LLM giả; **chưa chạy thật** |
+| Agent 3 – Đánh giá theo tiêu chí, Evidence Validator 2 lớp, đánh giá lại tối đa 2 lần, Python scoring, cờ Must-have | ✅ Đã chạy thật trên 3 CV demo (15/11, lượt #5 và #6) |
+| Agent 4 – Shortlist tham khảo, Radar Chart, bảng so sánh, Interview Copilot + Output Guardrail | ✅ Đã chạy thật (câu hỏi chưa tham chiếu Question Bank vì RAG chưa nạp dữ liệu) |
 | LangGraph – 1 workflow có state chung, conditional edges, điểm dừng chờ duyệt (HITL), PostgreSQL checkpointer | ✅ |
 | RAG – Skill Dictionary, Competency Framework, Interview Question Bank (pgvector) | ⚠️ Code xong; dữ liệu là **bản nháp chờ nhóm duyệt**, chưa nạp |
 | Benchmark & eval | ⚠️ Có hướng dẫn gán nhãn và script eval; **chưa có nhãn** của người rà soát |
-| Langfuse | ⚠️ Code xong (mỗi lượt gọi Gemini và mỗi lượt sàng lọc thành một trace; **chỉ gửi siêu dữ liệu, không gửi văn bản CV hay PII**); chưa có khóa nên đang tự tắt |
+| Langfuse | ✅ Đã kết nối Langfuse Cloud. Mỗi lượt sàng lọc là một trace; **chỉ gửi siêu dữ liệu, không gửi văn bản CV hay PII**. Dữ liệu hiện trên Langfuse chậm khoảng 10 phút |
 | Self-consistency (chạy lặp 3–5 lần) | ⚠️ Script `evals/self_consistency.py` xong; **chưa chạy** vì cần quota |
 | Docker Compose | ⚠️ Đã viết `docker-compose.yml` nhưng **chưa chạy thử** (máy dev chưa bật ảo hóa / WSL2) |
 
@@ -120,7 +120,7 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
-- 135 test, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
+- 137 test, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
 - Các nhóm test: schema; đọc PDF/DOCX và edge case; ẩn danh PII; vòng đời rubric và phân quyền vai trò; ràng buộc DB; Evidence Validator; scoring (tính xác định); vòng đánh giá lại và hạ trạng thái; chống prompt injection; Output Guardrail; so sánh và Radar; RAG; checkpointer; script eval.
 - Eval trên benchmark: xem [data/benchmark/LABELING_GUIDE.md](data/benchmark/LABELING_GUIDE.md), rồi chạy `python evals/run_eval.py --run-id <id>`.
 - Self-consistency (độ ổn định, không phải độ chính xác): so các lượt đã chạy bằng `python evals/self_consistency.py --run-ids 5 6 7`, hoặc tự chạy lặp bằng `python evals/self_consistency.py --execute --rubric-id 1 --repeats 3 --cv <file CV>...` (tốn quota). Báo cáo được lưu vào `evals/reports/`.
@@ -138,7 +138,7 @@ MVP **không có đăng nhập**. Vai trò (HR / Hiring Manager) được chọn
 
 ## Giới hạn đã biết
 
-- **Quota Gemini miễn phí chỉ 20 lượt gọi/ngày cho mỗi model.** Một lượt 5 CV cần khoảng 15–35 lượt gọi. Đặt `STRUCTURE_CV_ENABLED=false` sẽ bớt 1 lượt gọi cho mỗi CV mà không ảnh hưởng điểm.
+- **Gói Gemini miễn phí giới hạn cả số lượt mỗi phút lẫn mỗi ngày.** Khi chạm giới hạn theo phút, hệ thống tự chờ theo thời gian Google yêu cầu rồi gọi lại (tối đa 3 lần). Khi hết quota ngày, lượt sàng lọc ghi lỗi cho từng CV. Quota ngày chỉ khoảng 20 lượt/model. Một lượt 5 CV cần khoảng 15–35 lượt gọi. Đặt `STRUCTURE_CV_ENABLED=false` sẽ bớt 1 lượt gọi cho mỗi CV mà không ảnh hưởng điểm.
 - Không có OCR: CV dạng ảnh được gắn `needs_ocr` và không được chấm điểm.
 - Việc phát hiện bố cục nhiều cột và tên không có nhãn ("Họ tên:") dùng heuristic. Khi không chắc chắn, hệ thống gắn cờ `needs_review` để HR kiểm tra.
 - Benchmark nhỏ (6 ca). Kết quả eval là phân tích lỗi theo từng ca, không phải độ chính xác tổng quát.
