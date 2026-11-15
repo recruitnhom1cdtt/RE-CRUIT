@@ -67,6 +67,44 @@ export default function RubricPage() {
     setDirty(true);
   };
 
+  const addCriterion = () => {
+    const key = `new-${Date.now()}`;
+    setCriteria((cs) => [
+      ...cs,
+      {
+        key,
+        name: "",
+        description: "",
+        priority: "should_have",
+        weight_raw: 1,
+        competency_group: groups[0] ?? "",
+        level_descriptors: { supported: "", partial: "" },
+        accepted_evidence_types: [],
+      },
+    ]);
+    setExpanded(key);
+    setDirty(true);
+  };
+
+  const removeCriterion = (key: string) => {
+    setCriteria((cs) => cs.filter((c) => c.key !== key));
+    setDirty(true);
+  };
+
+  const addGroup = () => {
+    let n = groups.length + 1;
+    while (groups.includes(`Nhóm mới ${n}`)) n++;
+    setGroups([...groups, `Nhóm mới ${n}`]);
+    setDirty(true);
+  };
+
+  const removeGroup = (i: number) => {
+    setGroups(groups.filter((_, j) => j !== i));
+    setDirty(true);
+  };
+
+  const groupUsage = (g: string) => criteria.filter((c) => c.competency_group === g).length;
+
   const act = async (path: string, method: "POST" | "PUT", body?: unknown) => {
     setBusy(true);
     setError(null);
@@ -87,6 +125,26 @@ export default function RubricPage() {
   };
 
   const save = async () => {
+    const problems: string[] = [];
+    criteria.forEach((c, i) => {
+      const label = `C${String(i + 1).padStart(2, "0")}`;
+      const missing = [
+        !c.name.trim() && "tên",
+        !c.description.trim() && "mô tả",
+        !c.level_descriptors.supported.trim() && "mức “đáp ứng đầy đủ”",
+        !c.level_descriptors.partial.trim() && "mức “đáp ứng một phần”",
+        !(Number(c.weight_raw) > 0) && "trọng số > 0",
+      ].filter(Boolean);
+      if (missing.length) problems.push(`${label} thiếu ${missing.join(", ")}`);
+    });
+    const empty = groups.filter((g) => !criteria.some((c) => c.competency_group === g));
+    if (empty.length) problems.push(`Nhóm chưa có tiêu chí: ${empty.join(", ")}`);
+    if (groups.some((g) => !g.trim())) problems.push("Có nhóm năng lực chưa đặt tên");
+    if (new Set(groups.map((g) => g.trim())).size !== groups.length) problems.push("Tên nhóm năng lực bị trùng");
+    if (problems.length) {
+      setError(`Chưa lưu được: ${problems.join("; ")}.`);
+      return;
+    }
     const r = await act("", "PUT", {
       competency_groups: groups,
       criteria: criteria.map((c) => ({
@@ -179,25 +237,51 @@ export default function RubricPage() {
       </div>
 
       <Card title={`Nhóm năng lực (trục Radar, ${groups.length}/4–7)`}>
-        <div className="flex flex-wrap gap-2">
-          {groups.map((g, i) => (
-            <input
-              key={i}
-              value={g}
-              disabled={!canEdit}
-              onChange={(e) => {
-                const old = groups[i];
-                const next = [...groups];
-                next[i] = e.target.value;
-                setGroups(next);
-                setCriteria((cs) => cs.map((c) => (c.competency_group === old ? { ...c, competency_group: e.target.value } : c)));
-                setDirty(true);
-              }}
-              className={`${input} w-auto min-w-48`}
-              aria-label={`Nhóm ${i + 1}`}
-            />
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {groups.map((g, i) => {
+            const used = groupUsage(g);
+            const removeHint =
+              groups.length <= 4 ? "Cần tối thiểu 4 nhóm" : used ? `Còn ${used} tiêu chí thuộc nhóm này — chuyển chúng sang nhóm khác trước` : "Xóa nhóm";
+            return (
+              <div key={i} className="flex items-center gap-1">
+                <input
+                  value={g}
+                  disabled={!canEdit}
+                  onChange={(e) => {
+                    const old = groups[i];
+                    const next = [...groups];
+                    next[i] = e.target.value;
+                    setGroups(next);
+                    setCriteria((cs) => cs.map((c) => (c.competency_group === old ? { ...c, competency_group: e.target.value } : c)));
+                    setDirty(true);
+                  }}
+                  className={`${input} w-auto min-w-48`}
+                  aria-label={`Nhóm ${i + 1}`}
+                />
+                {canEdit ? (
+                  <button
+                    type="button"
+                    onClick={() => removeGroup(i)}
+                    disabled={groups.length <= 4 || used > 0}
+                    title={removeHint}
+                    aria-label={`Xóa nhóm ${g}`}
+                    className="rounded px-1.5 text-muted hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
+            );
+          })}
+          {canEdit && groups.length < 7 ? (
+            <button type="button" onClick={addGroup} className="text-sm text-accent hover:underline">
+              + Thêm nhóm
+            </button>
+          ) : null}
         </div>
+        {canEdit ? (
+          <p className="mt-2 text-xs text-muted">Mỗi nhóm phải có ít nhất một tiêu chí. Thứ tự nhóm là thứ tự trục Radar.</p>
+        ) : null}
       </Card>
 
       <Card title={`Tiêu chí (${criteria.length})`}>
@@ -210,6 +294,7 @@ export default function RubricPage() {
                 <th className="py-2 pr-2">Nhóm năng lực</th>
                 <th className="py-2 pr-2 text-right">Trọng số</th>
                 <th className="py-2 text-right">Chuẩn hóa %</th>
+                {canEdit ? <th className="py-2" aria-label="Xóa" /> : null}
               </tr>
             </thead>
             <tbody>
@@ -224,11 +309,17 @@ export default function RubricPage() {
                   expanded={expanded === c.key}
                   onToggle={() => setExpanded(expanded === c.key ? null : c.key)}
                   onChange={(p) => update(c.key, p)}
+                  onRemove={criteria.length > 1 ? () => removeCriterion(c.key) : undefined}
                 />
               ))}
             </tbody>
           </table>
         </div>
+        {canEdit ? (
+          <button type="button" onClick={addCriterion} className="mt-2 text-sm text-accent hover:underline">
+            + Thêm tiêu chí
+          </button>
+        ) : null}
         <p className="mt-2 text-xs text-muted">Hệ thống tự chuẩn hóa tổng trọng số về 100 khi lưu. LLM không quyết định trọng số.</p>
       </Card>
 
@@ -257,6 +348,7 @@ function FragmentRow({
   expanded,
   onToggle,
   onChange,
+  onRemove,
 }: {
   c: EditCriterion;
   idx: number;
@@ -266,7 +358,9 @@ function FragmentRow({
   expanded: boolean;
   onToggle: () => void;
   onChange: (p: Partial<EditCriterion>) => void;
+  onRemove?: () => void;
 }) {
+  const cols = canEdit ? 6 : 5;
   return (
     <>
       <tr className="border-t border-border align-top">
@@ -312,10 +406,24 @@ function FragmentRow({
           />
         </td>
         <td className="py-2 text-right tabular-nums">{preview}</td>
+        {canEdit ? (
+          <td className="py-2 pl-2 text-right">
+            <button
+              type="button"
+              onClick={onRemove}
+              disabled={!onRemove}
+              title={onRemove ? "Xóa tiêu chí" : "Rubric cần ít nhất một tiêu chí"}
+              aria-label={`Xóa tiêu chí ${c.name || idx + 1}`}
+              className="rounded px-1.5 text-muted hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              ×
+            </button>
+          </td>
+        ) : null}
       </tr>
       {expanded ? (
         <tr>
-          <td colSpan={5} className="pb-3">
+          <td colSpan={cols} className="pb-3">
             <div className="grid gap-2 rounded-md bg-background p-3 md:grid-cols-2">
               <label className="md:col-span-2 text-xs text-muted">
                 Mô tả
