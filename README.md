@@ -20,7 +20,7 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 | Self-consistency (chạy lặp 3–5 lần) | ⚠️ Script `evals/self_consistency.py` xong; **chưa chạy** vì cần quota |
 | Docker Compose | ⚠️ Đã viết `docker-compose.yml` nhưng **chưa chạy thử** (máy dev chưa bật ảo hóa / WSL2) |
 
-Kế hoạch, các quyết định đã chốt và rủi ro: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Kế hoạch, các quyết định đã chốt và rủi ro: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Đặc tả kỹ thuật khớp với code: [TECHNICAL_SPEC.md](TECHNICAL_SPEC.md) v1.1 (bản v1.0 gốc lưu ở `docs/history/`).
 
 ## Kiến trúc
 
@@ -67,6 +67,7 @@ data/
   manifest.yaml              phân chia demo / benchmark / edge case
 evals/run_eval.py            so kết quả với nhãn người
 evals/self_consistency.py    đo độ ổn định khi chạy lặp
+evals/pii_audit.py           kiểm tra PII rò rỉ ngoài bảng danh tính (F38)
 scripts/                     start-db.ps1, make_demo_cvs.py, make_edge_cases.py, make_label_templates.py, ingest_knowledge.py
 ```
 
@@ -119,10 +120,11 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
-- 134 test, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
+- 135 test, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
 - Các nhóm test: schema; đọc PDF/DOCX và edge case; ẩn danh PII; vòng đời rubric và phân quyền vai trò; ràng buộc DB; Evidence Validator; scoring (tính xác định); vòng đánh giá lại và hạ trạng thái; chống prompt injection; Output Guardrail; so sánh và Radar; RAG; checkpointer; script eval.
 - Eval trên benchmark: xem [data/benchmark/LABELING_GUIDE.md](data/benchmark/LABELING_GUIDE.md), rồi chạy `python evals/run_eval.py --run-id <id>`.
 - Self-consistency (độ ổn định, không phải độ chính xác): so các lượt đã chạy bằng `python evals/self_consistency.py --run-ids 5 6 7`, hoặc tự chạy lặp bằng `python evals/self_consistency.py --execute --rubric-id 1 --repeats 3 --cv <file CV>...` (tốn quota). Báo cáo được lưu vào `evals/reports/`.
+- Kiểm tra PII và công bằng trên kết quả đã lưu (không gọi LLM): `python evals/pii_audit.py`. Lệnh trả mã lỗi 1 nếu có rò rỉ.
 - Langfuse: điền `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` và `LANGFUSE_HOST` trong `backend/.env`. Khi để trống, tracing tự tắt. Chỉ các trường trong danh sách cho phép được gửi đi: tên và phiên bản prompt, model, số lần thử, độ trễ, số token, mã lỗi, mã lượt chạy. Mã trace được lưu ở `screening_runs.langfuse_trace_id`.
 
 ## Vai trò người dùng

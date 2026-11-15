@@ -1,816 +1,434 @@
 # TECHNICAL SPECIFICATION
 
-## Recruitment AI Agent --- MVP
+## RE:CRUIT — AI Agent sàng lọc CV dựa trên bằng chứng (MVP)
 
-> **Phiên bản:** 1.0\
-> **Trạng thái:** Đề xuất cho MVP\
-> **Mục tiêu:** Xây dựng hệ thống hỗ trợ quy trình tuyển dụng bằng AI:
-> phân tích yêu cầu tuyển dụng, đọc CV, đối chiếu ứng viên với JD, tạo
-> báo cáo giải thích được và hỗ trợ HR/Hiring Manager ra quyết định.
+> **Phiên bản:** 1.1 (15/11/2026)\
+> **Trạng thái:** Khớp với mã nguồn trên nhánh `main`\
+> **Bản trước:** [docs/history/TECHNICAL_SPEC_v1.0.md](docs/history/TECHNICAL_SPEC_v1.0.md) (giữ nguyên, không sửa)\
+> **Thứ tự ưu tiên khi tài liệu mâu thuẫn** (PROJECT_CONTEXT §0): Context §7 → Proposal → Tracker → Spec.
 
 ------------------------------------------------------------------------
 
-## 1. Tổng quan dự án
+## 0. Lịch sử thay đổi
+
+v1.1 cập nhật Spec cho khớp Proposal, PROJECT_CONTEXT và Tracker, theo quyết định **CXN-5** (IMPLEMENTATION_PLAN §11, §14). Bản cập nhật không mở rộng phạm vi MVP.
+
+| Mã | Mục v1.0 | v1.0 | v1.1 | Căn cứ |
+|---|---|---|---|---|
+| M1 | §2, §3 | React + TypeScript | **Next.js 15** (App Router) + TypeScript + Tailwind + Recharts | Proposal §6, Context §7.10 |
+| M2 | §1.3, §8, §10.2 | Đăng nhập, mật khẩu, RBAC production | **Không có đăng nhập.** Chọn vai trò trên UI, gửi qua header `X-Role`; backend kiểm tra cho các thao tác nhạy cảm | Context §3, §5.2 |
+| M3 | §1.3, §4, §6 | Vai trò Interviewer, bảng `interviews`, lịch phỏng vấn | Bỏ | Proposal §3, §9 |
+| M4 | §1.2, §4, §8 | Tạo/quản lý Job Requisition | Chỉ **tải JD** đã thống nhất | Proposal §3 |
+| M5 | §5.3, §10.1 | `meets`/`partial`/`insufficient_evidence`, điểm 85/60 | **Đúng 4 trạng thái** `supported`/`partial`/`missing`/`insufficient_information`; đóng góp 100/50/0/0 | Context §7.1–7.2 |
+| M6 | §5.2–5.3 | LLM tổng hợp `overall_score` | **Chỉ Python** tính điểm (`calculate_score`) | Context §7.2 |
+| M7 | §4.1 | PII chung bảng `candidates` | `candidates` không chứa PII; `candidate_identities` riêng, chỉ HR | Context §7.6 |
+| M8 | §4, §5 | Không có rubric | `rubrics` + `rubric_criteria`, vòng đời `draft → hr_reviewed → approved_locked`, có phiên bản, bất biến khi khóa | Context §7.9 |
+| M9 | §5.1 | Workflow theo từng application | **Một** LangGraph cho 4 Agent, HITL trước sàng lọc, vòng kiểm chứng ≤ N | Proposal §6 |
+| M10 | §6.2 | Trạng thái application/phỏng vấn | 4 trạng thái đọc CV: `parsed`/`needs_ocr`/`parse_failed`/`unreadable_file`; `needs_review` là **cờ** | Context §6 |
+| M11 | §7.1 | RAG mọi tài liệu, chunking | **Chỉ 3 nguồn** có cấu trúc; CV không bao giờ được index | Context §7.5 |
+| M12 | §3 | PyMuPDF/pdfplumber | PyMuPDF + python-docx | Proposal, Context |
+| M13 | §3, §12 | `LLM_PROVIDER/LLM_MODEL/LLM_API_KEY` | Chỉ Gemini; `GEMINI_API_KEY`, `GEMINI_MODEL` | Context §8 |
+| M14 | §4.1, §6.3 | Audit log mọi thao tác | `audit_events` tối giản: rubric và truy cập PII | Context §3 |
+| M15 | §1.2, §4.1, §8 | HM ghi quyết định shortlist trong hệ thống | **Không xây** (CXN-10); hệ thống chỉ đưa **shortlist tham khảo** | Proposal, Tracker |
+| M16 | §11 | Repo `recruitment-ai-agent/`, Spec trong `docs/` | Giữ cấu trúc hiện tại (§11) | — |
+| M17 | §10.2 | HTTPS, sao lưu, chính sách xóa CV | Ngoài phạm vi MVP; ghi trong "Giới hạn đã biết" | Context §5.2 |
+| — | §5, §9 | — | Bổ sung: Evidence Validator 2 lớp, Interview Copilot + Output Guardrail, Radar Chart, PostgreSQL checkpointer, Langfuse chỉ gửi siêu dữ liệu | Proposal §6, Tracker F16–F28, F31 |
+
+------------------------------------------------------------------------
+
+## 1. Tổng quan
 
 ### 1.1. Mục tiêu
 
-Recruitment AI Agent là hệ thống hỗ trợ HR xử lý các công việc tuyển
-dụng lặp lại và tốn thời gian. Hệ thống tiếp nhận Job Requisition/JD và
-CV ứng viên, trích xuất dữ liệu, đối chiếu năng lực với tiêu chí tuyển
-dụng, sau đó tạo báo cáo đánh giá có dẫn chứng.
+RE:CRUIT hỗ trợ HR sàng lọc CV theo **từng tiêu chí** của một rubric đã được phê duyệt. Mỗi kết luận phải dựa trên **trích dẫn có thật trong CV** đã qua kiểm chứng. Với những tiêu chí chưa đủ bằng chứng, hệ thống đề xuất câu hỏi phỏng vấn.
 
-Hệ thống **không tự động đưa ra quyết định tuyển dụng cuối cùng**. HR và
-Hiring Manager chịu trách nhiệm xem xét, chỉnh sửa và phê duyệt các
-quyết định liên quan đến ứng viên.
+> **AI đề xuất – hệ thống kiểm chứng – con người quyết định.** Hệ thống không tự động tuyển hay loại ứng viên.
 
 ### 1.2. Phạm vi MVP
 
-**Trong phạm vi:** - Tạo và quản lý Job Requisition/JD. - Tải lên CV
-(PDF/DOCX) và trích xuất thông tin. - Chuẩn hóa thông tin ứng viên và
-lưu vào database. - So khớp CV với tiêu chí của JD. - Tạo báo cáo đánh
-giá theo từng tiêu chí, kèm bằng chứng trích từ CV. - HR xem xét kết quả
-và đánh dấu ứng viên cần chuyển Hiring Manager. - Hiring Manager xem xét
-và cập nhật quyết định shortlist. - Ghi nhận lịch sử thao tác và kết quả
-chạy AI. - Theo dõi trace, lỗi, thời gian xử lý và chi phí/token LLM ở
-mức cơ bản.
+**Trong phạm vi**
+- Tải JD (DOCX/PDF). Agent 1 phân tích JD và đề xuất rubric.
+- HR rà soát và chỉnh sửa rubric; Hiring Manager phê duyệt và khóa.
+- Tải tối đa 10 CV (PDF/DOCX) mỗi lượt; đọc, chuẩn hóa, ẩn danh PII và gán `CAND-xxx`.
+- Đánh giá từng tiêu chí với 4 trạng thái, có trích dẫn đã qua kiểm chứng 2 lớp.
+- Python tính điểm; cờ Must-have hiển thị riêng.
+- Shortlist tham khảo, bảng so sánh, Radar Chart (tối đa 3 ứng viên mỗi biểu đồ).
+- Câu hỏi phỏng vấn cho tiêu chí thiếu hoặc chưa rõ bằng chứng, qua Output Guardrail.
+- RAG trên 3 nguồn tri thức.
+- Langfuse trace (chỉ siêu dữ liệu), bộ test, script eval.
 
-**Ngoài phạm vi MVP (có thể mở rộng):** - Tự động đăng tin lên các job
-board. - Tự động gửi email hàng loạt cho ứng viên. - Tự động lên lịch
-phỏng vấn với calendar bên ngoài. - Phân tích video/giọng nói phỏng
-vấn. - Tự động từ chối hoặc tuyển ứng viên mà không có người duyệt. -
-Tích hợp sâu với HRIS/ATS doanh nghiệp.
+**Ngoài phạm vi:** đăng tin, tạo requisition, gửi email, lịch phỏng vấn, ghi quyết định shortlist, đăng nhập/RBAC production, OCR, HTTPS/sao lưu/chính sách lưu trữ, tích hợp ATS/HRIS, MCP.
 
-### 1.3. Người dùng và quyền hạn
+### 1.3. Vai trò
 
-  -----------------------------------------------------------------------
-  Vai trò                 Trách nhiệm             Quyền chính
-  ----------------------- ----------------------- -----------------------
-  HR                      Tạo requisition, quản   Tạo/sửa job, tải CV,
-                          lý hồ sơ, rà soát kết   xem đánh giá, đề xuất
-                          quả AI                  shortlist
+| Vai trò | Trách nhiệm | Thao tác backend chỉ cho phép vai trò này |
+|---|---|---|
+| HR / Recruiter | Vận hành hệ thống, rà soát rubric và kết quả | Tải JD, phân tích JD, sửa rubric, đánh dấu HR đã rà soát, tạo phiên bản rubric mới, tải CV, xem bảng danh tính |
+| Hiring Manager | Xác nhận yêu cầu chuyên môn, quyết định shortlist (ngoài hệ thống) | Phê duyệt và khóa rubric |
 
-  Hiring Manager          Xác nhận nhu cầu và lựa Xem hồ sơ/báo cáo, chấp
-                          chọn ứng viên cho vòng  thuận hoặc không chấp
-                          tiếp theo               thuận shortlist
-
-  Interviewer             Tham gia đánh giá sau   Xem ứng viên được phân
-                          phỏng vấn               công, ghi nhận feedback
-
-  Admin                   Quản trị hệ thống       Quản lý tài khoản, role
-                                                  và cấu hình
-  -----------------------------------------------------------------------
-
-Quyền truy cập phải được kiểm tra ở backend, không chỉ ẩn/hiện nút trên
-frontend.
+Vai trò được chọn trên UI và gửi qua header `X-Role`. Đây là **mô phỏng cho demo, không phải bảo mật**.
 
 ------------------------------------------------------------------------
 
-## 2. Kiến trúc tổng thể
+## 2. Kiến trúc
 
-### 2.1. Kiến trúc đề xuất
-
-MVP sử dụng kiến trúc modular monolith: một backend FastAPI được chia
-thành các module rõ ràng, kết hợp LangGraph để điều phối workflow AI.
-Cách tiếp cận này giảm độ phức tạp triển khai so với việc tách nhiều
-microservice hoặc tạo nhiều agent độc lập ngay từ đầu.
+### 2.1. Sơ đồ
 
 ``` mermaid
 flowchart TB
-    U[HR / Hiring Manager / Interviewer] --> FE[React Frontend]
-    FE --> API[FastAPI Backend]
-    API --> AUTH[Authentication & RBAC]
-    API --> APP[Recruitment Application Services]
-    APP --> DB[(PostgreSQL)]
-    APP --> FILES[CV File Storage]
-    APP --> GRAPH[LangGraph Orchestrator]
-    GRAPH --> PARSE[CV Parsing Node]
-    GRAPH --> MATCH[Candidate Matching Node]
-    GRAPH --> EVAL[Evaluation & Report Node]
-    GRAPH <--> LLM[LLM Provider]
-    GRAPH <--> RAG[RAG Retrieval]
-    RAG --> VDB[(pgvector)]
-    RAG --> DB
-    GRAPH --> OBS[Langfuse / Observability]
-    API --> AUDIT[Audit Log]
-    AUDIT --> DB
+    U[HR / Hiring Manager] --> FE[Next.js frontend :3000]
+    FE -->|HTTP + X-Role| API[FastAPI :8000]
+    API --> SVC[Services: rubrics, runs, results, pii, validator, scoring]
+    API --> WF[LangGraph workflow]
+    WF --> A1[Agent 1 Job Analysis]
+    WF --> A2[Agent 2 CV Parsing & Privacy]
+    WF --> A3[Agent 3 Screening & Evidence]
+    WF --> A4[Agent 4 Comparison & Copilot]
+    WF <--> TOOLS[Tool registry]
+    WF <--> LLM[Gemini Flash<br/>chỉ nhận văn bản đã ẩn danh]
+    TOOLS --> RAG[retrieve_knowledge]
+    RAG --> PG[(PostgreSQL 16 + pgvector)]
+    SVC --> PG
+    WF -->|checkpointer| PG
+    LLM -.->|siêu dữ liệu| LF[Langfuse Cloud]
 ```
 
-### 2.2. Các lớp hệ thống
+### 2.2. Các lớp
 
-  -----------------------------------------------------------------------
-  Lớp                     Thành phần              Trách nhiệm
-  ----------------------- ----------------------- -----------------------
-  Presentation            React                   Giao diện HR, Hiring
-                                                  Manager và Interviewer
+| Lớp | Thành phần | Thư mục |
+|---|---|---|
+| Presentation | Next.js 15, TypeScript, Tailwind, Recharts | `frontend/src` |
+| API | FastAPI, envelope lỗi thống nhất, kiểm tra `X-Role` | `backend/app/api`, `app/core` |
+| Orchestration | LangGraph `StateGraph`, `Send` fan-out, `interrupt` | `backend/app/agents` |
+| Nghiệp vụ | Dịch vụ thuần Python, kiểm thử được độc lập | `backend/app/services` |
+| Tools | Registry có schema: `parse_document`, `validate_evidence`, `calculate_score`, `retrieve_knowledge`, `build_comparison`, `generate_radar_data` | `backend/app/tools` |
+| LLM | Gemini qua `google-genai`, Structured Output (Pydantic `response_schema`) | `app/services/llm.py` |
+| Retrieval | pgvector, `gemini-embedding-001` (768 chiều) | `backend/app/rag` |
+| Persistence | PostgreSQL 16, SQLAlchemy 2, Alembic (kèm trigger) | `app/db`, `migrations` |
+| Observability | Langfuse v3 (tùy chọn) | `app/core/tracing.py` |
+| Đóng gói | Docker Compose (pgvector/pgvector:pg16, backend, frontend) | `docker-compose.yml` |
 
-  API                     FastAPI                 REST API, xác thực,
-                                                  phân quyền, validation
+### 2.3. Luồng dữ liệu
 
-  Application             Recruitment services    Xử lý nghiệp vụ job,
-                                                  candidate, application
-
-  Agent orchestration     LangGraph               Điều phối các bước AI
-                                                  và trạng thái workflow
-
-  AI                      LLM                     Trích xuất, diễn giải,
-                                                  tạo báo cáo có cấu trúc
-
-  Retrieval               RAG + pgvector          Truy xuất tiêu chí
-                                                  tuyển dụng/tài liệu nội
-                                                  bộ liên quan
-
-  Persistence             PostgreSQL              Lưu dữ liệu nghiệp vụ,
-                                                  kết quả AI và audit log
-
-  File storage            Local storage ở môi     Lưu CV gốc
-                          trường dev; object      
-                          storage khi deploy      
-
-  Observability           Langfuse + application  Theo dõi trace,
-                          logs                    latency, token, lỗi và
-                                                  kết quả
-
-  Deployment              Docker Compose          Chạy các thành phần
-                                                  trong môi trường phát
-                                                  triển/demo
-  -----------------------------------------------------------------------
-
-### 2.3. Luồng dữ liệu tổng quát
-
-1.  Người dùng đăng nhập và được xác định role.
-2.  HR tạo Job Requisition và nhập hoặc tải JD.
-3.  Backend kiểm tra dữ liệu, lưu job và tiêu chí tuyển dụng.
-4.  HR tải CV lên; backend kiểm tra định dạng, dung lượng và lưu file.
-5.  Workflow LangGraph được khởi chạy cho từng application.
-6.  Node parsing trích xuất nội dung CV thành dữ liệu có cấu trúc.
-7.  Node matching đối chiếu thông tin đã trích xuất với tiêu chí JD.
-8.  Node evaluation tạo báo cáo, điểm theo tiêu chí và bằng chứng.
-9.  Backend lưu kết quả, trạng thái chạy và audit log.
-10. HR rà soát, sau đó chuyển ứng viên cho Hiring Manager.
-11. Hiring Manager đưa ra quyết định shortlist; hệ thống ghi nhận người
-    quyết định và thời điểm.
+1. HR tải JD → lưu `jobs.raw_text`.
+2. HR bấm **Phân tích JD** → Agent 1 trích xuất JD (Structured Output) → RAG gợi ý → đề xuất rubric → Python kiểm tra cấu trúc và chuẩn hóa trọng số → lưu rubric `draft` → workflow **dừng tại HITL**. Trạng thái dừng được lưu trong PostgreSQL.
+3. HR chỉnh sửa → `hr_reviewed`. Hiring Manager phê duyệt → `approved_locked`. Workflow được tiếp tục; cổng sàng lọc đọc lại trạng thái rubric từ DB.
+4. HR tải CV → tạo `screening_run` (409 nếu rubric chưa khóa) → chạy nền.
+5. Với mỗi CV (song song tối đa `MAX_PARALLEL_CVS`): Agent 2 đọc file → chuẩn hóa → **tách PII bằng luật** → gắn cờ prompt injection. Chỉ CV `parsed` mới đi tiếp.
+6. Agent 3: LLM gán trạng thái và trích dẫn cho mọi tiêu chí → Lớp 1 (Quote Existence) → Lớp 2 (luật + LLM kiểm chứng độc lập) → hỏi lại các tiêu chí bị bác, tối đa 2 lần → hạ trạng thái nếu vẫn sai → Python tính điểm.
+7. Agent 4: bảng so sánh, shortlist tham khảo, Radar; Interview Copilot sinh câu hỏi → Output Guardrail.
+8. UI hiển thị kết quả. HR có thể xem bảng danh tính (có ghi audit).
 
 ------------------------------------------------------------------------
 
-## 3. Technology Stack
+## 3. Technology stack
 
-  -----------------------------------------------------------------------
-  Hạng mục                Công nghệ đề xuất       Lý do sử dụng
-  ----------------------- ----------------------- -----------------------
-  Ngôn ngữ backend/AI     Python 3.11+            Hệ sinh thái AI/LLM
-                                                  phong phú
+| Hạng mục | Công nghệ (đã cố định) |
+|---|---|
+| Backend | Python 3.11, FastAPI, Pydantic v2, pydantic-settings |
+| Orchestration | LangGraph 1.x, `langgraph-checkpoint-postgres` |
+| LLM | Gemini Flash qua `google-genai`; tên model chỉ lấy từ `GEMINI_MODEL` (đang dùng `gemini-3.5-flash`; phiên bản thực tế được ghi theo `model_version` trả về). Nhiệt độ 0.1 (giới hạn 0–0.2) |
+| Embedding | `gemini-embedding-001`, 768 chiều |
+| Frontend | Next.js 15 (App Router), TypeScript, Tailwind, Recharts |
+| Database | PostgreSQL 16 + pgvector 0.8, SQLAlchemy 2, Alembic, psycopg 3 |
+| Đọc tài liệu | PyMuPDF, python-docx |
+| Observability | Langfuse Cloud (tùy chọn) |
+| Test | pytest (LLM giả, DB `recruit_test`) |
+| Đóng gói | Docker Compose |
 
-  Backend API             FastAPI                 API rõ ràng, validation
-                                                  tốt, dễ tích hợp Python
-
-  Agent orchestration     LangGraph               Workflow có trạng thái,
-                                                  nhánh điều kiện, retry
-                                                  và human-in-the-loop
-
-  LLM                     Model hỗ trợ structured Phân tích văn bản và
-                          output/tool calling qua sinh báo cáo
-                          API                     
-
-  Frontend                React + TypeScript      Xây dựng dashboard và
-                                                  form
-
-  Database                PostgreSQL              Lưu dữ liệu quan hệ và
-                                                  lịch sử nghiệp vụ
-
-  Vector search           pgvector                Lưu và tìm kiếm
-                                                  embeddings ngay trong
-                                                  PostgreSQL
-
-  CV parsing              PyMuPDF/pdfplumber và   Trích xuất văn bản từ
-                          python-docx             PDF/DOCX
-
-  Validation              Pydantic                Kiểm tra cấu trúc dữ
-                                                  liệu đầu vào/đầu ra
-
-  Observability           Langfuse                Theo dõi LLM trace,
-                                                  token, latency và lỗi
-
-  Testing                 pytest                  Unit test và
-                                                  integration test
-
-  Container               Docker + Docker Compose Môi trường chạy nhất
-                                                  quán
-
-  Version control         Git + GitHub            Quản lý mã nguồn và
-                                                  cộng tác
-  -----------------------------------------------------------------------
-
-**Lựa chọn LLM:** Không khóa cứng vào một model duy nhất. Tạo lớp
-`LLMService` để có thể thay model/provider thông qua biến môi trường.
-Model được chọn cho bản demo phải hỗ trợ structured output hoặc khả năng
-buộc đầu ra theo JSON schema.
-
-**Không bắt buộc Redis/Celery trong MVP:** Có thể chạy workflow đồng bộ
-hoặc dùng BackgroundTasks cho demo nhỏ. Nếu xử lý nhiều CV đồng thời
-hoặc tác vụ dài, bổ sung queue/worker ở giai đoạn sau.
+Không dùng Redis/Celery. Lượt sàng lọc chạy bằng FastAPI `BackgroundTasks`; mỗi nhánh CV dùng session DB riêng.
 
 ------------------------------------------------------------------------
 
-## 4. Thiết kế database
+## 4. Database
 
-### 4.1. Các thực thể chính
+### 4.1. Bảng
 
-  -----------------------------------------------------------------------
-  Bảng                    Mục đích                Trường quan trọng
-  ----------------------- ----------------------- -----------------------
-  `users`                 Tài khoản người dùng    `id`, `email`,
-                                                  `password_hash`,
-                                                  `full_name`, `role`,
-                                                  `is_active`
+| Bảng | Mục đích | Trường chính |
+|---|---|---|
+| `jobs` | JD đã tải | `title`, `source_filename`, `raw_text`, `language` |
+| `jd_analyses` | Kết quả Agent 1 | `analysis` (JSONB), `model`, `prompt_version` |
+| `rubrics` | Rubric có phiên bản | `version`, `status`, `parent_rubric_id`, `competency_groups`, `excluded_requirements`, `workflow_thread_id`, `hr_reviewed_by_role/at`, `approved_by_role/at` |
+| `rubric_criteria` | Tiêu chí | `criterion_id` (C01…), `group`, `priority` (must/should/nice), `weight_normalized`, `level_descriptors`, `accepted_evidence_types` |
+| `screening_runs` | Một lượt sàng lọc | `rubric_id`, `status`, `thread_id`, `model_name`, `prompt_versions`, `langfuse_trace_id`, `error_message` |
+| `candidates` | **Không PII** | `id` = `CAND-xxx`, `run_id`, `file_sha256`, `parse_status`, `parse_warnings`, `parse_error`, `screening_error` |
+| `candidate_identities` | **PII, chỉ HR** | `original_filename`, `full_name`, `email`, `phone`, `address`, `date_of_birth`, `gender`, `hometown`, `marital_status`, `national_id`, `social_links`, `photo_present` |
+| `cv_documents` | Văn bản CV **đã ẩn danh** | `redacted_segments` (segment/page/paragraph/text), `structured`, `injection_suspected` |
+| `criterion_assessments` | Trạng thái từng tiêu chí | `status`, `attempts`, `downgraded`, `downgrade_reason`, `rationale` |
+| `evidence` | Trích dẫn | `quote` (≤ 300 ký tự), vị trí (`segment_id`, `page`, `paragraph`, `char_start/end`), `quote_exists`, `match_type`, `support_correct`, `support_reason`, `retry_count` |
+| `candidate_scores` | Điểm do Python tính | `total_score`, `group_scores`, `must_have_flags`, `scoring_version` |
+| `interview_questions` | Câu hỏi phỏng vấn | `criterion_id`, `question`, `purpose`, `question_bank_ref`, `guardrail_passed`, `guardrail_reason` |
+| `knowledge_items` | Tri thức RAG | `source` (skill_dictionary / competency_framework / question_bank), `key`, `content`, `metadata`, `embedding` vector(768) |
+| `audit_events` | Audit tối giản | `actor_role`, `action`, `entity_type`, `entity_id` |
+| `checkpoint*` | Trạng thái LangGraph | do `PostgresSaver.setup()` tạo lúc khởi động |
 
-  `job_requisitions`      Yêu cầu tuyển dụng      `id`, `title`,
-                                                  `department`,
-                                                  `requested_by`,
-                                                  `status`, `description`
+### 4.2. Ràng buộc ở tầng DB
 
-  `jobs`                  Vị trí/JD đã được duyệt `id`, `requisition_id`,
-                                                  `title`, `description`,
-                                                  `requirements`,
-                                                  `status`
-
-  `candidates`            Hồ sơ ứng viên          `id`, `full_name`,
-                                                  `email`, `phone`,
-                                                  `location`
-
-  `resumes`               CV gốc và dữ liệu trích `id`, `candidate_id`,
-                          xuất                    `file_path`,
-                                                  `file_type`,
-                                                  `parsed_text`,
-                                                  `parsed_data`
-
-  `applications`          Ứng viên ứng tuyển vào  `id`, `candidate_id`,
-                          job                     `job_id`, `resume_id`,
-                                                  `status`, `created_at`
-
-  `evaluations`           Kết quả AI đánh giá     `id`, `application_id`,
-                                                  `overall_score`,
-                                                  `criteria_scores`,
-                                                  `evidence`, `summary`,
-                                                  `model_name`
-
-  `shortlist_decisions`   Quyết định shortlist    `id`, `application_id`,
-                          của con người           `decision`,
-                                                  `decided_by`, `reason`,
-                                                  `decided_at`
-
-  `interviews`            Thông tin phỏng vấn     `id`, `application_id`,
-                                                  `interviewer_id`,
-                                                  `scheduled_at`,
-                                                  `status`, `feedback`
-
-  `agent_runs`            Theo dõi từng lần chạy  `id`, `application_id`,
-                          workflow                `status`, `started_at`,
-                                                  `finished_at`,
-                                                  `error_message`,
-                                                  `trace_id`
-
-  `audit_logs`            Nhật ký thao tác        `id`, `user_id`,
-                                                  `action`,
-                                                  `entity_type`,
-                                                  `entity_id`,
-                                                  `created_at`,
-                                                  `metadata`
-
-  `knowledge_documents`   Tài liệu dùng cho RAG   `id`, `title`,
-                                                  `source`, `content`,
-                                                  `metadata`
-  -----------------------------------------------------------------------
-
-### 4.2. Quan hệ giữa các bảng
-
-``` mermaid
-erDiagram
-    USERS ||--o{ JOB_REQUISITIONS : creates
-    JOB_REQUISITIONS ||--o| JOBS : approved_as
-    JOBS ||--o{ APPLICATIONS : receives
-    CANDIDATES ||--o{ APPLICATIONS : submits
-    CANDIDATES ||--o{ RESUMES : owns
-    RESUMES ||--o{ APPLICATIONS : used_for
-    APPLICATIONS ||--o{ EVALUATIONS : has
-    APPLICATIONS ||--o{ AGENT_RUNS : triggers
-    APPLICATIONS ||--o{ SHORTLIST_DECISIONS : receives
-    APPLICATIONS ||--o{ INTERVIEWS : has
-    USERS ||--o{ SHORTLIST_DECISIONS : makes
-    USERS ||--o{ AUDIT_LOGS : creates
-```
-
-### 4.3. Quy tắc dữ liệu
-
--   Một candidate có thể nộp nhiều application cho các job khác nhau.
--   Một application gắn với một job, một candidate và một resume được sử
-    dụng cho lần ứng tuyển đó.
--   Một application có thể có nhiều evaluation nếu AI được chạy lại; cần
-    lưu lịch sử, không ghi đè mất kết quả cũ.
--   Quyết định shortlist phải lưu người ra quyết định, thời gian và lý
-    do.
--   Không dùng `match_score` làm quyết định tuyển dụng tự động.
--   Thông tin nhạy cảm như email, số điện thoại và CV phải được giới hạn
-    quyền truy cập.
+- Trigger chặn mọi `UPDATE`/`DELETE` trên rubric và tiêu chí khi rubric đã `approved_locked`. Muốn đổi thì tạo phiên bản mới.
+- Trigger chỉ cho tạo `screening_runs` khi rubric đã khóa.
+- `CAND-xxx` lấy từ sequence `candidate_seq` qua `next_candidate_id()`; có `CHECK` định dạng.
+- Kết quả sàng lọc luôn gắn với một rubric đã khóa cụ thể, nên chạy lại không ghi đè kết quả cũ.
 
 ------------------------------------------------------------------------
 
-## 5. Agent Architecture
+## 5. Kiến trúc Agent
 
-### 5.1. Thiết kế MVP
-
-MVP sử dụng **một LangGraph workflow gồm các node chuyên trách**, thay
-vì nhiều autonomous agents độc lập. Mỗi node có input/output rõ ràng, dễ
-kiểm thử và dễ theo dõi.
+### 5.1. Workflow LangGraph
 
 ``` mermaid
 flowchart TD
-    START([Start]) --> VALIDATE[Validate Application & Resume]
-    VALIDATE --> PARSE[CV Parsing Node]
-    PARSE --> CHECK{Parsing successful?}
-    CHECK -->|No| ERROR[Mark as needs manual review]
-    CHECK -->|Yes| RETRIEVE[Retrieve Job Criteria / Knowledge]
-    RETRIEVE --> MATCH[Candidate Matching Node]
-    MATCH --> EVAL[Evaluation & Evidence Node]
-    EVAL --> GUARD[Guardrail & Output Validation]
-    GUARD -->|Valid| SAVE[Save Evaluation]
-    GUARD -->|Invalid| RETRY[Retry / Manual Review]
-    SAVE --> END([Completed])
-    ERROR --> END
-    RETRY --> END
+    S([START]) --> R{route_entry}
+    R -->|có JD, chưa có rubric| JA[job_analysis]
+    JA --> PR[propose_rubric]
+    PR --> VR[validate_rubric<br/>Python + lưu draft]
+    VR --> HITL[[await_rubric_approval<br/>interrupt]]
+    R -->|có rubric_id| G
+    HITL --> G{screening_gate<br/>đọc lại DB}
+    G -->|chưa khóa| STOP([END: stop_reason])
+    G -->|approved_locked| F{fan_out}
+    F -->|không có CV| E([END])
+    F -->|Send mỗi CV| CV[cv_branch: Agent 2 → Agent 3]
+    CV --> CP[copilot: Agent 4]
+    CP --> E
 ```
 
-### 5.2. Trách nhiệm từng node
+### 5.2. Trách nhiệm
 
-  ----------------------------------------------------------------------------
-  Node                   Input             Xử lý             Output
-  ---------------------- ----------------- ----------------- -----------------
-  `validate_input`       Application ID,   Kiểm tra quyền,   Validated input
-                         resume file       file type, dung   
-                                           lượng và dữ liệu  
-                                           bắt buộc          
+| Agent / node | Đầu vào | Xử lý | Đầu ra |
+|---|---|---|---|
+| Agent 1 `job_analysis` | Văn bản JD | Structured Output → `JDAnalysis` | Vị trí, nhiệm vụ, kỹ năng, kinh nghiệm, `eligibility_or_logistics` |
+| Agent 1 `propose_rubric` | `JDAnalysis`, tri thức RAG | LLM đề xuất 4–7 nhóm năng lực. Python gán `C01…`, trọng số mặc định 60/30/10 (must/should/nice), chuẩn hóa tổng đúng 100 | Rubric `draft` + `excluded_requirements` |
+| HITL | Rubric | `interrupt`; trạng thái lưu bằng `PostgresSaver` | Chờ HR / Hiring Manager |
+| Agent 2 `cv_parsing` | File CV | `parse_document` → chuẩn hóa NFC, khoảng trắng, gạch nối → tách PII bằng luật → cờ injection → (tùy chọn) LLM dựng bản cấu trúc | `CAND-xxx`, văn bản đã ẩn danh theo segment, trạng thái và cờ |
+| Agent 3 `screening` | Văn bản đã ẩn danh, rubric đã khóa | Vòng kiểm chứng (§5.3) → `calculate_score` | Trạng thái, trích dẫn, điểm, cờ Must-have |
+| Agent 4 `copilot` | Kết quả mọi CV | `build_comparison`, `generate_radar_data`; một lượt LLM gộp sinh câu hỏi + Output Guardrail | Shortlist tham khảo, Radar, câu hỏi |
 
-  `parse_resume`         CV file           Trích xuất text   Candidate profile
-                                           và thông tin có   
-                                           cấu trúc          
+### 5.3. Evidence Validator 2 lớp và vòng đánh giá lại
 
-  `retrieve_context`     Job ID, tiêu chí  Truy xuất tiêu    Context
-                                           chí JD và tài     
-                                           liệu liên quan    
+1. LLM trả về cho mỗi tiêu chí: `status` (4 giá trị), tối đa 3 trích dẫn (≤ 300 ký tự), lý do.
+2. **Lớp 1 – Quote Existence** (luật): khớp `exact`, khớp sau chuẩn hóa, hoặc `fuzzy_located` ≥ 0.92. Khi khớp mờ, đoạn trích được thay bằng đúng đoạn văn bản có trong CV.
+3. **Lớp 2 – Support Correctness**: luật (ví dụ câu mong muốn kiểu "mong muốn được học" không được coi là bằng chứng), sau đó **một lượt LLM kiểm chứng độc lập** (prompt `verify_support`) cho mọi trích dẫn còn lại.
+4. Tiêu chí bị bác được hỏi lại kèm phản hồi, tối đa `EVIDENCE_MAX_RETRY=2` lần. Sau đó trích dẫn không đạt bị bỏ và trạng thái bị hạ (`downgraded=true`, ghi lý do).
+5. Pydantic bắt buộc `supported`/`partial` phải có ít nhất một trích dẫn đã qua cả 2 lớp.
 
-  `match_candidate`      Candidate         Đối chiếu từng    Criteria-level
-                         profile, job      tiêu chí, tìm     match
-                         criteria          bằng chứng        
+### 5.4. Tính điểm
 
-  `evaluate_candidate`   Match result      Tổng hợp điểm,    Evaluation report
-                                           điểm mạnh, khoảng 
-                                           trống và câu hỏi  
-                                           cần xác minh      
+`điểm = Σ đóng_góp(trạng_thái) × trọng_số_chuẩn_hóa`, với đóng góp `supported = 1`, `partial = 0.5`, `missing = insufficient_information = 0`. Tính bằng `Decimal` trong Python và có tính xác định (cùng đầu vào cho cùng điểm). Must-have chưa `supported` được gắn cờ riêng và **không bao giờ tự loại**.
 
-  `validate_output`      Evaluation report Kiểm tra schema,  Valid report hoặc
-                                           bằng chứng, nội   error
-                                           dung không được   
-                                           hỗ trợ            
+### 5.5. Chống prompt injection
 
-  `save_result`          Valid report      Lưu kết quả,      Persisted result
-                                           trạng thái run và 
-                                           trace ID          
-  ----------------------------------------------------------------------------
+- Chỉ dẫn nằm trong `system_instruction`. JD/CV được bọc trong `<document type="…">` và đánh dấu là dữ liệu không đáng tin.
+- Nếu trong tài liệu có chuỗi `</document>`, chuỗi đó bị vô hiệu hóa để không đóng được thẻ bọc.
+- Regex phát hiện mẫu injection và gắn cờ `injection_suspected` để HR xem.
+- Đầu ra luôn được kiểm tra bằng schema. Điểm không phụ thuộc vào lời LLM.
 
-### 5.3. Cấu trúc output đánh giá
+### 5.6. Output Guardrail cho câu hỏi phỏng vấn
 
-Ví dụ JSON đầu ra (điểm chỉ mang tính minh họa, không phải tiêu chuẩn
-tuyển dụng):
+Chặn câu hỏi về tuổi, hôn nhân, con cái/mang thai, tôn giáo, quê quán/dân tộc, giới tính/ngoại hình/sức khỏe, chính trị, danh tiếng trường; chặn câu chứa token PII (`[NAME]`…) và câu nhắm vào tiêu chí đã `supported`. Câu bị chặn được lưu với `guardrail_passed=false` và lý do, không hiển thị cho người dùng.
 
-``` json
-{
-  "application_id": "APP-001",
-  "overall_score": 78,
-  "criteria": [
-    {
-      "name": "Python",
-      "status": "meets",
-      "score": 85,
-      "evidence": "Có dự án sử dụng Python trong CV",
-      "source_section": "Projects"
-    },
-    {
-      "name": "SQL",
-      "status": "partial",
-      "score": 60,
-      "evidence": "CV đề cập SQL nhưng chưa nêu rõ mức độ sử dụng",
-      "source_section": "Skills"
-    }
-  ],
-  "strengths": ["Có kinh nghiệm dự án liên quan"],
-  "gaps": ["Chưa có đủ bằng chứng về kinh nghiệm SQL thực tế"],
-  "questions_to_verify": ["Ứng viên đã sử dụng SQL trong dự án nào?"],
-  "limitations": ["Đánh giá dựa trên nội dung CV được cung cấp"]
-}
-```
+### 5.7. Prompt
 
-Điểm tổng hợp phải được cấu hình theo tiêu chí do HR/Hiring Manager xác
-nhận. Không suy diễn năng lực từ tuổi, giới tính, ảnh, dân tộc, tôn
-giáo, tình trạng hôn nhân, sức khỏe hoặc các thuộc tính nhạy cảm/không
-liên quan.
+Mỗi prompt là một file có phiên bản trong `backend/app/agents/prompts/`: `job_analysis_v1`, `propose_rubric_v1`, `structure_cv_v1`, `screen_cv_v1`, `verify_support_v1`, `interview_questions_v1`. Phiên bản prompt được lưu cùng kết quả.
 
 ------------------------------------------------------------------------
 
 ## 6. Workflow nghiệp vụ
 
-### 6.1. Quy trình từ Job Requisition đến Interview
+### 6.1. Vòng đời rubric
 
-``` mermaid
-flowchart TD
-    A[HR creates Job Requisition] --> B[Hiring Manager reviews requirements]
-    B --> C{Requirements approved?}
-    C -->|No| A
-    C -->|Yes| D[Publish internal Job / open applications]
-    D --> E[HR uploads candidate CVs]
-    E --> F[System parses CV]
-    F --> G[AI matches CV with JD]
-    G --> H[AI generates evidence-based report]
-    H --> I[HR reviews report]
-    I --> J{HR recommends candidate?}
-    J -->|No| K[HR records reason / keeps for review]
-    J -->|Yes| L[Send to Hiring Manager]
-    L --> M{Hiring Manager decision}
-    M -->|Shortlist| N[Move to interview stage]
-    M -->|Decline| O[Record decision and reason]
-    N --> P[Schedule interview and collect feedback]
-```
+`draft` → (HR: Đánh dấu đã rà soát) → `hr_reviewed` → (Hiring Manager: Phê duyệt & khóa) → `approved_locked`.
 
-### 6.2. Trạng thái application đề xuất
+Khi rubric đã khóa, HR bấm **Tạo phiên bản mới** để có bản `draft` mới (`version + 1`, `parent_rubric_id` trỏ về bản cũ). Kết quả sàng lọc cũ vẫn gắn với phiên bản cũ.
 
-`received` → `parsing` → `ready_for_review` → `hr_reviewed` →
-`pending_hiring_manager` → `shortlisted` / `not_shortlisted` →
-`interviewing` → `completed`
+### 6.2. Trạng thái
 
-Các trạng thái lỗi hoặc cần xử lý thủ công: - `parsing_failed` -
-`ai_review_failed` - `needs_manual_review`
-
-Không tự động chuyển ứng viên sang `not_shortlisted` chỉ dựa trên điểm
-AI.
+- Đọc CV: `parsed` / `needs_ocr` / `parse_failed` / `unreadable_file`. Cờ: `multi_column_suspected`, `needs_review`, `pii_redaction_uncertain`, `injection_suspected`.
+- Lượt sàng lọc: `pending` → `running` → `completed` / `stopped` / `failed`. Lỗi từng CV (ví dụ hết quota) được ghi ở `candidates.screening_error` và hiển thị cho HR.
 
 ### 6.3. Human-in-the-loop
 
--   HR kiểm tra tính chính xác của dữ liệu CV đã trích xuất.
--   HR xem đánh giá và bằng chứng trước khi đề xuất shortlist.
--   Hiring Manager là người xác nhận quyết định shortlist cuối cùng theo
-    quy trình của dự án.
--   Interviewer ghi nhận nhận xét phỏng vấn; feedback phải được gắn với
-    người tạo và thời điểm.
--   Mọi thay đổi trạng thái quan trọng đều được ghi vào audit log.
+- Không thể sàng lọc khi rubric chưa khóa. Điều này được chặn ở 3 tầng: API (409), workflow (`screening_gate`) và DB (trigger).
+- HR thấy văn bản đã ẩn danh và các cờ cần kiểm tra.
+- Shortlist chỉ mang tính **tham khảo**. Hiring Manager quyết định ngoài hệ thống.
 
 ------------------------------------------------------------------------
 
-## 7. RAG và MCP
+## 7. RAG
 
-### 7.1. RAG
-
-**Mục đích:** Cung cấp ngữ cảnh đáng tin cậy để Agent tham chiếu khi
-phân tích tiêu chí tuyển dụng và tạo báo cáo.
-
-Nguồn dữ liệu có thể dùng: - JD và tiêu chí tuyển dụng đã được phê
-duyệt. - Bộ tiêu chí đánh giá do HR cung cấp. - Tài liệu mô tả quy trình
-tuyển dụng nội bộ. - Tài liệu mô tả kỹ năng/cấp độ nghề nghiệp do tổ
-chức cho phép sử dụng.
-
-Pipeline: 1. Nạp tài liệu được phép sử dụng. 2. Làm sạch và chia tài
-liệu thành chunks. 3. Tạo embeddings. 4. Lưu vectors và metadata trong
-pgvector. 5. Truy xuất các đoạn liên quan theo job/criteria. 6. Đưa
-context vào node đánh giá. 7. Lưu nguồn tham chiếu được sử dụng trong
-kết quả.
-
-RAG không thay thế nội dung CV và không được tạo ra bằng chứng không tồn
-tại trong CV. Mỗi nhận định về ứng viên cần chỉ rõ nguồn từ CV hoặc ghi
-rõ là chưa đủ dữ liệu.
-
-### 7.2. MCP
-
-MCP là hướng mở rộng để chuẩn hóa cách Agent kết nối với công cụ/dịch vụ
-bên ngoài. MCP **không bắt buộc cho MVP** nếu hệ thống chỉ dùng các hàm
-nội bộ.
-
-Các MCP tools có thể cân nhắc sau: - Đọc thông tin job từ ATS/HRIS. -
-Tạo lịch phỏng vấn qua calendar. - Gửi email theo mẫu đã được HR
-duyệt. - Truy vấn kho tài liệu tuyển dụng.
-
-Mọi tool có tác động bên ngoài (gửi email, tạo lịch, cập nhật ATS) cần
-quyền phù hợp và xác nhận của người dùng trước khi thực hiện.
+- **Chỉ 3 nguồn:** Skill Dictionary, Competency Framework, Interview Question Bank (`data/knowledge_base/*.json`). Mỗi mục là một bản ghi có cấu trúc, không cần chunking.
+- Nạp bằng `scripts/ingest_knowledge.py`. Script **từ chối file chưa có `status: approved`** (hiện các file là bản nháp do AI soạn, chờ nhóm duyệt).
+- Truy xuất dùng khoảng cách cosine trên pgvector. Nếu chưa có embedding thì dùng tìm theo từ khóa (`ILIKE`).
+- Dùng ở Agent 1 (gợi ý tiêu chí) và Agent 4 (tham chiếu ngân hàng câu hỏi, lưu `question_bank_ref`).
+- **CV không bao giờ được index.** RAG không tạo bằng chứng về ứng viên.
+- Không dùng MCP.
 
 ------------------------------------------------------------------------
 
-## 8. API Design
+## 8. API
 
-Các endpoint REST dự kiến:
+Mọi lỗi trả về dạng `{"error": {"code", "message"}}`. Vai trò lấy từ header `X-Role` (`hr` | `hiring_manager`).
 
-  ---------------------------------------------------------------------------------------------------
-  Method            Endpoint                                      Mục đích          Role
-  ----------------- --------------------------------------------- ----------------- -----------------
-  POST              `/api/auth/login`                             Đăng nhập         All
+| Method | Endpoint | Mục đích | Vai trò |
+|---|---|---|---|
+| GET | `/api/health` | DB, pgvector, cấu hình Gemini/Langfuse | — |
+| POST | `/api/jobs` | Tải JD (DOCX/PDF) | HR |
+| GET | `/api/jobs`, `/api/jobs/{id}` | Danh sách / chi tiết JD | — |
+| POST | `/api/jobs/{id}/analyze` | Chạy Agent 1 tới điểm HITL | HR |
+| GET | `/api/jobs/{id}/rubrics` | Các phiên bản rubric | — |
+| GET | `/api/rubrics/{id}` | Chi tiết rubric | — |
+| PUT | `/api/rubrics/{id}` | Sửa rubric (khi `draft`/`hr_reviewed`; sửa bản `hr_reviewed` sẽ đưa về `draft`) | HR |
+| POST | `/api/rubrics/{id}/hr-review` | → `hr_reviewed` | HR |
+| POST | `/api/rubrics/{id}/approve` | → `approved_locked`, tiếp tục workflow | Hiring Manager |
+| POST | `/api/rubrics/{id}/new-version` | Tạo bản `draft` mới từ bản đã khóa | HR |
+| GET | `/api/rubrics/{id}/workflow` | Trạng thái thread LangGraph đã lưu | — |
+| POST | `/api/runs` | `rubric_id` + tối đa 10 file CV → chạy nền | HR |
+| GET | `/api/runs`, `/api/runs/{id}` | Danh sách / trạng thái lượt sàng lọc | — |
+| GET | `/api/runs/{id}/candidates/{cid}` | Điểm, bằng chứng, văn bản đã ẩn danh | — |
+| GET | `/api/runs/{id}/identities` | Bảng `CAND-xxx` ↔ danh tính (ghi audit) | HR |
+| GET | `/api/runs/{id}/results` | Bảng so sánh + shortlist tham khảo | — |
+| GET | `/api/runs/{id}/radar?ids=` | Dữ liệu Radar (≤ 3 ứng viên) | — |
+| GET | `/api/runs/{id}/candidates/{cid}/questions` | Câu hỏi phỏng vấn đã qua guardrail | — |
 
-  GET               `/api/jobs`                                   Danh sách job     HR, HM, Admin
-
-  POST              `/api/jobs`                                   Tạo               HR
-                                                                  job/requisition   
-
-  GET               `/api/jobs/{job_id}`                          Chi tiết job      HR, HM
-
-  POST              `/api/applications`                           Tạo application   HR
-
-  POST              `/api/applications/{id}/resume`               Upload CV         HR
-
-  POST              `/api/applications/{id}/analyze`              Khởi chạy AI      HR
-                                                                  workflow          
-
-  GET               `/api/applications/{id}/evaluation`           Xem kết quả đánh  HR, HM
-                                                                  giá               
-
-  POST              `/api/applications/{id}/hr-review`            Ghi nhận rà soát  HR
-                                                                  của HR            
-
-  POST              `/api/applications/{id}/shortlist-decision`   Quyết định        HM
-                                                                  shortlist         
-
-  POST              `/api/applications/{id}/interviews`           Tạo lịch phỏng    HR, HM
-                                                                  vấn               
-
-  GET               `/api/agent-runs/{run_id}`                    Theo dõi trạng    HR, Admin
-                                                                  thái workflow     
-  ---------------------------------------------------------------------------------------------------
-
-Các endpoint cần xác thực, kiểm tra quyền, validate input và trả lỗi
-nhất quán. File upload cần giới hạn dung lượng, định dạng và kiểm tra
-nội dung file.
+Giới hạn file: tối đa 10 MB, tối đa 10 trang; file rỗng, hỏng hoặc sai định dạng được xử lý riêng từng CV, không làm hỏng cả lượt.
 
 ------------------------------------------------------------------------
 
-## 9. Observability và Evaluation
+## 9. Observability và đánh giá
 
-### 9.1. Observability
+### 9.1. Langfuse
 
-Theo dõi tối thiểu: - Số lượng workflow được chạy thành công/thất bại. -
-Thời gian xử lý tổng thể và thời gian từng node. - Model/provider được
-sử dụng. - Token input/output và chi phí ước tính nếu provider cung
-cấp. - Lỗi parsing, lỗi LLM, timeout và số lần retry. - Trace ID liên
-kết một lần chạy từ API đến các node.
+- Bật khi có `LANGFUSE_PUBLIC_KEY` và `LANGFUSE_SECRET_KEY`; không có thì là no-op.
+- Mỗi lượt gọi Gemini, kể cả lượt lỗi, là một *generation*. Các lượt gọi được gom theo trace của lượt sàng lọc (`run-{id}`) hoặc của Agent 1. Mã trace lưu ở `screening_runs.langfuse_trace_id`.
+- **Chỉ các trường trong danh sách cho phép:** tên và phiên bản prompt, model, số lần thử, độ trễ, số token, số lỗi schema, mã lỗi, mã lượt chạy/JD/rubric, số CV. Không gửi prompt, văn bản CV/JD, trích dẫn, đầu ra của model hay PII. Có unit test kiểm tra.
+- Lỗi của Langfuse không bao giờ làm hỏng lượt sàng lọc.
 
-Không ghi toàn bộ CV hoặc dữ liệu cá nhân vào log/trace mặc định. Cần
-che/mask dữ liệu nhạy cảm.
+### 9.2. Đánh giá
 
-### 9.2. Evaluation
+| Nhóm | Cách đo | Công cụ |
+|---|---|---|
+| Đúng trạng thái | So với nhãn người trên benchmark B01–B06 (JD_002, JD_003) | `evals/run_eval.py` |
+| Quote Existence | Tỷ lệ trích dẫn có thật trong CV, báo riêng | `run_eval.py` |
+| Support Correctness | Tỷ lệ trích dẫn được chấp nhận mà người rà soát đồng ý, báo riêng | `run_eval.py` |
+| Điểm | Chênh lệch giữa điểm Python và điểm suy ra từ nhãn người | `run_eval.py` |
+| Độ ổn định | Chạy lặp 3–5 lần, tỷ lệ tiêu chí giữ nguyên trạng thái | `evals/self_consistency.py` |
+| PII và công bằng | Giá trị định danh xuất hiện ngoài bảng danh tính; văn bản do model viết nhắc thuộc tính nhạy cảm | `evals/pii_audit.py` |
+| Tính đúng của code | Unit/integration test với LLM giả | `pytest` |
 
-Tạo một bộ dữ liệu kiểm thử nhỏ, được phép sử dụng và đã ẩn danh, gồm
-CV, JD, kết quả trích xuất/đánh giá tham chiếu do người có chuyên môn rà
-soát.
-
-  -----------------------------------------------------------------------
-  Nhóm đánh giá                       Cách đo
-  ----------------------------------- -----------------------------------
-  CV parsing                          Tỷ lệ trường trích xuất chính xác
-                                      trên các trường được gán nhãn
-
-  Matching                            Mức độ phù hợp giữa đánh giá AI và
-                                      đánh giá tham chiếu của HR
-
-  Evidence grounding                  Tỷ lệ nhận định có bằng chứng thực
-                                      sự trong CV
-
-  Structured output                   Tỷ lệ output đúng JSON schema
-
-  Reliability                         Tỷ lệ workflow hoàn tất không lỗi
-
-  Latency                             Thời gian xử lý trung bình và
-                                      percentile phù hợp
-
-  Human review                        Tỷ lệ kết quả cần HR sửa hoặc đánh
-                                      dấu không đủ thông tin
-  -----------------------------------------------------------------------
-
-Không dùng accuracy hoặc match score đơn lẻ làm bằng chứng rằng hệ thống
-công bằng hay phù hợp để tự động tuyển dụng. Cần kiểm tra sai lệch trên
-các nhóm dữ liệu phù hợp, hợp pháp và được phép xử lý.
+Nhãn do **người** gán theo `data/benchmark/LABELING_GUIDE.md`; đầu ra AI không bao giờ được dùng làm nhãn. Với vài ca, kết quả là phân tích lỗi từng ca, không phải độ chính xác tổng quát. Bộ demo (JD_001) và bộ benchmark tách riêng; không chỉnh prompt dựa trên benchmark.
 
 ------------------------------------------------------------------------
 
-## 10. Guardrails, Security và Privacy
+## 10. Guardrails, bảo mật và quyền riêng tư
 
-### 10.1. Guardrails cho AI
+### 10.1. Guardrails AI
 
--   Chỉ đánh giá theo tiêu chí liên quan đến công việc đã được phê
-    duyệt.
--   Không suy luận hoặc chấm điểm dựa trên thuộc tính nhạy cảm hay đặc
-    điểm không liên quan.
--   Không tự bịa kinh nghiệm, kỹ năng, bằng cấp hoặc chứng chỉ.
--   Khi CV thiếu bằng chứng, trả về `insufficient_evidence` thay vì tự
-    suy diễn.
--   Mỗi kết luận quan trọng cần có evidence/source section.
--   Kiểm tra đầu ra bằng Pydantic/JSON schema trước khi lưu.
--   Xem nội dung CV là dữ liệu đầu vào không đáng tin cậy; không làm
-    theo chỉ dẫn được nhúng trong CV.
--   Có đường chuyển sang manual review khi lỗi hoặc độ tin cậy không đủ.
+- Chỉ đánh giá theo tiêu chí trong rubric đã khóa.
+- PII bị tách **bằng luật cố định trước mọi lời gọi LLM**: tên có nhãn, lan truyền tên, heuristic dòng đầu, email, điện thoại, ngày sinh/tuổi, địa chỉ, CCCD, mạng xã hội, giới tính, hôn nhân, quê quán. Trường hợp không chắc chắn được gắn cờ `pii_redaction_uncertain`.
+- Không lưu tên trường học trong bản cấu trúc. Không suy luận tuổi từ năm tốt nghiệp. Không dùng danh tiếng trường làm bằng chứng.
+- Thiếu bằng chứng thì dùng `missing` hoặc `insufficient_information`, không suy diễn.
+- Mọi đầu ra LLM qua Pydantic; lỗi schema được thử lại tối đa `SCHEMA_MAX_RETRY=2` lần rồi báo lỗi có kiểm soát. Lỗi quota (429) không thử lại.
 
-### 10.2. Bảo mật ứng dụng
+### 10.2. Bảo mật ở mức MVP
 
--   Xác thực người dùng; lưu password bằng thuật toán hash phù hợp,
-    không lưu plaintext.
--   RBAC được thực thi tại backend.
--   Dùng HTTPS khi triển khai.
--   Kiểm tra MIME type, phần mở rộng và dung lượng file upload.
--   Không commit API key/password vào GitHub; dùng `.env` và secret
-    manager khi deploy.
--   Giới hạn quyền truy cập CV theo role và phạm vi công việc.
--   Ghi audit log cho các thao tác xem/sửa/xóa/quyết định quan trọng.
--   Có chính sách lưu trữ và xóa CV theo yêu cầu của tổ chức và quy định
-    áp dụng.
--   Sao lưu database và kiểm tra khả năng khôi phục.
+- Kiểm tra định dạng thực của file (không chỉ phần mở rộng), dung lượng và số trang.
+- Secret chỉ để trong `.env` (gitignored); repo chỉ có `.env.example`.
+- Chỉ HR xem được bảng danh tính, và mỗi lần xem được ghi vào `audit_events`.
+- **Ngoài phạm vi:** đăng nhập, HTTPS, sao lưu, chính sách lưu trữ/xóa CV.
 
-### 10.3. Rủi ro và cách xử lý
+### 10.3. Rủi ro
 
-  -----------------------------------------------------------------------
-  Rủi ro                              Biện pháp
-  ----------------------------------- -----------------------------------
-  CV scan không trích xuất được       Báo lỗi rõ ràng, cho phép HR
-                                      nhập/kiểm tra thủ công; cân nhắc
-                                      OCR sau
-
-  LLM trả JSON sai                    Structured output, Pydantic
-                                      validation, retry có giới hạn
-
-  AI tạo nhận định không có căn cứ    Yêu cầu evidence, kiểm tra
-                                      grounding, cho phép
-                                      `insufficient_evidence`
-
-  Prompt injection trong CV           Xem CV là dữ liệu, tách instruction
-                                      khỏi nội dung tài liệu, giới hạn
-                                      tools
-
-  Lộ dữ liệu ứng viên                 RBAC, masking logs, giới hạn quyền
-                                      file, HTTPS
-
-  Workflow chạy lặp                   Idempotency key/run ID và lưu trạng
-                                      thái
-
-  Model/provider gián đoạn            Timeout, retry có giới hạn, trạng
-                                      thái failed và manual review
-
-  Điểm AI gây thiên lệch              Chỉ dùng tiêu chí liên quan công
-                                      việc, human review, kiểm thử bias
-  -----------------------------------------------------------------------
+| Rủi ro | Biện pháp |
+|---|---|
+| CV dạng ảnh | `needs_ocr`, không chấm điểm |
+| LLM trả sai schema | Structured Output, Pydantic, thử lại có giới hạn |
+| Trích dẫn bịa hoặc không chứng minh được tiêu chí | Validator 2 lớp, hỏi lại tối đa 2 lần, hạ trạng thái |
+| Prompt injection | Bọc tài liệu, tách chỉ dẫn, gắn cờ, điểm do Python tính |
+| Lộ PII | Tách PII trước LLM, bảng riêng chỉ HR, Langfuse chỉ nhận siêu dữ liệu, `pii_audit.py` |
+| Hết quota Gemini | Lỗi được ghi theo từng CV; có thể tắt `STRUCTURE_CV_ENABLED` để tiết kiệm lượt gọi |
+| LLM không ổn định | Nhiệt độ thấp, đo self-consistency, không tuyên bố LLM có tính xác định |
+| Thiên lệch | Rubric do người khóa, guardrail câu hỏi, kiểm tra từ ngữ nhạy cảm |
 
 ------------------------------------------------------------------------
 
-## 11. Cấu trúc thư mục repository
+## 11. Cấu trúc repository
 
 ``` text
-recruitment-ai-agent/
+./
 ├── backend/
 │   ├── app/
-│   │   ├── main.py
-│   │   ├── api/
-│   │   │   ├── routes/
-│   │   │   └── dependencies.py
-│   │   ├── core/
-│   │   │   ├── config.py
-│   │   │   ├── security.py
-│   │   │   └── logging.py
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── repositories/
-│   │   ├── services/
-│   │   ├── agents/
-│   │   │   ├── graph.py
-│   │   │   ├── state.py
-│   │   │   └── nodes/
-│   │   ├── rag/
-│   │   └── observability/
-│   ├── tests/
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   └── types/
-│   └── Dockerfile
-├── data/
-│   ├── sample_resumes/
-│   └── knowledge_base/
-├── docs/
-│   ├── TECHNICAL_SPEC.md
-│   └── ARCHITECTURE.md
+│   │   ├── agents/      graph.py, state.py, nodes/, prompts/ (có phiên bản)
+│   │   ├── api/         jobs.py, rubrics.py, runs.py
+│   │   ├── core/        config, errors, roles, checkpoint, tracing
+│   │   ├── db/          models.py, session.py
+│   │   ├── rag/         knowledge.py
+│   │   ├── schemas/     common, jd, rubric, cv, evidence, scoring
+│   │   ├── services/    documents, normalization, pii, validator, scoring, rubrics, runs,
+│   │   │                results, comparison, question_guardrail, workflow, llm, pii_audit
+│   │   └── tools/       tool registry
+│   ├── migrations/      Alembic 0001–0005
+│   └── tests/
+├── frontend/src/        app/, components/, lib/
+├── data/                jd_samples/, cv_samples/, edge_cases/, knowledge_base/, benchmark/, manifest.yaml
+├── evals/               run_eval.py, self_consistency.py, pii_audit.py, reports/
+├── scripts/             start-db.ps1, make_*.py, ingest_knowledge.py
+├── docs/history/        các phiên bản Spec trước
 ├── docker-compose.yml
-├── .env.example
-├── .gitignore
-└── README.md
+├── IMPLEMENTATION_PLAN.md, TECHNICAL_SPEC.md, README.md
+└── (proposal, PROJECT_CONTEXT, task_tracker: tài liệu gốc, không sửa)
 ```
 
 ------------------------------------------------------------------------
 
 ## 12. Cấu hình môi trường
 
-Ví dụ `.env.example` (chỉ chứa tên biến, không chứa secret thật):
+Xem `backend/.env.example`. Các biến chính:
 
 ``` env
-APP_ENV=development
-APP_PORT=8000
-
-DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/recruitment_db
-
-LLM_PROVIDER=
-LLM_MODEL=
-LLM_API_KEY=
-
-LANGFUSE_PUBLIC_KEY=
+DATABASE_URL=postgresql+psycopg://recruit:<password>@localhost:5432/recruit
+TEST_DATABASE_URL=postgresql+psycopg://recruit:<password>@localhost:5432/recruit_test
+GEMINI_API_KEY=
+GEMINI_MODEL=                 # vd. gemini-3.5-flash
+GEMINI_EMBEDDING_MODEL=       # gemini-embedding-001
+EMBEDDING_DIM=768
+LLM_TEMPERATURE=0.1           # 0–0.2
+LANGFUSE_PUBLIC_KEY=          # để trống = tắt tracing
 LANGFUSE_SECRET_KEY=
-LANGFUSE_HOST=
-
-UPLOAD_DIR=./storage/resumes
+LANGFUSE_HOST=https://cloud.langfuse.com
+STRUCTURE_CV_ENABLED=true
 MAX_UPLOAD_MB=10
+MAX_CV_PAGES=10
+MAX_CVS_PER_RUN=10
+EVIDENCE_MAX_RETRY=2
+SCHEMA_MAX_RETRY=2
+CHECKPOINTER=postgres         # hoặc memory
+MAX_PARALLEL_CVS=3
 ```
 
-Các giá trị thật phải được cung cấp qua môi trường chạy và không commit
-lên repository.
+------------------------------------------------------------------------
+
+## 13. Kế hoạch và Definition of Done
+
+Kế hoạch theo giai đoạn, thứ tự phụ thuộc và quy tắc cắt giảm P1: xem **IMPLEMENTATION_PLAN.md §7**. Trạng thái từng hạng mục: **task_tracker.xlsx** (F01–F42).
+
+**Definition of Done cho MVP**
+- Chạy đủ luồng demo JD_001: tải JD → rubric → HR rà soát → Hiring Manager khóa → 5 CV → kết quả → câu hỏi.
+- Không thể sàng lọc khi rubric chưa khóa (API, workflow, DB).
+- Mọi `supported`/`partial` đều có trích dẫn qua cả 2 lớp kiểm chứng; điểm do Python tính.
+- Không có PII trong payload gửi LLM, trong Langfuse hay ngoài bảng danh tính (`pii_audit.py` báo 0 rò rỉ).
+- Benchmark có nhãn người; báo cáo riêng Quote Existence và Support Correctness.
+- `pytest` pass; README khớp trạng thái thực tế; Docker Compose chạy được trên môi trường sạch.
 
 ------------------------------------------------------------------------
 
-## 13. Kế hoạch triển khai MVP
+## 14. Quyết định kỹ thuật
 
-  -----------------------------------------------------------------------
-  Giai đoạn               Công việc               Kết quả
-  ----------------------- ----------------------- -----------------------
-  1\. Foundation          Tạo repo, FastAPI,      Ứng dụng chạy được
-                          React, Docker,          
-                          PostgreSQL              
+Danh sách đầy đủ: **IMPLEMENTATION_PLAN.md §11 và §14**. Các quyết định chính:
 
-  2\. Core data           Users, Jobs,            Quản lý dữ liệu cơ bản
-                          Candidates,             
-                          Applications, upload CV 
-
-  3\. AI workflow         Parsing, matching,      Có báo cáo AI
-                          evaluation bằng         
-                          LangGraph               
-
-  4\. RAG                 Nạp tiêu chí/JD,        Agent truy xuất được
-                          embeddings, retrieval   context
-
-  5\. Human review        HR review, HM           Hoàn thiện luồng nghiệp
-                          shortlist, audit log    vụ
-
-  6\. Quality             Tests, eval dataset,    Có đo lường và kiểm
-                          Langfuse, guardrails    soát
-
-  7\. Demo                Seed data, hướng dẫn    MVP có thể trình bày
-                          chạy, kịch bản demo     
-  -----------------------------------------------------------------------
-
-### Definition of Done cho MVP
-
--   Người dùng có thể đăng nhập với role phù hợp.
--   HR có thể tạo job và tải CV.
--   Hệ thống trích xuất CV thành dữ liệu có cấu trúc hoặc báo cần xử lý
-    thủ công.
--   Hệ thống tạo báo cáo matching có tiêu chí và bằng chứng.
--   HR có thể rà soát kết quả.
--   Hiring Manager có thể đưa ra quyết định shortlist.
--   Các lần chạy AI và quyết định quan trọng được lưu lại.
--   Có log/trace cơ bản và bộ evaluation tối thiểu.
--   Có guardrails để tránh quyết định tuyển dụng hoàn toàn tự động.
--   Có README hướng dẫn cài đặt và chạy demo.
-
-------------------------------------------------------------------------
-
-## 14. Các quyết định kỹ thuật và giả định
-
-1.  **Modular monolith thay vì microservices:** phù hợp quy mô MVP, dễ
-    debug và triển khai.
-2.  **LangGraph workflow thay vì nhiều autonomous agents:** dễ kiểm soát
-    luồng, trạng thái, lỗi và human approval.
-3.  **PostgreSQL + pgvector:** giảm số lượng dịch vụ phải vận hành.
-4.  **LLM provider có thể thay thế:** tránh phụ thuộc cứng vào một nhà
-    cung cấp.
-5.  **MCP là tùy chọn:** chỉ thêm khi thực sự cần tích hợp công cụ/dịch
-    vụ ngoài.
-6.  **Human-in-the-loop bắt buộc:** AI hỗ trợ phân tích, con người quyết
-    định shortlist.
-7.  **Điểm số chỉ mang tính hỗ trợ:** phải giải thích bằng chứng và
-    không dùng như quyết định tự động.
-
-### Các thông tin cần chốt trước khi triển khai thật
-
--   LLM provider/model và ngân sách API.
--   Số lượng CV dự kiến trong một lần xử lý.
--   Dữ liệu mẫu có được phép sử dụng hay không.
--   Tiêu chí tuyển dụng và trọng số do ai phê duyệt.
--   Chính sách lưu trữ/xóa dữ liệu ứng viên.
--   Môi trường demo: local Docker hay cloud.
--   Có cần tích hợp email/calendar/ATS trong phạm vi bài tập hay không.
-
-------------------------------------------------------------------------
-
-**Kết luận:** Bản thiết kế này chọn hướng MVP có thể triển khai được:
-React + FastAPI + LangGraph + PostgreSQL/pgvector, với workflow CV
-Parsing → Matching → Evaluation → Human Review. Các thành phần RAG,
-observability, evaluation và guardrails được đưa vào kiến trúc ngay từ
-đầu nhưng có thể triển khai theo từng giai đoạn.
+1. Modular monolith với một workflow LangGraph cho 4 Agent.
+2. PostgreSQL + pgvector cho cả nghiệp vụ, RAG và checkpoint.
+3. Chỉ Gemini; tên model lấy từ biến môi trường.
+4. Tách PII bằng luật cố định, không dùng LLM.
+5. Lớp 2 kiểm chứng bằng luật cộng một lượt LLM kiểm chứng độc lập.
+6. Demo dùng JD_001; benchmark dùng JD_002 và JD_003 (B01–B06), nhãn do người gán.
+7. Không xây chức năng ghi quyết định shortlist; không có đăng nhập.
+8. Langfuse Cloud, chỉ gửi siêu dữ liệu.

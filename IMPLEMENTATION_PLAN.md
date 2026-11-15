@@ -553,7 +553,7 @@ Nhóm trả lời: "làm theo khuyến nghị", và yêu cầu agent tự cài m
 | CXN-2 | Benchmark gồm 6 cặp của JD_002 và JD_003, cộng các edge case | **Nhóm chỉ định** người gán nhãn chính và người rà soát thứ hai |
 | CXN-3 | 9 CV được coi là dữ liệu tổng hợp, được commit và gửi văn bản đã ẩn danh tới Gemini | — |
 | CXN-4 | Agent sinh fixture parsing. Nội dung CV prompt injection cần nhóm duyệt | Duyệt fixture injection |
-| CXN-5 | Cập nhật `TECHNICAL_SPEC.md` lên v1.1 (làm sau khi khung code ổn định) | — |
+| CXN-5 | Cập nhật `TECHNICAL_SPEC.md` lên v1.1 (làm sau khi khung code ổn định) | **Đã làm 15/11**: v1.1 có bảng thay đổi M1–M17; v1.0 giữ nguyên ở `docs/history/TECHNICAL_SPEC_v1.0.md` |
 | CXN-6 | Redaction PII deterministic trước mọi lời gọi LLM | — |
 | CXN-7 | L2 = luật deterministic + LLM verifier độc lập | — |
 | CXN-8 | Embedding dùng Gemini API, biến `GEMINI_EMBEDDING_MODEL` | — |
