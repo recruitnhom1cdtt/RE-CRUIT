@@ -56,3 +56,13 @@ def api_client(test_engine):
     yield TestClient(app)
     app.dependency_overrides.clear()
     knowledge.configure()
+
+
+@pytest.fixture(autouse=True)
+def _no_real_langfuse():
+    """Tests must never send traces to the real Langfuse project (keys may exist in .env)."""
+    from app.core import tracing
+
+    tracing._client_ready, tracing._client = True, None
+    yield
+    tracing._client_ready, tracing._client = True, None
