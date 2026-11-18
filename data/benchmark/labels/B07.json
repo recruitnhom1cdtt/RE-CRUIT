@@ -1,0 +1,107 @@
+{
+  "case_id": "B07",
+  "cv_file": "benchmark/cvs/JD_004/B07.pdf",
+  "jd": "JD_004",
+  "rubric_id": 4,
+  "labeler": "Dương",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Trình độ Học vấn Chuyên ngành",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Cử nhân Báo chí (Truyền thông đại chúng)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Am hiểu Tình hình Chính trị - Xã hội",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "hơn 5 năm kinh nghiệm theo dõi và phân tích dư luận mạng xã hội"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Thâm niên Kinh nghiệm Chuyên môn",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "hơn 5 năm kinh nghiệm"
+      ],
+      "notes": "Khớp mốc thời gian 07/2021 – nay."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Thu thập & Theo dõi Dữ liệu MXH",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Theo dõi hằng ngày hơn 40 nguồn (Facebook, TikTok, YouTube, X, Telegram, báo điện tử)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Phân tích Xu hướng & Dự báo Diễn biến",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "dự báo diễn biến 7–14 ngày"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Tư duy Phân tích & Đánh giá Đa chiều",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Phát hiện và cảnh báo sớm 15 chiến dịch lan truyền thông tin sai lệch"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư vấn Giải pháp & Xử lý Truyền thông",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Tư vấn phương án phản hồi và bảo vệ hình ảnh, uy tín cho 8 khách hàng"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Kỹ năng Biên soạn Báo cáo Phân tích",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Soạn trung bình 12 báo cáo mỗi tháng"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Ý thức Bảo mật & Tính Cẩn thận",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Xây dựng quy trình bảo mật tài liệu nội bộ"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Tinh thần Học hỏi & Cập nhật Kiến thức",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Chứng chỉ Kiểm chứng thông tin (Fact-checking)"
+      ],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Bách",
+  "prelabel_changes": {
+    "criteria": 10,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

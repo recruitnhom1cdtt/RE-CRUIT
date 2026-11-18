@@ -1,0 +1,91 @@
+{
+  "meta": {
+    "run_id": 4,
+    "rubric_id": 2,
+    "model": "gemini-3.5-flash",
+    "prompts": {
+      "screen_cv": "v1",
+      "structure_cv": "v1",
+      "verify_support": "v1",
+      "interview_questions": "v1"
+    },
+    "generated_at": "2026-11-17 19:41",
+    "label_provenance": {
+      "B02": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 9,
+          "status_changed": 0,
+          "quotes_changed": 0
+        }
+      },
+      "B01": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 9,
+          "status_changed": 1,
+          "quotes_changed": 1
+        }
+      }
+    }
+  },
+  "n_cases": 2,
+  "n_criteria": 18,
+  "status_agreement": {
+    "agree": 16,
+    "total": 18
+  },
+  "confusion": {
+    "insufficient_information->insufficient_information": 2,
+    "missing->missing": 4,
+    "partial->partial": 2,
+    "partial->supported": 1,
+    "supported->missing": 1,
+    "supported->supported": 8
+  },
+  "quote_existence": {
+    "exist": 17,
+    "total": 17
+  },
+  "support_correctness": {
+    "accepted_evidence": 14,
+    "human_label_agrees_criterion_met": 14,
+    "overlaps_human_quote": 13
+  },
+  "score_abs_diff": {
+    "mean": 2.5,
+    "max": 5.0
+  },
+  "per_case": [
+    {
+      "case_id": "B01",
+      "candidate_id": "CAND-009",
+      "criteria": 9,
+      "agreement": 7,
+      "expected_score": 95.0,
+      "predicted_score": 90.0,
+      "disagreements": [
+        {
+          "criterion_id": "C04",
+          "expected": "partial",
+          "predicted": "supported"
+        },
+        {
+          "criterion_id": "C08",
+          "expected": "supported",
+          "predicted": "missing"
+        }
+      ]
+    },
+    {
+      "case_id": "B02",
+      "candidate_id": "CAND-008",
+      "criteria": 9,
+      "agreement": 9,
+      "expected_score": 24.0,
+      "predicted_score": 24.0,
+      "disagreements": []
+    }
+  ],
+  "small_sample_warning": true
+}

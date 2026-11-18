@@ -52,6 +52,36 @@ def test_unlabelled_name_heuristic_flags_uncertain():
     assert ParseWarning.pii_redaction_uncertain in red.warnings and ParseWarning.needs_review in red.warnings
 
 
+def test_all_caps_header_name_is_redacted_everywhere():
+    segs = [CVSegment(segment_id="p1-b0", page=1, paragraph=0, text="NGUYỄN HOÀNG MINH\nChuyên viên phân tích\n0903 555 101"),
+            CVSegment(segment_id="p1-b1", page=1, paragraph=1, text="TÓM TẮT\nNguyễn Hoàng Minh có 5 năm kinh nghiệm.")]
+    red = redact_segments(segs)
+    text = "\n".join(s.text for s in red.segments)
+    assert red.identity["full_name"] == "NGUYỄN HOÀNG MINH"
+    assert "NGUYỄN HOÀNG MINH" not in text and "Nguyễn Hoàng Minh" not in text  # case-insensitive replace
+    assert "TÓM TẮT" in text  # an ALL-CAPS section heading is not mistaken for the name
+
+
+def test_all_caps_heading_first_is_not_taken_as_name():
+    segs = [CVSegment(segment_id="a", page=1, paragraph=0, text="WORK EXPERIENCE\nPHAM QUOC BAO\nbao@example.com")]
+    red = redact_segments(segs)
+    assert red.identity["full_name"] == "PHAM QUOC BAO"
+    assert "WORK EXPERIENCE" in red.segments[0].text
+
+
+def test_name_next_to_contact_block_at_end_is_redacted():
+    # Sidebar layouts can make the parser emit the name/contact block after the body text.
+    segs = [CVSegment(segment_id="a", page=1, paragraph=0, text="GIỚI THIỆU\nSinh viên năm 3 ngành Marketing."),
+            CVSegment(segment_id="b", page=1, paragraph=1, text="KỸ NĂNG\nExcel, Canva"),
+            CVSegment(segment_id="c", page=1, paragraph=2, text="Ghi chú"),
+            CVSegment(segment_id="d", page=1, paragraph=3,
+                      text="NGÔ PHƯƠNG THẢO\nSinh viên Marketing\n0355 555 909\nthao.sample@example.com")]
+    red = redact_segments(segs)
+    text = "\n".join(s.text for s in red.segments)
+    assert "NGÔ PHƯƠNG THẢO" not in text
+    assert ParseWarning.pii_redaction_uncertain in red.warnings
+
+
 def test_social_age_and_inline_patterns():
     segs = [CVSegment(segment_id="s", page=1, paragraph=0,
                       text="Họ tên: Lê A\nTôi 21 tuổi. Facebook: fb.com/lea.demo | LinkedIn: linkedin.com/in/lea\nTôn giáo: Không")]

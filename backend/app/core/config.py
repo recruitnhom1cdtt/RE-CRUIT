@@ -8,7 +8,7 @@ must boot without them (Langfuse becomes a no-op, LLM calls fail with a controll
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -23,6 +23,9 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     cors_origins: list[str] = ["http://localhost:3000"]
+    # Shared access password for the hosted trial (team + invited testers). Empty = no gate (local dev).
+    # NOT real authentication: it only keeps strangers out of a demo that has no login.
+    access_password: str | None = None
 
     database_url: str = "postgresql+psycopg://recruit:recruit@localhost:5432/recruit"
     test_database_url: str = "postgresql+psycopg://recruit:recruit@localhost:5432/recruit_test"
@@ -65,6 +68,16 @@ class Settings(BaseSettings):
 
     # Concurrency for per-CV branches
     max_parallel_cvs: int = 3
+
+    @field_validator("database_url", "test_database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Hosted Postgres (Neon, Render…) hands out `postgres://` / `postgresql://` URLs; SQLAlchemy
+        needs the psycopg 3 driver name. Accept the URL exactly as the provider shows it."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     @property
     def gemini_configured(self) -> bool:

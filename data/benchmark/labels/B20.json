@@ -1,0 +1,116 @@
+{
+  "case_id": "B20",
+  "cv_file": "benchmark/cvs/JD_006/B20.docx",
+  "jd": "JD_006",
+  "rubric_id": 6,
+  "labeler": "Minh Anh",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Academic Background",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Second-year Economics student",
+        "GPA 3.0/4.0"
+      ],
+      "notes": "Ngành liên quan nhưng không liệt kê môn học liên quan."
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Business Analysis Fundamentals",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Software Testing & Quality Assurance",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Ticket Tracking & Issue Management",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "User Guide & Technical Documentation",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "English Language Proficiency",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "IELTS 6.0"
+      ],
+      "notes": "chưa đạt 6.5"
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Cross-functional Collaboration",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Prepared equipment and handled registration for 3 seminars"
+      ],
+      "notes": "Không có thông tin về việc phối hợp với các bộ phận kỹ thuật, dự án hoặc đối tác bên ngoài.\nKhông có bằng chứng về việc làm cầu nối giữa stakeholder và developer."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "ERP & Odoo System Knowledge",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Interests: ERP systems"
+      ],
+      "notes": "Chỉ là sở thích."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Finance & Accounting Principles",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "accounting, personal finance"
+      ],
+      "notes": "Chỉ là sở thích."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Analytical & Problem-Solving Skills",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": "Cân nhắc vì ứng viên có kinh nghiệp dạy toán --> tốt về logic"
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Planning & Task Prioritization",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "handled registration for 3 seminars (about 150 attendees each)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C12",
+      "name": "Proactive Learning & Adaptability",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Looking for a part-time internship to learn practical skills"
+      ],
+      "notes": "Chỉ làm bán thời gian (rubric đã loại yêu cầu toàn thời gian, hỏi khi phỏng vấn)."
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Vân Anh",
+  "prelabel_changes": {
+    "criteria": 12,
+    "status_changed": 0,
+    "quotes_changed": 1
+  }
+}

@@ -236,7 +236,7 @@ Mỗi prompt là một file có phiên bản trong `backend/app/agents/prompts/`
 
 ### 6.1. Vòng đời rubric
 
-`draft` → (HR: Đánh dấu đã rà soát) → `hr_reviewed` → (Hiring Manager: Phê duyệt & khóa) → `approved_locked`.
+`draft` → (HR: Đánh dấu đã rà soát) → `hr_reviewed` → (Hiring Manager: Phê duyệt và khóa) → `approved_locked`.
 
 Khi rubric đã khóa, HR bấm **Tạo phiên bản mới** để có bản `draft` mới (`version + 1`, `parent_rubric_id` trỏ về bản cũ). Kết quả sàng lọc cũ vẫn gắn với phiên bản cũ.
 

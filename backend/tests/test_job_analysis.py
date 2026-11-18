@@ -45,6 +45,24 @@ def test_build_draft_assigns_ids_weights_and_intern_evidence():
     assert p.excluded_requirements[0].requirement.startswith("Làm việc")
 
 
+def test_build_draft_traces_criteria_to_the_jd():
+    proposal = LLMRubricProposal(**RUBRIC_PROPOSAL)
+    jd = "\n".join("• " + c.jd_requirement for c in proposal.criteria[:-1])  # last requirement absent from the JD
+    p = build_draft(proposal, seniority="intern", jd_text=jd)
+    flags = [c.jd_source_verified for c in p.draft.criteria]
+    assert all(c.jd_source for c in p.draft.criteria)
+    assert flags[:-1] == [True] * (len(flags) - 1) and flags[-1] is False
+
+
+def test_verify_jd_source_normalises_case_spacing_and_bullets():
+    from app.services.normalization import verify_jd_source
+    jd = "YÊU CẦU\n• Thành thạo   Figma, Balsamiq –\nvẽ wireframe.\n- Tiếng Anh tốt"
+    assert verify_jd_source("thành thạo figma, balsamiq - vẽ wireframe", jd) is True
+    assert verify_jd_source("Tiếng Anh tốt.", jd) is True
+    assert verify_jd_source("Có kinh nghiệm Python", jd) is False
+    assert verify_jd_source("", jd) is None and verify_jd_source(None, jd) is None
+
+
 def test_build_draft_no_extra_evidence_for_non_intern():
     p = build_draft(LLMRubricProposal(**RUBRIC_PROPOSAL), seniority="senior")
     assert p.draft.criteria[1].accepted_evidence_types == []

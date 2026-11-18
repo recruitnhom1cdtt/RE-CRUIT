@@ -1,7 +1,7 @@
 {
   "source": "interview_question_bank",
-  "status": "draft_ai_pending_team_review",
-  "note": "Bản nháp do AI soạn (CXN-14). Câu hỏi chỉ xoay quanh năng lực công việc. Nhóm rà soát rồi đổi status thành approved trước khi nạp.",
+  "status": "approved",
+  "note": "Bản nháp do AI soạn (CXN-14), nhóm đã rà soát và duyệt ngày 16/11/2026. Đây là tri thức tham chiếu, không phải ground truth đánh giá ứng viên.",
   "items": [
     {"key": "Q-REQ-01", "competency": "COMP-REQ", "skills": ["SK-ELICIT"], "question": "Hãy kể về một lần bạn thu thập yêu cầu từ người dùng. Bạn đã chuẩn bị câu hỏi thế nào và làm gì khi họ trả lời mâu thuẫn nhau?", "good_answer": "Có bối cảnh cụ thể, phương pháp (phỏng vấn/bảng hỏi), cách xác nhận lại và xử lý mâu thuẫn."},
     {"key": "Q-REQ-02", "competency": "COMP-REQ", "skills": ["SK-CRITICAL"], "question": "Cho một yêu cầu: \"Nhân viên được nghỉ phép 12 ngày/năm\". Bạn sẽ đặt những câu hỏi gì để làm rõ trước khi viết đặc tả?", "good_answer": "Hỏi về nghỉ nửa ngày, chuyển phép sang năm sau, nhân viên vào giữa năm, ai duyệt, ngoại lệ."},

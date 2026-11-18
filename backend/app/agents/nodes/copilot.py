@@ -15,15 +15,18 @@ from app.services.comparison import CandidateResultInfo, CriterionInfo
 from app.services.llm import DocumentBlock, LLMCallMeta, StructuredLLM
 from app.services.question_guardrail import ALLOWED_TARGET, check_question
 
-QUESTIONS_PROMPT = ("interview_questions", "v1")
-MAX_TARGETS = 5
-MAX_QUESTIONS_KEPT = 5
+# v2: one question per gap criterion (up to MAX_TARGETS, Must-have flags first) + `look_for`
+# (signals of a good answer) so interviewers can score answers consistently (structured interview).
+QUESTIONS_PROMPT = ("interview_questions", "v2")
+MAX_TARGETS = 6
+MAX_QUESTIONS_KEPT = 6
 
 
 class LLMQuestion(BaseModel):
     criterion_id: str
     question: str
     purpose: str = ""
+    look_for: str = ""
     question_bank_ref: str | None = None
 
 
@@ -90,11 +93,16 @@ def generate_questions(
             if ok and kept >= MAX_QUESTIONS_KEPT:
                 ok, reason = False, "Vượt quá số câu hỏi tối đa cho một ứng viên."
             kept += ok
+            # The guidance text is shown to interviewers too, so it must pass the same guardrail.
+            look_for = q.look_for.strip() or None
+            if look_for and not check_question(look_for, q.criterion_id, statuses[block.candidate_id])[0]:
+                look_for = None
             results.append(InterviewQuestion(
                 candidate_id=block.candidate_id,
                 criterion_id=q.criterion_id if q.criterion_id.startswith("C") and q.criterion_id[1:].isdigit() else "C00",
                 question=q.question.strip() or "(trống)",
                 purpose=q.purpose,
+                look_for=look_for,
                 question_bank_ref=q.question_bank_ref,
                 guardrail_passed=ok,
                 guardrail_reason=reason,

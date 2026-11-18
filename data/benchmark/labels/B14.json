@@ -1,0 +1,99 @@
+{
+  "case_id": "B14",
+  "cv_file": "benchmark/cvs/JD_005/B14.pdf",
+  "jd": "JD_005",
+  "rubric_id": 5,
+  "labeler": "Ngân",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Hands-on AI Implementation Experience",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Fine-tune mô hình ngôn ngữ tiếng Việt bằng LoRA"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "AI Technology & Architecture Acumen",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Thử nghiệm RAG đơn giản với LangChain và FAISS"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Technical Basics (APIs, Infra & Security)",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Đóng gói mô hình thành dịch vụ REST và triển khai trên VPS"
+      ],
+      "notes": "Không nêu bảo mật dữ liệu. Cân nhắc partial."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "English Communication Proficiency",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Tiếng Anh – TOEIC 650"
+      ],
+      "notes": "Dưới 800, tự nêu giao tiếp còn hạn chế."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "AI/BI Workflow & Use Case Design",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Stakeholder Liaison & Requirement Translation",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": "CV tự nêu chưa làm việc với khách hàng hoặc viết tài liệu nghiệp vụ."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Training & Enablement Material Preparation",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Hướng dẫn 20 thành viên mới về Python và scikit-learn"
+      ],
+      "notes": "Có đào tạo nhưng không có tài liệu."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Odoo & ERP Systems Knowledge",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Corporate Business Process Acumen",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Consulting & Problem-Solving Mindset",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Xếp hạng top 5% trong 1.200 đội"
+      ],
+      "notes": "Cuộc thi kỹ thuật, không phải case kinh doanh/tư vấn."
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Minh Anh",
+  "prelabel_changes": {
+    "criteria": 10,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

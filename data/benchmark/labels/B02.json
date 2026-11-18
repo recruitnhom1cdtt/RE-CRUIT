@@ -1,0 +1,90 @@
+{
+  "case_id": "B02",
+  "cv_file": "cv_samples/JD_002/CV_002.pdf",
+  "jd": "JD_002",
+  "rubric_id": 2,
+  "labeler": "Dương",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Chuyên ngành đào tạo phù hợp",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Sinh viên năm 4, ngành Công nghệ thông tin"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Phân tích và thu thập yêu cầu",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Thành thạo phân tích yêu cầu và viết tài liệu BA"
+      ],
+      "notes": "Chỉ tự nhận xét; '2 năm kinh nghiệm BA' không khớp với phần kinh nghiệm."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Viết tài liệu đặc tả User Story và Use Case",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "viết 5 user story cho ứng dụng quản lý thư viện"
+      ],
+      "notes": "Đồ án 2 tuần, không có acceptance criteria."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Mô hình hóa quy trình (Process Flows)",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Kiểm thử và đảm bảo chất lượng tính năng",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Giao tiếp và phối hợp nhóm",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "từng dẫn dắt nhiều dự án đến thành công"
+      ],
+      "notes": "Tự nhận xét chung chung, không có dự án cụ thể."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư duy logic & phản biện",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Tham gia cuộc thi lập trình cấp trường (2024)"
+      ],
+      "notes": "Có tham gia cuộc thi nhưng không có thành tích; 'tư duy phản biện xuất sắc' chỉ là tự nhận."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Tinh thần chủ động học hỏi",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Khả năng ứng dụng công nghệ & AI",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Bách",
+  "prelabel_changes": {
+    "criteria": 9,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

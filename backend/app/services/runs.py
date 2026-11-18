@@ -218,8 +218,10 @@ def execute_run(run_id: int, cv_inputs: list[dict], llm: StructuredLLM | None = 
         run.status, run.error_message, run.finished_at = status, error, _now()
         if trace_id:
             run.langfuse_trace_id = trace_id
+        from app.agents.nodes.copilot import QUESTIONS_PROMPT
+
         run.prompt_versions = {"structure_cv": "v1", "screen_cv": "v1", "verify_support": "v1",
-                              "interview_questions": "v1"}
+                              "interview_questions": QUESTIONS_PROMPT[1]}
         db.commit()
 
 

@@ -14,9 +14,10 @@ from sqlalchemy.orm import Session
 from app.agents.nodes.job_analysis import RubricProposal, normalize_weights
 from app.core.errors import AppError
 from app.core.roles import Role
-from app.db.models import AuditEvent, Rubric, RubricCriterionRecord
+from app.db.models import AuditEvent, Job, Rubric, RubricCriterionRecord
 from app.schemas.common import EvidenceType, Priority, RubricStatus
 from app.schemas.rubric import LevelDescriptors, RubricCriterion, RubricDraft
+from app.services.normalization import verify_jd_source
 
 
 class CriterionEdit(BaseModel):
@@ -27,6 +28,7 @@ class CriterionEdit(BaseModel):
     competency_group: str = Field(min_length=1)
     level_descriptors: LevelDescriptors
     accepted_evidence_types: list[EvidenceType] = []
+    jd_source: str | None = None  # verified again server-side; the client cannot mark it as verified
 
 
 class RubricEdit(BaseModel):
@@ -71,6 +73,8 @@ def _criteria_records(draft: RubricDraft) -> list[RubricCriterionRecord]:
             level_descriptors=c.level_descriptors.model_dump(),
             accepted_evidence_types=[e.value for e in c.accepted_evidence_types],
             order_index=i,
+            jd_source=c.jd_source,
+            jd_source_verified=c.jd_source_verified,
         )
         for i, c in enumerate(draft.criteria)
     ]
@@ -106,6 +110,8 @@ def to_draft(rubric: Rubric) -> RubricDraft:
                 competency_group=c.competency_group,
                 level_descriptors=LevelDescriptors(**c.level_descriptors),
                 accepted_evidence_types=c.accepted_evidence_types,
+                jd_source=c.jd_source,
+                jd_source_verified=c.jd_source_verified,
             )
             for c in rubric.criteria
         ],
@@ -137,6 +143,8 @@ def update(db: Session, rubric_id: int, edit: RubricEdit, role: Role) -> Rubric:
     if rubric.status == RubricStatus.approved_locked:
         raise AppError("rubric_locked", "Rubric đã được phê duyệt và khóa. Hãy tạo phiên bản mới để thay đổi.", 409)
     weights = normalize_weights([c.weight_raw for c in edit.criteria])
+    job = db.get(Job, rubric.job_id)
+    jd_text = job.raw_text if job else ""
     try:
         draft = RubricDraft(
             competency_groups=[g.strip() for g in edit.competency_groups],
@@ -152,6 +160,8 @@ def update(db: Session, rubric_id: int, edit: RubricEdit, role: Role) -> Rubric:
                     competency_group=c.competency_group.strip(),
                     level_descriptors=c.level_descriptors,
                     accepted_evidence_types=c.accepted_evidence_types,
+                    jd_source=(c.jd_source or "").strip() or None,
+                    jd_source_verified=verify_jd_source(c.jd_source, jd_text),
                 )
                 for i, (c, w) in enumerate(zip(edit.criteria, weights), start=1)
             ],

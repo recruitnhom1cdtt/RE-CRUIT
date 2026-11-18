@@ -3,59 +3,102 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { VStack } from "@astryxdesign/core/VStack";
 import { EvidenceBreakdown, ScoreSummary } from "@/components/EvidenceBreakdown";
-import { InterviewQuestions } from "@/components/InterviewQuestions";
-import { Card, ErrorText } from "@/components/ui";
+import { InterviewQuestions, QUESTIONS_ANCHOR } from "@/components/InterviewQuestions";
+import { Card, ErrorText, Hint, Loading, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
-import { EVIDENCE_LABEL, WARNING_LABEL, type CandidateDetail, type EvidenceType } from "@/lib/types";
+import { EVIDENCE_LABEL, WARNING_LABEL, type CandidateDetail, type EvidenceType, type Run } from "@/lib/types";
 
 export default function CandidatePage() {
   const { id, cid } = useParams<{ id: string; cid: string }>();
   const { role } = useRole();
   const [c, setC] = useState<CandidateDetail | null>(null);
+  const [siblings, setSiblings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setC(null);
     api<CandidateDetail>(`/api/runs/${id}/candidates/${cid}`, role).then(setC).catch((e: ApiError) => setError(e.message));
   }, [id, cid, role]);
 
-  if (!c) return <ErrorText message={error} />;
+  useEffect(() => {
+    api<Run>(`/api/runs/${id}`, role)
+      .then((r) => setSiblings(r.candidates.filter((x) => x.parse_status === "parsed").map((x) => x.candidate_id)))
+      .catch(() => setSiblings([]));
+  }, [id, role]);
+
+  if (!c) return error ? <ErrorText message={error} /> : <Loading />;
   const s = c.structured;
+  const pos = siblings.indexOf(cid);
+  const prev = pos > 0 ? siblings[pos - 1] : null;
+  const next = pos >= 0 && pos < siblings.length - 1 ? siblings[pos + 1] : null;
+  const navLink = "rounded-md border border-border px-3 py-1 text-sm hover:bg-background";
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link href={`/runs/${id}`} className="text-sm text-muted hover:underline">
-          ← Lượt sàng lọc #{id}
-        </Link>
-        <h1 className="mt-1 font-mono text-2xl font-semibold">{c.candidate_id}</h1>
-        <p className="text-sm text-muted">Hồ sơ đã ẩn danh. Đây là dữ liệu AI được phép thấy khi đánh giá.</p>
-        {c.parse_warnings.length ? (
-          <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">
-            Cảnh báo: {c.parse_warnings.map((w) => WARNING_LABEL[w] ?? w).join(" · ")}
-          </p>
+    <VStack gap={6}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <PageHeader
+          back={{ href: `/runs/${id}`, label: `Lượt sàng lọc #${id}` }}
+          title={c.candidate_id}
+          mono
+          subtitle="Hồ sơ đã ẩn danh. Đây chính là dữ liệu AI được phép thấy khi đánh giá."
+        />
+        {siblings.length > 1 ? (
+          <nav className="flex items-center gap-2" aria-label="Chuyển ứng viên">
+            {prev ? (
+              <Link href={`/runs/${id}/candidates/${prev}`} className={navLink}>
+                ← {prev}
+              </Link>
+            ) : null}
+            <span className="text-sm text-muted">
+              {pos + 1}/{siblings.length}
+            </span>
+            {next ? (
+              <Link href={`/runs/${id}/candidates/${next}`} className={navLink}>
+                {next} →
+              </Link>
+            ) : null}
+          </nav>
         ) : null}
       </div>
 
+      {c.parse_warnings.length ? (
+        <Banner
+          status="warning"
+          title="Cảnh báo khi đọc CV"
+          description={c.parse_warnings.map((w) => WARNING_LABEL[w] ?? w).join(" · ")}
+          collapsible={false}
+        />
+      ) : null}
+
       {c.score && c.assessments ? (
         <>
-          <Card title="Kết quả đánh giá (Agent 3 + Python scoring)">
+          <Card
+            title="Kết quả đánh giá"
+            actions={
+              <a href={`#${QUESTIONS_ANCHOR}`} className="text-sm text-accent hover:underline">
+                Xem câu hỏi phỏng vấn gợi ý ↓
+              </a>
+            }
+          >
             <ScoreSummary score={c.score} groups={c.competency_groups ?? []} assessments={c.assessments} />
           </Card>
-          <Card title="Đánh giá theo tiêu chí">
+          <InterviewQuestions runId={id} candidateId={cid} assessments={c.assessments} />
+          <Card title="Đánh giá theo từng tiêu chí">
             <EvidenceBreakdown assessments={c.assessments} />
           </Card>
-          <InterviewQuestions runId={id} candidateId={cid} assessments={c.assessments} />
         </>
       ) : c.parse_status === "parsed" ? (
-        <p className="text-sm text-muted">Chưa có kết quả đánh giá cho ứng viên này.</p>
+        <Hint>Chưa có kết quả đánh giá cho ứng viên này.</Hint>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Dữ liệu có cấu trúc (Agent 2)">
+        <Card title="Thông tin trích xuất từ CV">
           {!s ? (
-            <p className="text-sm text-muted">Chưa trích xuất được dữ liệu có cấu trúc.</p>
+            <Hint>Chưa trích xuất được thông tin có cấu trúc.</Hint>
           ) : (
             <div className="space-y-4 text-sm">
               {s.education.length ? (
@@ -102,12 +145,13 @@ export default function CandidatePage() {
           )}
         </Card>
 
-        <Card title="Văn bản nguồn đã ẩn danh">
+        <Card title="Văn bản CV đã ẩn danh">
           <ol className="space-y-2 text-sm">
             {c.segments.map((seg) => (
               <li key={seg.segment_id} className="flex gap-2">
-                <span className="w-16 shrink-0 font-mono text-xs text-muted">
-                  {seg.page ? `tr.${seg.page}` : ""} {seg.segment_id}
+                <span className="w-20 shrink-0 font-mono text-xs text-muted">
+                  {seg.page ? `Tr. ${seg.page} · ` : ""}
+                  {seg.segment_id}
                 </span>
                 <span className="whitespace-pre-wrap">{seg.text}</span>
               </li>
@@ -115,6 +159,6 @@ export default function CandidatePage() {
           </ol>
         </Card>
       </div>
-    </div>
+    </VStack>
   );
 }

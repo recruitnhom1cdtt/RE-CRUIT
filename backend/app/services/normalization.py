@@ -39,3 +39,19 @@ def normalize_for_match(text: str) -> str:
     text = text.replace("“", '"').replace("”", '"').replace("‘", "'").replace("’", "'")
     text = re.sub(r"\s+", " ", text)
     return text.casefold().strip()
+
+
+def _strip_bullets(text: str) -> str:
+    return re.sub(r"(^|\s)[•\-*+]\s+", r"\1", text)
+
+
+def verify_jd_source(quote: str | None, jd_text: str) -> bool | None:
+    """Traceability check for a rubric criterion: is its cited JD requirement really in the JD?
+    Same normalisation as CV quote checks (case, whitespace, dashes, quotes); bullet markers and
+    trailing punctuation are ignored. None when there is nothing to check."""
+    if not quote or not quote.strip() or not jd_text:
+        return None
+    q = _strip_bullets(normalize_for_match(quote)).strip(" .;:,")
+    if not q:
+        return None
+    return q in _strip_bullets(normalize_for_match(jd_text))

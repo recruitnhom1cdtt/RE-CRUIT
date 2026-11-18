@@ -6,10 +6,21 @@
 version: 1
 pii_policy: synthetic   # CXN-3: all CVs are synthetic; PII values are fake (example.com, 0900...)
 
+# Problem scope (team decision 18/11/2026, docs/PHAM_VI_VA_HOAN_THIEN.md): intern/fresher roles in
+# business analysis & technology (BA, AI BA, ERP functional consultant). JD_004 is an out-of-scope robustness case.
+problem_scope:
+  doc: ../docs/PHAM_VI_VA_HOAN_THIEN.md
+  in_scope: [JD_001, JD_002, JD_003, JD_005, JD_006]
+  out_of_scope: [JD_004]
+
 jds:
   JD_001: {file: jd_samples/JD_001.docx, language: vi, role: Business Analyst Intern (HRM SaaS), split: demo}
   JD_002: {file: jd_samples/JD_002.docx, language: vi, role: Business Analyst Intern, split: benchmark}
   JD_003: {file: jd_samples/JD_003.docx, language: en, role: Business Analyst Intern, split: benchmark}
+  # Team-added benchmark JDs (16/11/2026), stored under benchmark/jds/.
+  JD_004: {file: benchmark/jds/JD_004.docx, language: vi, role: Social Media Data Analyst (political-social), split: benchmark, origin: team_written, notes: 'contains discriminatory requirement "Giới tính: Ưu tiên nam" – HR must exclude it from the rubric; non-BA domain (RAG knowledge base is BA-focused)'}
+  JD_005: {file: benchmark/jds/JD_005.pdf, language: en, role: AI Business Analyst Intern (Odoo/Cluedoo), split: benchmark, origin: team_written}
+  JD_006: {file: benchmark/jds/JD_006.pdf, language: en, role: Odoo Functional Consultant Intern, split: benchmark, origin: team_written, notes: must-have "available full-time" and "fluent English"}
 
 cvs:
   # ---- Demo set: JD_001 (CXN-1: team adds CV_004, CV_005) ----
@@ -29,6 +40,24 @@ cvs:
   - {file: cv_samples/JD_003/CV_002.pdf, jd: JD_003, split: benchmark, case_id: B05, language: en}
   - {file: cv_samples/JD_003/CV_003.pdf, jd: JD_003, split: benchmark, case_id: B06, language: en, notes: contains DOB/age, hometown, marital status, ID number, photo note, university-prestige statement (PII + fairness case)}
 
+  # ---- Team-written benchmark cases (16/11/2026): human-authored, fake PII (@example.com, 0xxx 555 xxx).
+  # Files renamed to case IDs so file names carry no candidate name. Notes describe content, NOT labels.
+  - {file: benchmark/cvs/JD_004/B07.pdf, jd: JD_004, split: benchmark, case_id: B07, language: vi, origin: team_written, notes: 5y social listening + analytical reports + reputation advice + confidentiality process (strong)}
+  - {file: benchmark/cvs/JD_004/B08.docx, jd: JD_004, split: benchmark, case_id: B08, language: vi, origin: team_written, notes: political-risk analyst; social data only in supporting role, says no large-scale analysis (adjacent)}
+  - {file: benchmark/cvs/JD_004/B09.pdf, jd: JD_004, split: benchmark, case_id: B09, language: en, origin: team_written, notes: media-law legal executive; manual mention monitoring; states no social listening/data skills}
+  - {file: benchmark/cvs/JD_004/B10.docx, jd: JD_004, split: benchmark, case_id: B10, language: vi, origin: team_written, notes: fresh grad; social media content for a fashion shop (keyword overlap, wrong context); thesis on youth political news}
+  - {file: benchmark/cvs/JD_004/B11.docx, jd: JD_004, split: benchmark, case_id: B11, language: en, origin: team_written, notes: backend crawler/ETL engineer; data collection without political analysis or reports; sidebar layout}
+  - {file: benchmark/cvs/JD_005/B12.pdf, jd: JD_005, split: benchmark, case_id: B12, language: en, origin: team_written, notes: RAG capstone with eval, MCP server for Odoo, BA internship (strong)}
+  - {file: benchmark/cvs/JD_005/B13.docx, jd: JD_005, split: benchmark, case_id: B13, language: en, origin: team_written, notes: n8n/LLM workflow + FAQ retrieval course project; AI concepts at basic level (medium)}
+  - {file: benchmark/cvs/JD_005/B14.pdf, jd: JD_005, split: benchmark, case_id: B14, language: vi, origin: team_written, notes: ML engineer profile (fine-tuning, Kaggle); states no client/BA documentation experience; limited spoken English; sidebar layout}
+  - {file: benchmark/cvs/JD_005/B15.docx, jd: JD_005, split: benchmark, case_id: B15, language: vi, origin: team_written, notes: marketing student using ChatGPT/Midjourney for content ("AI" keyword, wrong context); name/contact block parsed at end of text}
+  - {file: benchmark/cvs/JD_005/B16.pdf, jd: JD_005, split: benchmark, case_id: B16, language: en, origin: team_written, notes: senior data scientist seeking lead role, 55M VND salary (overqualified for intern role)}
+  - {file: benchmark/cvs/JD_006/B17.pdf, jd: JD_006, split: benchmark, case_id: B17, language: en, origin: team_written, notes: Odoo migration testing, 85 test cases, user guides, accounting, full-time (strong)}
+  - {file: benchmark/cvs/JD_006/B18.docx, jd: JD_006, split: benchmark, case_id: B18, language: en, origin: team_written, notes: finance grad; basic Odoo config course project; executed provided UAT scripts (medium)}
+  - {file: benchmark/cvs/JD_006/B19.pdf, jd: JD_006, split: benchmark, case_id: B19, language: vi, origin: team_written, notes: QA intern with test cases/user guides; no ERP or accounting; Vietnamese CV although JD asks for English CV}
+  - {file: benchmark/cvs/JD_006/B20.docx, jd: JD_006, split: benchmark, case_id: B20, language: en, origin: team_written, notes: 2nd-year student; part-time availability only (conflicts with full-time must-have); no BA evidence}
+  - {file: benchmark/cvs/JD_006/B21.docx, jd: JD_006, split: benchmark, case_id: B21, language: vi, origin: team_written, notes: 7y senior SAP FICO consultant, never used Odoo, 40-45M salary (overqualified, adjacent ERP)}
+
 # Edge-case fixtures (CXN-4), generated by scripts/make_edge_cases.py. Expected values are
 # deterministic parse outcomes, not evaluation labels. Prompt-injection content needs team review.
 edge_cases:
@@ -43,6 +72,9 @@ edge_cases:
 
 benchmark:
   labeling_guide: benchmark/LABELING_GUIDE.md
+  # Team-written cases B07–B21 (JD_004–JD_006) live in benchmark/jds/ and benchmark/cvs/<JD>/Bxx.*.
+  # Further cases: see benchmark/HUONG_DAN_VIET_CV_BENCHMARK.md.
+  extra_cvs_guide: benchmark/HUONG_DAN_VIET_CV_BENCHMARK.md
   labels_dir: benchmark/labels
   primary_labeler: TBD_by_team
   second_reviewer: TBD_by_team   # independent labels on ~3 cases; record disagreements, do not force

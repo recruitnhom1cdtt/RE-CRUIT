@@ -4,10 +4,28 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Legend, Tooltip } from "recharts";
 import { StatusPill } from "@/components/EvidenceBreakdown";
-import { Card, ErrorText } from "@/components/ui";
+import { Button, Card, ErrorText, Hint } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
-import { PRIORITY_LABEL, type RunResults } from "@/lib/types";
+import { PRIORITY_LABEL, REQ_STATUS_LABEL, type RunResults } from "@/lib/types";
+
+/** Anonymised results as CSV (UTF-8 with BOM so Excel shows Vietnamese correctly). No identities included. */
+function downloadCsv(runId: number, res: RunResults) {
+  const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+  const header = ["Hạng", "Mã ứng viên", "Điểm tổng", "Số tiêu chí Must-have thiếu bằng chứng",
+    ...res.criteria.map((c) => `${c.criterion_id} ${c.name}`), "Giải thích"];
+  const rows = res.rows.map((r) => [
+    r.rank, r.candidate_id, r.total_score.toFixed(1), r.must_have_flags.length,
+    ...r.cells.map((cell) => REQ_STATUS_LABEL[cell.status]), r.explanation,
+  ]);
+  const csv = "﻿" + [header, ...rows].map((row) => row.map(esc).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `ket-qua-sang-loc-luot-${runId}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 const MAX_RADAR = 3;
 // Validated categorical palette, distinct in light & dark; the table carries the same data.
@@ -45,8 +63,15 @@ export function Comparison({ runId }: { runId: number }) {
 
   return (
     <>
-      <Card title="Shortlist tham khảo">
-        <p className="mb-3 text-sm text-muted">{res.notice}</p>
+      <Card
+        title="Shortlist tham khảo"
+        actions={
+          <Button variant="secondary" size="sm" onClick={() => downloadCsv(runId, res)} title="File CSV mở được bằng Excel, chỉ chứa mã ứng viên (đã ẩn danh)">
+            Xuất kết quả (CSV)
+          </Button>
+        }
+      >
+        <Hint>{res.notice}</Hint>
         <ol className="space-y-3">
           {res.rows.map((r) => (
             <li key={r.candidate_id} className="rounded-md border border-border p-3">
@@ -58,7 +83,7 @@ export function Comparison({ runId }: { runId: number }) {
                   </Link>
                   <span className="text-lg font-semibold tabular-nums">{r.total_score.toFixed(1)}</span>
                   {r.must_have_flags.length ? (
-                    <span className="text-sm text-amber-700 dark:text-amber-400">⚑ {r.must_have_flags.length} Must-have chưa đủ bằng chứng</span>
+                    <span className="text-sm text-amber-700 dark:text-amber-400">⚑ {r.must_have_flags.length} tiêu chí Must-have chưa đủ bằng chứng</span>
                   ) : null}
                 </div>
                 <label className="flex items-center gap-1 text-sm">
@@ -68,7 +93,7 @@ export function Comparison({ runId }: { runId: number }) {
                     disabled={!selected.includes(r.candidate_id) && selected.length >= MAX_RADAR}
                     onChange={() => toggle(r.candidate_id)}
                   />
-                  So sánh trên Radar
+                  So sánh trên biểu đồ
                 </label>
               </div>
               <p className="mt-1 text-sm">{r.explanation}</p>
@@ -77,9 +102,9 @@ export function Comparison({ runId }: { runId: number }) {
         </ol>
       </Card>
 
-      <Card title={`Radar Chart theo nhóm năng lực (tối đa ${MAX_RADAR} ứng viên)`}>
+      <Card title={`Biểu đồ radar theo nhóm năng lực (tối đa ${MAX_RADAR} ứng viên)`}>
         {selected.length === 0 ? (
-          <p className="text-sm text-muted">Chọn ứng viên ở danh sách trên để so sánh.</p>
+          <Hint>Đánh dấu “So sánh trên biểu đồ” ở danh sách phía trên để chọn ứng viên.</Hint>
         ) : (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="h-80 w-full">
@@ -122,7 +147,7 @@ export function Comparison({ runId }: { runId: number }) {
             </table>
           </div>
         )}
-        <p className="mt-2 text-xs text-muted">Thứ tự trục cố định theo rubric. Điểm nhóm 0–100 do Python tính.</p>
+        <p className="text-xs text-muted">Thứ tự các trục cố định theo rubric. Điểm nhóm (0–100) do hệ thống tính theo công thức cố định.</p>
       </Card>
 
       <Card title="Bảng so sánh theo tiêu chí">
@@ -145,7 +170,7 @@ export function Comparison({ runId }: { runId: number }) {
                     <span className="mr-1 text-xs text-muted">{c.criterion_id}</span>
                     {c.name}
                     <div className="text-xs text-muted">
-                      {PRIORITY_LABEL[c.priority]} · {c.weight_normalized.toFixed(1)}%
+                      {PRIORITY_LABEL[c.priority]} · tỷ trọng {c.weight_normalized.toFixed(1)}%
                     </div>
                   </td>
                   {res.rows.map((r) => (

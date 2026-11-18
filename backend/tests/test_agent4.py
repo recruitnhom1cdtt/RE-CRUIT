@@ -103,6 +103,26 @@ def test_copilot_single_call_and_guardrail_applied():
     assert "CAND-001" in sent  # A has gap C04 -> included
 
 
+def test_copilot_keeps_answer_signals_and_guards_them():
+    out = {"candidates": [{"candidate_id": "CAND-002", "questions": [
+        {"criterion_id": "C02", "question": "Hãy mô tả một ERD bạn đã thiết kế và các quan hệ chính.", "purpose": "x",
+         "look_for": "Nêu được thực thể, khóa chính/khóa ngoại và lý do chọn quan hệ 1-n."},
+        {"criterion_id": "C01", "question": "Hãy kể về một tài liệu đặc tả bạn đã viết.", "purpose": "x",
+         "look_for": "Ứng viên đã kết hôn chưa thì sẽ ổn định hơn."},
+    ]}]}
+    qs, _ = generate_questions(QLLM(out), [B], CRIT, {}, {})
+    by = {q.criterion_id: q for q in qs}
+    assert by["C02"].look_for.startswith("Nêu được thực thể")
+    assert by["C01"].guardrail_passed and by["C01"].look_for is None  # discriminatory guidance dropped, question kept
+
+
+def test_copilot_targets_up_to_six_gaps_must_have_first():
+    many = [CriterionInfo(f"C{i:02d}", f"Tiêu chí {i}", Priority.should_have, 10, "Kỹ thuật") for i in range(1, 9)]
+    c = CandidateResultInfo("CAND-009", 0.0, {"Kỹ thuật": 0.0}, ["C08"], {k.criterion_id: S.missing for k in many})
+    ids = [k.criterion_id for k in target_criteria(c, many)]
+    assert len(ids) == 6 and ids[0] == "C08"
+
+
 def test_copilot_skips_llm_when_no_gaps():
     llm = QLLM({"candidates": []})
     qs, meta = generate_questions(llm, [cand("CAND-1", 100, [], [S.supported] * 4)], CRIT, {}, {})

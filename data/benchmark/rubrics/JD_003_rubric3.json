@@ -1,0 +1,94 @@
+{
+  "rubric_id": 3,
+  "jd": "JD_003",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Educational Background",
+      "description": "Educational background in Management Information Systems (MIS), IT, Computer Science, Economics, or related fields.",
+      "priority": "must_have",
+      "supported": "CV shows candidate is a 3rd/4th-year student or graduate majoring in MIS, IT, Computer Science, Economics, or closely related disciplines.",
+      "partial": "Degree or major in a general business or technical field with relevant IT/BA coursework."
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Supply Chain & Business Operations Knowledge",
+      "description": "Familiarity or domain knowledge in supply chain management, procurement, sales, or warehouse operations.",
+      "priority": "nice_to_have",
+      "supported": "CV mentions coursework, projects, or certifications covering supply chain, procurement, sales workflows, or warehouse management.",
+      "partial": "General exposure to general e-commerce or business operations without specific depth in supply chain or procurement."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Requirements Collection & Analysis",
+      "description": "Ability to collect, analyze customer requirements, and propose structured models or solutions.",
+      "priority": "must_have",
+      "supported": "Demonstrated experience gathering user requirements through interviews/surveys and modeling solutions in academic, personal, or internship projects.",
+      "partial": "Mentions collecting requirements or user needs as a task without detailing methods or project outcomes."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Feature & Product Enhancement Definition",
+      "description": "Capability to define product features, functional scope, and enhancements that address business requirements.",
+      "priority": "must_have",
+      "supported": "Clear evidence of defining functional scope, user stories, or product feature enhancements in software projects.",
+      "partial": "General understanding of product features without detailed definition or scoping experience."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Analytical & Critical Thinking",
+      "description": "Strong logical problem-solving and analytical reasoning capacity applied to business software problems.",
+      "priority": "must_have",
+      "supported": "Proven involvement in case competitions, data analysis projects, or complex problem-solving scenarios in IT/business domains.",
+      "partial": "Lists analytical or critical thinking skills without concrete project achievements or context."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Prior BA Internship or Project Experience",
+      "description": "Previous practical experience working in a Business Analyst or similar role.",
+      "priority": "nice_to_have",
+      "supported": "Past internship or project role explicitly titled Business Analyst, Product Analyst, or Functional Analyst with relevant deliverables.",
+      "partial": "General IT or business project experience (e.g., developer, tester, coordinator) with secondary exposure to BA tasks."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Specification Documentation",
+      "description": "Skill in writing formal project documentation, SRS, BRD, or feature specifications.",
+      "priority": "must_have",
+      "supported": "Concrete experience writing project specification documents, SRS, BRD, or User Stories with clear acceptance criteria.",
+      "partial": "Mentions writing basic project reports or overview documentation without standard BA specification formats."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "UI Design Tools (Figma/Balsamiq)",
+      "description": "Proficiency in using wireframing and UI prototyping tools such as Figma, Balsamiq, or Draw.io.",
+      "priority": "must_have",
+      "supported": "Hands-on experience creating wireframes, mockups, or interactive prototypes for software screens using Figma, Balsamiq, etc.",
+      "partial": "Lists Figma or Balsamiq in the skills list without details on wireframe design deliverables."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "User Assistance & Product Support",
+      "description": "Ability to assist users, conduct training/guidance, and support troubleshooting activities.",
+      "priority": "must_have",
+      "supported": "Experience creating user manuals, conducting product demos/training, handling user support, or executing UAT testing.",
+      "partial": "General experience presenting or helping peers/students without direct software product support context."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Team Player & Collaboration",
+      "description": "Ability to work collaboratively, supportively, and effectively in team environments.",
+      "priority": "should_have",
+      "supported": "Demonstrated active team collaboration, cross-functional coordination (e.g., with developers/designers), or leadership in team projects.",
+      "partial": "Lists teamwork or supportive attitude as soft skills without supporting project context."
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Detail Orientation & Deadline Commitment",
+      "description": "Exhibiting carefulness, proactivity, strong deadline adherence, and results-driven work habits.",
+      "priority": "should_have",
+      "supported": "Proven track record of delivering projects on time, managing task schedules, or taking proactive initiatives in projects.",
+      "partial": "Mentions being careful, proactive, or results-driven in self-summary without evidence from past projects/activities."
+    }
+  ]
+}

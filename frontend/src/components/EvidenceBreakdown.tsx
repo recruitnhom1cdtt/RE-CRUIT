@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
 import {
   PRIORITY_LABEL,
+  REQ_STATUS_BADGE,
   REQ_STATUS_HINT,
   REQ_STATUS_LABEL,
   type Assessment,
@@ -10,13 +12,6 @@ import {
   type EvidenceItem,
   type RequirementStatus,
 } from "@/lib/types";
-
-const STATUS_STYLE: Record<RequirementStatus, string> = {
-  supported: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
-  partial: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200",
-  missing: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  insufficient_information: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-};
 
 const MATCH_LABEL: Record<EvidenceItem["match_type"], string> = {
   exact: "khớp nguyên văn",
@@ -36,8 +31,8 @@ function Check({ ok, label }: { ok: boolean | null; label: string }) {
 
 export function StatusPill({ status }: { status: RequirementStatus }) {
   return (
-    <span title={REQ_STATUS_HINT[status]} className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>
-      {REQ_STATUS_LABEL[status]}
+    <span title={REQ_STATUS_HINT[status]} className="inline-block">
+      <Badge variant={REQ_STATUS_BADGE[status]} label={REQ_STATUS_LABEL[status]} />
     </span>
   );
 }
@@ -48,16 +43,16 @@ export function ScoreSummary({ score, groups, assessments }: { score: CandidateS
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-6">
         <div>
-          <div className="text-xs text-muted">Điểm tổng (Python, thang 0–100)</div>
+          <div className="text-xs text-muted">Điểm tổng (thang 0–100)</div>
           <div className="text-4xl font-semibold tabular-nums">{score.total_score.toFixed(1)}</div>
         </div>
         {flagged.length ? (
           <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
-            <b>Cờ Must-have ({flagged.length}):</b> {flagged.map((a) => `${a.criterion_id} ${a.name}`).join("; ")}
-            <div className="text-xs">Hiển thị riêng, độc lập với điểm tổng. Không tự động loại ứng viên.</div>
+            <b>Cờ Must-have ({flagged.length} tiêu chí bắt buộc chưa đủ bằng chứng):</b> {flagged.map((a) => `${a.criterion_id} ${a.name}`).join("; ")}
+            <div className="text-xs">Hiển thị riêng, không ảnh hưởng điểm tổng và không tự động loại ứng viên.</div>
           </div>
         ) : (
-          <div className="text-sm text-muted">Không có tiêu chí Must-have nào thiếu bằng chứng.</div>
+          <div className="text-sm text-muted">Mọi tiêu chí bắt buộc (Must-have) đều có bằng chứng.</div>
         )}
       </div>
       <table className="w-full max-w-xl text-sm">
@@ -76,21 +71,39 @@ export function ScoreSummary({ score, groups, assessments }: { score: CandidateS
           ))}
         </tbody>
       </table>
+      <p className="text-xs text-muted">Điểm do hệ thống tính theo công thức cố định và rubric đã khóa, không do AI tự chấm.</p>
     </div>
   );
 }
 
 export function EvidenceBreakdown({ assessments }: { assessments: Assessment[] }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (id: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const allOpen = open.size === assessments.length;
   return (
     <div className="overflow-x-auto">
+      <div className="mb-2 flex justify-end">
+        <button
+          type="button"
+          className="text-xs text-accent hover:underline"
+          onClick={() => setOpen(allOpen ? new Set() : new Set(assessments.map((a) => a.criterion_id)))}
+        >
+          {allOpen ? "Thu gọn tất cả" : "Mở tất cả bằng chứng"}
+        </button>
+      </div>
       <table className="w-full text-sm">
         <thead className="text-left text-muted">
           <tr>
             <th className="py-2 pr-2">Tiêu chí</th>
             <th className="py-2 pr-2">Trạng thái</th>
-            <th className="py-2 pr-2 text-right">Trọng số</th>
-            <th className="py-2 pr-2 text-right">Đóng góp</th>
+            <th className="py-2 pr-2 text-right">Tỷ trọng (%)</th>
+            <th className="py-2 pr-2 text-right">Điểm đóng góp</th>
             <th className="py-2">Bằng chứng</th>
           </tr>
         </thead>
@@ -108,15 +121,15 @@ export function EvidenceBreakdown({ assessments }: { assessments: Assessment[] }
               </td>
               <td className="py-2 pr-2">
                 <StatusPill status={a.status} />
-                {a.downgraded ? <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">Đã hạ trạng thái</div> : null}
+                {a.downgraded ? <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">Đã bị hạ mức</div> : null}
               </td>
               <td className="py-2 pr-2 text-right tabular-nums">{a.weight_normalized?.toFixed(1)}</td>
               <td className="py-2 pr-2 text-right tabular-nums">{a.contribution.toFixed(1)}</td>
               <td className="py-2">
-                <button type="button" className="text-xs text-accent hover:underline" onClick={() => setOpen(open === a.criterion_id ? null : a.criterion_id)}>
-                  {open === a.criterion_id ? "Ẩn" : `${a.evidence.length} trích dẫn · ${a.attempts} lượt đánh giá`}
+                <button type="button" className="text-xs text-accent hover:underline" onClick={() => toggle(a.criterion_id)}>
+                  {open.has(a.criterion_id) ? "Ẩn" : `${a.evidence.length} trích dẫn · ${a.attempts} lượt đánh giá`}
                 </button>
-                {open === a.criterion_id ? (
+                {open.has(a.criterion_id) ? (
                   <div className="mt-2 space-y-2">
                     {a.rationale ? <p className="text-xs text-muted">Nhận định: {a.rationale}</p> : null}
                     {a.downgrade_reason ? <p className="text-xs text-amber-700 dark:text-amber-400">{a.downgrade_reason}</p> : null}
@@ -125,9 +138,11 @@ export function EvidenceBreakdown({ assessments }: { assessments: Assessment[] }
                       <blockquote key={i} className="rounded-md border-l-4 border-border bg-background p-2">
                         <p className="text-sm">“{e.quote}”</p>
                         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                          <span className="text-xs text-muted">{e.page ? `Trang ${e.page}` : ""} {e.segment_id ? `· ${e.segment_id}` : ""}</span>
-                          <Check ok={e.quote_exists} label={`Tồn tại trong CV (${MATCH_LABEL[e.match_type]})`} />
-                          <Check ok={e.support_correct} label="Hỗ trợ tiêu chí" />
+                          <span className="text-xs text-muted">
+                            {e.page ? `Trang ${e.page}` : ""} {e.segment_id ? `· đoạn ${e.segment_id}` : ""}
+                          </span>
+                          <Check ok={e.quote_exists} label={`Có trong CV (${MATCH_LABEL[e.match_type]})`} />
+                          <Check ok={e.support_correct} label="Chứng minh được tiêu chí" />
                         </div>
                         {e.support_reason ? <p className="mt-1 text-xs text-muted">{e.support_reason}</p> : null}
                       </blockquote>
@@ -140,7 +155,8 @@ export function EvidenceBreakdown({ assessments }: { assessments: Assessment[] }
         </tbody>
       </table>
       <p className="mt-2 text-xs text-muted">
-        “Không tìm thấy bằng chứng” và “Chưa đủ thông tin” đều đóng góp 0% điểm nhưng mang nghĩa khác nhau. Cả hai chỉ phản ánh nội dung CV, không khẳng định ứng viên không có năng lực.
+        “Không tìm thấy bằng chứng” và “Chưa đủ thông tin” đều đóng góp 0 điểm nhưng mang nghĩa khác nhau. Cả hai chỉ phản ánh nội dung CV, không
+        khẳng định ứng viên thiếu năng lực.
       </p>
     </div>
   );

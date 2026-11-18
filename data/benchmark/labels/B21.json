@@ -1,0 +1,126 @@
+{
+  "case_id": "B21",
+  "cv_file": "benchmark/cvs/JD_006/B21.docx",
+  "jd": "JD_006",
+  "rubric_id": 6,
+  "labeler": "Vân Anh",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Academic Background",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Cử nhân Kế toán"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Business Analysis Fundamentals",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "từ khảo sát nghiệp vụ, fit-gap, cấu hình, UAT đến go-live"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Software Testing & Quality Assurance",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Viết test script, điều phối UAT với khách hàng và đội kỹ thuật"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Ticket Tracking & Issue Management",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "theo dõi ticket sau go-live"
+      ],
+      "notes": "đánh giá đã có hành động thực tế là theo dõi ticket giai đoạn go-live, chứ không chỉ đơn thuần là liệt kê tên công cụ, nó chỉ là thiếu chi tiết chứ không phải thiếu bằng chứng -> chọn supported"
+    },
+    {
+      "criterion_id": "C05",
+      "name": "User Guide & Technical Documentation",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "viết tài liệu hướng dẫn cho người dùng cuối"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "English Language Proficiency",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "IELTS 7.0"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Cross-functional Collaboration",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Quen làm việc với đội kỹ thuật và khách hàng quốc tế"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "ERP & Odoo System Knowledge",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Triển khai 5 dự án ECC/S/4HANA"
+      ],
+      "notes": "ERP khác (SAP), chưa dùng Odoo."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Finance & Accounting Principles",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "ACCA F1–F9 (hoàn thành)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Analytical & Problem-Solving Skills",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Fit-gap analysis, UAT, cutover",
+        "từ khảo sát nghiệp vụ, fit-gap, cấu hình, UAT đến go-live"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Planning & Task Prioritization",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Dẫn dắt module tài chính trong 4 dự án S/4HANA"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C12",
+      "name": "Proactive Learning & Adaptability",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "SAP Certified Application Associate – S/4HANA Financial Accounting"
+      ],
+      "notes": "Ghi chú: ứng viên quá cao cấp so với vị trí thực tập (lương 40–45 triệu)."
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Dương",
+  "prelabel_changes": {
+    "criteria": 12,
+    "status_changed": 0,
+    "quotes_changed": 1
+  }
+}

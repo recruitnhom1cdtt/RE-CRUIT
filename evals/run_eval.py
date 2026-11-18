@@ -114,6 +114,14 @@ def render_markdown(report: dict, meta: dict) -> str:
     ]
     if report["small_sample_warning"]:
         lines.append("- ⚠️ **Mẫu nhỏ**: các con số dưới đây là đếm thô để phân tích lỗi, KHÔNG phải độ chính xác tổng quát.")
+    prov = meta.get("label_provenance") or {}
+    pre = {k: v for k, v in prov.items() if v["source"] != "human"}
+    if pre:
+        n_crit = sum((v["changes"] or {}).get("criteria", 0) for v in pre.values())
+        n_st = sum((v["changes"] or {}).get("status_changed", 0) for v in pre.values())
+        lines.append(f"- ⚠️ **Nguồn nhãn**: {len(pre)}/{len(prov)} ca có nhãn do Claude gợi ý trước, người duyệt sửa lại "
+                     f"(quyết định của nhóm 16/11/2026). Người duyệt đã đổi {_pct(n_st, n_crit)} trạng thái so với gợi ý. "
+                     "Người duyệt dễ đồng ý với gợi ý có sẵn, nên mức đồng thuận có thể cao hơn so với nhãn người gán độc lập.")
     lines += [
         "",
         "## Tổng hợp",
@@ -133,7 +141,10 @@ def render_markdown(report: dict, meta: dict) -> str:
         lines.append(f"### {c['case_id']} ({c['candidate_id']}) – đồng thuận {c['agreement']}/{c['criteria']}, "
                      f"điểm hệ thống {c['predicted_score']} vs nhãn {c['expected_score']}")
         lines += [f"- {d['criterion_id']}: người `{d['expected']}` · hệ thống `{d['predicted']}`" for d in c["disagreements"]] or ["- Không có bất đồng."]
-    lines += ["", "## Giới hạn", "- Benchmark nhỏ (≈6 ca), một người gán chính. Không dùng benchmark để chỉnh prompt."]
+    lines += ["", "## Giới hạn", f"- Benchmark nhỏ ({report['n_cases']} ca). Không dùng benchmark để chỉnh prompt."]
+    if pre:
+        lines.append("- Nhãn không hoàn toàn độc lập: Claude gợi ý trước, người duyệt sửa. Mô hình sàng lọc là Gemini, "
+                     "khác với mô hình gợi ý nhãn.")
     return "\n".join(lines) + "\n"
 
 
@@ -150,7 +161,7 @@ def load_cases_from_run(run_id: int) -> tuple[list[CaseResult], dict]:
         if cv.get("split") == "benchmark":
             by_hash[hashlib.sha256((ROOT / "data" / cv["file"]).read_bytes()).hexdigest()] = cv["case_id"]
 
-    cases = []
+    cases, provenance = [], {}
     with SessionLocal() as db:
         run = db.get(ScreeningRun, run_id)
         if run is None:
@@ -167,6 +178,8 @@ def load_cases_from_run(run_id: int) -> tuple[list[CaseResult], dict]:
                 raise SystemExit(f"{case_id}: labels were made on rubric {labels.get('rubric_id')}, run uses {run.rubric_id}")
             if any(c["expected_status"] not in STATUSES for c in labels["criteria"]):
                 raise SystemExit(f"{case_id}: labels incomplete")
+            provenance[case_id] = {"source": labels.get("label_source", "human"),
+                                   "changes": labels.get("prelabel_changes")}
             recs = {r.criterion_id: r for r in db.execute(select(CriterionAssessmentRecord).where(
                 CriterionAssessmentRecord.run_id == run_id, CriterionAssessmentRecord.candidate_id == cand.id)).scalars()}
             if not recs:
@@ -182,7 +195,8 @@ def load_cases_from_run(run_id: int) -> tuple[list[CaseResult], dict]:
                 ) for l in labels["criteria"]
             ], score.total_score if score else None))
         meta = {"run_id": run_id, "rubric_id": run.rubric_id, "model": run.model_name, "prompts": run.prompt_versions,
-                "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M")}
+                "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "label_provenance": {c.case_id: provenance[c.case_id] for c in cases}}
     return sorted(cases, key=lambda c: c.case_id), meta
 
 

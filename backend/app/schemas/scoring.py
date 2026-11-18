@@ -46,6 +46,7 @@ class InterviewQuestion(BaseModel):
     criterion_id: str = Field(pattern=CRITERION_ID_PATTERN)
     question: str = Field(min_length=5)
     purpose: str
+    look_for: str | None = None  # signals of a good answer, shown to the interviewer
     question_bank_ref: str | None = None
     guardrail_passed: bool = False
     guardrail_reason: str | None = None

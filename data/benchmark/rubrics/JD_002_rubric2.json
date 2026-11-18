@@ -1,0 +1,78 @@
+{
+  "rubric_id": 2,
+  "jd": "JD_002",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Chuyên ngành đào tạo phù hợp",
+      "description": "Ứng viên đang học năm cuối hoặc mới tốt nghiệp các chuyên ngành phù hợp với vị trí Phân tích nghiệp vụ.",
+      "priority": "must_have",
+      "supported": "Sinh viên năm cuối hoặc mới tốt nghiệp đại học các ngành Hệ thống thông tin quản lý, Công nghệ thông tin, Khoa học máy tính, Kinh tế, Quản trị kinh doanh hoặc các ngành liên quan.",
+      "partial": "Sinh viên các năm giữa (năm 2, 3) hoặc học các ngành kỹ thuật/xã hội khác nhưng có chứng chỉ/khóa học bổ trợ về Phân tích nghiệp vụ (BA) hoặc CNTT."
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Phân tích và thu thập yêu cầu",
+      "description": "Khả năng thu thập, làm rõ và phân tích yêu cầu cho các tính năng phần mềm.",
+      "priority": "must_have",
+      "supported": "Có kinh nghiệm hoặc thực hành thu thập, phân tích và làm rõ yêu cầu người dùng/doanh nghiệp trong đồ án môn học, dự án cá nhân hoặc dự án thực tế.",
+      "partial": "Nắm được lý thuyết thu thập yêu cầu (phỏng vấn, khảo sát) nhưng chưa có nhiều sản phẩm áp dụng thực tế."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Viết tài liệu đặc tả User Story và Use Case",
+      "description": "Kỹ năng soạn thảo và quản lý các tài liệu đặc tả yêu cầu chi tiết như User Story, Use Case.",
+      "priority": "must_have",
+      "supported": "Đã từng viết các tài liệu User Story kèm Acceptance Criteria (AC), Use Case đặc tả luồng tính năng rõ ràng trong bài tập lớn, đồ án hoặc thực tập.",
+      "partial": "Hiểu cách viết User Story hoặc Use Case nhưng tài liệu còn sơ khai, chưa bao quát được các trường hợp ngoại lệ (edge cases) hoặc thiếu Acceptance Criteria."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Mô hình hóa quy trình (Process Flows)",
+      "description": "Khả năng vẽ và thể hiện quy trình nghiệp vụ bằng các sơ đồ luồng.",
+      "priority": "should_have",
+      "supported": "Sử dụng thành thạo công cụ (Draw.io, Visio, Figma, Lucidchart...) để vẽ sơ đồ quy trình (Flowchart, BPMN, Activity Diagram) có các nhánh điều kiện và trường hợp rẽ nhánh rõ ràng.",
+      "partial": "Biết sử dụng công cụ vẽ sơ đồ luồng cơ bản nhưng quy trình thể hiện còn đơn giản, chưa có chuẩn hóa."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Kiểm thử và đảm bảo chất lượng tính năng",
+      "description": "Kỹ năng lập kịch bản kiểm thử, tham gia kiểm thử tính năng sản phẩm dựa trên tài liệu yêu cầu.",
+      "priority": "should_have",
+      "supported": "Có kinh nghiệm viết Test Case, thực hiện kiểm thử thủ công (Manual Testing) hoặc hỗ trợ nghiệm thu sản phẩm (UAT) trong các đồ án hoặc dự án.",
+      "partial": "Có kiến thức lý thuyết về QA/QC, kiểm thử phần mềm hoặc chỉ thực hiện kiểm thử tự do (ad-hoc testing) chưa qua viết testcase bài bản."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Giao tiếp và phối hợp nhóm",
+      "description": "Khả năng trình bày ý tưởng, trao đổi yêu cầu rõ ràng và phối hợp làm việc với các bên liên quan.",
+      "priority": "must_have",
+      "supported": "Có kinh nghiệm làm việc nhóm đa chức năng (phối hợp với Dev, UI/UX Designer, Tester), từng làm trưởng nhóm đồ án hoặc thuyết trình sản phẩm trước đám đông.",
+      "partial": "Có thể hiện làm việc nhóm thông qua các bài tập nhóm môn học thông thường nhưng chưa nêu rõ vai trò phối hợp."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư duy logic & phản biện",
+      "description": "Khả năng phân tích bài toán, phát hiện sơ hở quy trình và giải quyết vấn đề bài bản.",
+      "priority": "must_have",
+      "supported": "Có bằng chứng về tư duy phân tích tốt như tham gia các cuộc thi giải case (Case Competition, Hackathon), giải quyết các bài toán quy trình phức tạp trong đồ án, đạt thành tích cao.",
+      "partial": "Thể hiện tư duy logic qua việc liệt kê kỹ năng hoặc qua các môn học đạt điểm tốt nhưng chưa có ví dụ thực hành cụ thể."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Tinh thần chủ động học hỏi",
+      "description": "Tính chủ động tự học, cập nhật kiến thức nghiệp vụ, UI/UX và công nghệ mới.",
+      "priority": "should_have",
+      "supported": "Thể hiện tinh thần tự học qua việc hoàn thành các chứng chỉ online (Coursera, Udemy, LinkedIn Learning), nghiên cứu kiến thức UI/UX, Agile/Scrum hoặc công nghệ mới.",
+      "partial": "Có thể hiện mong muốn học hỏi trong mục tiêu nghề nghiệp nhưng chưa có bằng chứng cụ thể về các khóa học hoặc dự án tự hoàn thành."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Khả năng ứng dụng công nghệ & AI",
+      "description": "Sự yêu thích công nghệ và tinh thần ứng dụng các công cụ AI vào công việc/học tập.",
+      "priority": "nice_to_have",
+      "supported": "Đã ứng dụng các công cụ AI (ChatGPT, Claude, Midjourney, Notion AI...) để hỗ trợ học tập, viết tài liệu, làm đồ án hoặc có chứng chỉ/dự án liên quan đến AI.",
+      "partial": "Thể hiện sự quan tâm đến công nghệ và AI trên CV nhưng chưa có minh chứng sản phẩm/ứng dụng cụ thể."
+    }
+  ]
+}

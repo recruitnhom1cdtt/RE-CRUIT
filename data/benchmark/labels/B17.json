@@ -1,0 +1,123 @@
+{
+  "case_id": "B17",
+  "cv_file": "benchmark/cvs/JD_006/B17.pdf",
+  "jd": "JD_006",
+  "rubric_id": 6,
+  "labeler": "Dương",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Academic Background",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "B.Sc. Accounting (Accounting Information Systems track)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Business Analysis Fundamentals",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Mapped the order-to-cash and procure-to-pay processes in BPMN and wrote the requirements specification"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Software Testing & Quality Assurance",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "executed 85 test cases"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Ticket Tracking & Issue Management",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Logged 42 defects in Jira and verified 36 fixes in the client staging database"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "User Guide & Technical Documentation",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Wrote 6 user guides (features, configuration steps, usage flows)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "English Language Proficiency",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "IELTS 7.0"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Cross-functional Collaboration",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Worked with developers and project managers to confirm expected behaviour"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "ERP & Odoo System Knowledge",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Tested custom Accounting, Sales and Purchase modules in a migration from Odoo 16 to Odoo 17"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Finance & Accounting Principles",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Configured chart of accounts, VAT, AR/AP, bank reconciliation"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Analytical & Problem-Solving Skills",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "wrote the requirements specification"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Planning & Task Prioritization",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C12",
+      "name": "Proactive Learning & Adaptability",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Odoo 16/17 (Accounting, Sales, Purchase, Inventory)"
+      ],
+      "notes": "Học Odoo qua đồ án/thực tập, không rõ tự học ngoài chương trình."
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Bách",
+  "prelabel_changes": {
+    "criteria": 12,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

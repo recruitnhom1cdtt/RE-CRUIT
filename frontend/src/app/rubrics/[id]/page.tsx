@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Card, ErrorText, StatusBadge } from "@/components/ui";
+import { Banner } from "@astryxdesign/core/Banner";
+import { VStack } from "@astryxdesign/core/VStack";
+import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
 import {
@@ -18,7 +19,7 @@ import {
 
 type EditCriterion = Omit<Criterion, "criterion_id" | "weight_normalized"> & { key: string; criterion_id?: string };
 
-const input = "w-full rounded-md border border-border bg-surface px-2 py-1 text-sm";
+const input = inputClass;
 
 function toEdit(r: Rubric): { groups: string[]; criteria: EditCriterion[] } {
   return {
@@ -58,6 +59,22 @@ export default function RubricPage() {
 
   const locked = rubric?.status === "approved_locked";
   const canEdit = role === "hr" && !locked;
+
+  // Warn before closing/reloading the tab with unsaved edits.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const leave = (href: string) => {
+    if (dirty && !window.confirm("Bạn có thay đổi chưa lưu. Rời trang và bỏ các thay đổi này?")) return;
+    router.push(href);
+  };
 
   const totalRaw = useMemo(() => criteria.reduce((s, c) => s + (Number(c.weight_raw) || 0), 0), [criteria]);
   const preview = (w: number) => (totalRaw > 0 ? ((w / totalRaw) * 100).toFixed(1) : "–");
@@ -131,8 +148,8 @@ export default function RubricPage() {
       const missing = [
         !c.name.trim() && "tên",
         !c.description.trim() && "mô tả",
-        !c.level_descriptors.supported.trim() && "mức “đáp ứng đầy đủ”",
-        !c.level_descriptors.partial.trim() && "mức “đáp ứng một phần”",
+        !c.level_descriptors.supported.trim() && "mô tả mức “đáp ứng đầy đủ”",
+        !c.level_descriptors.partial.trim() && "mô tả mức “đáp ứng một phần”",
         !(Number(c.weight_raw) > 0) && "trọng số > 0",
       ].filter(Boolean);
       if (missing.length) problems.push(`${label} thiếu ${missing.join(", ")}`);
@@ -155,6 +172,7 @@ export default function RubricPage() {
         competency_group: c.competency_group,
         level_descriptors: c.level_descriptors,
         accepted_evidence_types: c.accepted_evidence_types,
+        jd_source: c.jd_source ?? null,
       })),
     });
     if (r) apply(r);
@@ -170,78 +188,100 @@ export default function RubricPage() {
     }
   };
 
-  if (!rubric) return <ErrorText message={error} />;
+  if (!rubric) return error ? <ErrorText message={error} /> : <Loading />;
+
+  const nextStepText = locked ? (
+    <>
+      Rubric đã khóa nên không sửa được nữa, và đã dùng được để sàng lọc CV. Muốn thay đổi, hãy tạo phiên bản mới
+      {role === "hr" ? " bằng nút “Tạo phiên bản mới”." : <> (chuyển vai trò sang <b>HR</b> để thấy nút “Tạo phiên bản mới”).</>}
+    </>
+  ) : rubric.status === "hr_reviewed" ? (
+    role === "hiring_manager" ? (
+      <>HR đã rà soát. Bạn kiểm tra yêu cầu chuyên môn, rồi bấm <b>Phê duyệt và khóa rubric</b>. Chưa thể sàng lọc CV.</>
+    ) : (
+      <>HR đã rà soát. Chờ <b>Hiring Manager</b> phê duyệt và khóa (đổi vai trò ở góc trên bên phải). Chưa thể sàng lọc CV.</>
+    )
+  ) : role === "hr" ? (
+    <>Bản nháp do AI đề xuất. Bạn rà soát, chỉnh sửa, bấm <b>Lưu thay đổi</b>, rồi <b>Đánh dấu HR đã rà soát</b>. Chưa thể sàng lọc CV.</>
+  ) : (
+    <>Bản nháp do AI đề xuất, đang chờ <b>HR</b> rà soát. Chưa thể sàng lọc CV.</>
+  );
 
   return (
-    <div className="space-y-6">
+    <VStack gap={6}>
       <div>
-        <Link href={`/jobs/${rubric.job_id}`} className="text-sm text-muted hover:underline">
+        <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}`)} className="text-sm text-muted hover:text-foreground hover:underline">
           ← Về JD
-        </Link>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">Rubric phiên bản {rubric.version}</h1>
-          <StatusBadge status={rubric.status} />
-        </div>
-        <p className="mt-1 text-sm text-muted">
-          {rubric.hr_reviewed_at ? `HR đã rà soát lúc ${new Date(rubric.hr_reviewed_at).toLocaleString("vi-VN")}. ` : ""}
-          {rubric.approved_at ? `Hiring Manager phê duyệt lúc ${new Date(rubric.approved_at).toLocaleString("vi-VN")}.` : ""}
-        </p>
+        </button>
+        <PageHeader
+          title={`Rubric phiên bản ${rubric.version}`}
+          badge={<StatusBadge status={rubric.status} />}
+          subtitle={
+            <>
+              {rubric.hr_reviewed_at ? `HR đã rà soát lúc ${new Date(rubric.hr_reviewed_at).toLocaleString("vi-VN")}. ` : ""}
+              {rubric.approved_at ? `Hiring Manager phê duyệt lúc ${new Date(rubric.approved_at).toLocaleString("vi-VN")}.` : ""}
+            </>
+          }
+        />
       </div>
 
-      <div className="rounded-lg border border-border bg-surface p-3 text-sm">
-        {wf?.thread_id ? (
-          <p className="mb-1 text-xs text-muted">
-            Workflow LangGraph <span className="font-mono">{wf.thread_id}</span>:{" "}
-            {wf.next.includes("await_rubric_approval")
-              ? "đang tạm dừng chờ phê duyệt rubric (trạng thái lưu trong PostgreSQL)."
-              : wf.persisted
-                ? "đã tiếp tục sau khi rubric được khóa."
-                : "không tìm thấy trạng thái đã lưu."}
-          </p>
-        ) : null}
-        {locked ? (
-          <>
-            Rubric đã khóa và không thể sửa. Có thể dùng để sàng lọc CV. Muốn thay đổi, hãy tạo phiên bản mới
-            {role === "hr" ? " bằng nút “Tạo phiên bản mới” bên dưới." : <> (chuyển vai trò sang <b>HR</b> để thấy nút “Tạo phiên bản mới”).</>}
-          </>
-        ) : rubric.status === "hr_reviewed" ? (
-          <>HR đã rà soát. <b>Hiring Manager</b> xác nhận yêu cầu chuyên môn rồi phê duyệt và khóa. Chưa thể sàng lọc CV.</>
-        ) : (
-          <>Bản nháp do Agent 1 đề xuất. <b>HR</b> rà soát, chỉnh sửa rồi đánh dấu đã rà soát. Chưa thể sàng lọc CV.</>
-        )}
-      </div>
+      <Banner status={locked ? "success" : "info"} title={locked ? "Rubric đã khóa" : "Bước tiếp theo"} description={nextStepText} collapsible={false} />
 
       <ErrorText message={error} />
 
+      {dirty ? <Banner status="warning" title="Có thay đổi chưa lưu" description="Bấm “Lưu thay đổi” trước khi rời trang hoặc đánh dấu đã rà soát." collapsible={false} /> : null}
+
       <div className="flex flex-wrap gap-2">
         {canEdit ? (
-          <Button onClick={save} disabled={!dirty || busy}>
+          <Button onClick={save} disabled={!dirty} loading={busy}>
             Lưu thay đổi
           </Button>
         ) : null}
         {role === "hr" && rubric.status === "draft" ? (
-          <Button variant="secondary" onClick={() => transition("/hr-review")} disabled={dirty || busy} title={dirty ? "Lưu thay đổi trước" : ""}>
+          <ConfirmButton
+            variant="secondary"
+            disabled={dirty || busy}
+            title={dirty ? "Lưu thay đổi trước" : undefined}
+            confirmTitle="Đánh dấu HR đã rà soát?"
+            confirmText="Sau bước này, HR không sửa rubric được nữa. Rubric chuyển sang Hiring Manager để phê duyệt và khóa."
+            confirmLabel="Xác nhận đã rà soát"
+            onConfirm={() => transition("/hr-review")}
+          >
             Đánh dấu HR đã rà soát
-          </Button>
+          </ConfirmButton>
         ) : null}
         {role === "hiring_manager" && rubric.status === "hr_reviewed" ? (
-          <Button onClick={() => transition("/approve")} disabled={busy}>
-            Phê duyệt & khóa rubric
-          </Button>
+          <ConfirmButton
+            disabled={busy}
+            confirmTitle="Phê duyệt và khóa rubric?"
+            confirmText="Rubric đã khóa không thể sửa hay mở khóa. Mọi CV sẽ được chấm theo đúng các tiêu chí và trọng số này. Muốn thay đổi sau này phải tạo phiên bản mới."
+            confirmLabel="Phê duyệt và khóa"
+            actionVariant="destructive"
+            onConfirm={() => transition("/approve")}
+          >
+            Phê duyệt và khóa rubric
+          </ConfirmButton>
         ) : null}
         {role === "hr" && locked ? (
-          <Button variant="secondary" onClick={() => transition("/new-version")} disabled={busy}>
+          <ConfirmButton
+            variant="secondary"
+            disabled={busy}
+            confirmTitle="Tạo phiên bản mới?"
+            confirmText="Hệ thống tạo bản nháp mới, sao chép từ rubric này để chỉnh sửa. Rubric hiện tại và các kết quả đã chấm vẫn giữ nguyên."
+            confirmLabel="Tạo phiên bản mới"
+            onConfirm={() => transition("/new-version")}
+          >
             Tạo phiên bản mới
-          </Button>
+          </ConfirmButton>
         ) : null}
       </div>
 
-      <Card title={`Nhóm năng lực (trục Radar, ${groups.length}/4–7)`}>
+      <Card title={`Nhóm năng lực (${groups.length} nhóm, cần từ 4 đến 7)`}>
         <div className="flex flex-wrap items-center gap-2">
           {groups.map((g, i) => {
             const used = groupUsage(g);
             const removeHint =
-              groups.length <= 4 ? "Cần tối thiểu 4 nhóm" : used ? `Còn ${used} tiêu chí thuộc nhóm này — chuyển chúng sang nhóm khác trước` : "Xóa nhóm";
+              groups.length <= 4 ? "Cần tối thiểu 4 nhóm" : used ? `Còn ${used} tiêu chí thuộc nhóm này, hãy chuyển chúng sang nhóm khác trước` : "Xóa nhóm";
             return (
               <div key={i} className="flex items-center gap-1">
                 <input
@@ -280,7 +320,7 @@ export default function RubricPage() {
           ) : null}
         </div>
         {canEdit ? (
-          <p className="mt-2 text-xs text-muted">Mỗi nhóm phải có ít nhất một tiêu chí. Thứ tự nhóm là thứ tự trục Radar.</p>
+          <p className="mt-2 text-xs text-muted">Mỗi nhóm phải có ít nhất một tiêu chí. Mỗi nhóm là một trục của biểu đồ radar, theo đúng thứ tự này.</p>
         ) : null}
       </Card>
 
@@ -293,7 +333,7 @@ export default function RubricPage() {
                 <th className="py-2 pr-2">Mức ưu tiên</th>
                 <th className="py-2 pr-2">Nhóm năng lực</th>
                 <th className="py-2 pr-2 text-right">Trọng số</th>
-                <th className="py-2 text-right">Chuẩn hóa %</th>
+                <th className="py-2 text-right">Tỷ trọng (%)</th>
                 {canEdit ? <th className="py-2" aria-label="Xóa" /> : null}
               </tr>
             </thead>
@@ -320,12 +360,17 @@ export default function RubricPage() {
             + Thêm tiêu chí
           </button>
         ) : null}
-        <p className="mt-2 text-xs text-muted">Hệ thống tự chuẩn hóa tổng trọng số về 100 khi lưu. LLM không quyết định trọng số.</p>
+        <p className="mt-2 text-xs text-muted">
+          Hệ thống tự quy đổi tổng trọng số về 100% khi lưu. Trọng số do con người quyết định, AI không tự đặt trọng số.
+        </p>
       </Card>
 
       {rubric.excluded_requirements.length ? (
-        <Card title="Yêu cầu không đưa vào chấm điểm (đề xuất)">
-          <p className="mb-2 text-sm text-muted">Các điều kiện không kiểm chứng được qua CV. HR / Hiring Manager quyết định cách xử lý.</p>
+        <Card title="Yêu cầu không đưa vào chấm điểm (AI đề xuất)">
+          <Hint>
+            Các điều kiện không kiểm chứng được qua CV (địa điểm, thời gian làm việc…) hoặc không được dùng để chấm (giới tính, tuổi…). HR và Hiring
+            Manager trao đổi trực tiếp với ứng viên khi phỏng vấn.
+          </Hint>
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {rubric.excluded_requirements.map((e, i) => (
               <li key={i}>
@@ -335,7 +380,38 @@ export default function RubricPage() {
           </ul>
         </Card>
       ) : null}
-    </div>
+
+      {wf?.thread_id ? (
+        <details className="text-xs text-muted">
+          <summary className="cursor-pointer">Thông tin kỹ thuật</summary>
+          <p className="mt-1">
+            Luồng xử lý LangGraph <span className="font-mono">{wf.thread_id}</span>:{" "}
+            {wf.next.includes("await_rubric_approval")
+              ? "đang tạm dừng chờ phê duyệt rubric (trạng thái lưu trong PostgreSQL)."
+              : wf.persisted
+                ? "đã tiếp tục sau khi rubric được khóa."
+                : "không tìm thấy trạng thái đã lưu."}
+          </p>
+        </details>
+      ) : null}
+    </VStack>
+  );
+}
+
+/** Traceability badge: was this criterion's JD requirement found verbatim in the JD (checked by the backend)? */
+function JdSourceTag({ c }: { c: EditCriterion }) {
+  if (!c.jd_source || c.jd_source_verified == null) return null;
+  return c.jd_source_verified ? (
+    <span className="rounded bg-green-100 px-1.5 py-0.5 text-[11px] text-green-800 dark:bg-green-900/40 dark:text-green-200" title={c.jd_source}>
+      ✓ Có căn cứ trong JD
+    </span>
+  ) : (
+    <span
+      className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+      title="Đoạn căn cứ AI đưa ra không khớp nguyên văn với JD. HR nên kiểm tra tiêu chí này có thật sự xuất phát từ JD không."
+    >
+      ⚠ Căn cứ chưa khớp JD
+    </span>
   );
 }
 
@@ -369,9 +445,12 @@ function FragmentRow({
             <span className="mt-1 text-xs text-muted">C{String(idx + 1).padStart(2, "0")}</span>
             <div className="flex-1">
               <input className={input} value={c.name} disabled={!canEdit} onChange={(e) => onChange({ name: e.target.value })} aria-label="Tên tiêu chí" />
-              <button type="button" onClick={onToggle} className="mt-1 text-xs text-accent hover:underline">
-                {expanded ? "Ẩn chi tiết" : "Mô tả & mức đáp ứng"}
-              </button>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={onToggle} className="text-xs text-accent hover:underline">
+                  {expanded ? "Ẩn chi tiết" : "Xem mô tả, mức đáp ứng và căn cứ JD"}
+                </button>
+                <JdSourceTag c={c} />
+              </div>
             </div>
           </div>
         </td>
@@ -412,7 +491,7 @@ function FragmentRow({
               type="button"
               onClick={onRemove}
               disabled={!onRemove}
-              title={onRemove ? "Xóa tiêu chí" : "Rubric cần ít nhất một tiêu chí"}
+              title={onRemove ? "Xóa tiêu chí (chỉ có hiệu lực sau khi lưu)" : "Rubric cần ít nhất một tiêu chí"}
               aria-label={`Xóa tiêu chí ${c.name || idx + 1}`}
               className="rounded px-1.5 text-muted hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
             >
@@ -425,6 +504,17 @@ function FragmentRow({
         <tr>
           <td colSpan={cols} className="pb-3">
             <div className="grid gap-2 rounded-md bg-background p-3 md:grid-cols-2">
+              <div className="md:col-span-2 text-xs text-muted">
+                Căn cứ trong JD{" "}
+                {c.jd_source ? (
+                  <>
+                    <JdSourceTag c={c} />
+                    <blockquote className="mt-1 rounded-md border-l-4 border-border bg-surface px-2 py-1 text-sm text-foreground">“{c.jd_source}”</blockquote>
+                  </>
+                ) : (
+                  <span>– không có (tiêu chí do HR thêm hoặc rubric tạo trước khi có tính năng truy vết).</span>
+                )}
+              </div>
               <label className="md:col-span-2 text-xs text-muted">
                 Mô tả
                 <textarea className={input} rows={2} value={c.description} disabled={!canEdit} onChange={(e) => onChange({ description: e.target.value })} />

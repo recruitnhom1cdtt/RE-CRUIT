@@ -1,0 +1,86 @@
+{
+  "rubric_id": 4,
+  "jd": "JD_004",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Trình độ Học vấn Chuyên ngành",
+      "description": "Yêu cầu ứng viên tốt nghiệp các ngành liên quan đến Luật, Báo chí - Truyền thông, Quan hệ Quốc tế, Xã hội học, Khoa học Chính trị.",
+      "priority": "must_have",
+      "supported": "Bằng tốt nghiệp Đại học trở lên các chuyên ngành Luật, Báo chí, Truyền thông, Quan hệ Quốc tế, Xã hội học, Khoa học Chính trị.",
+      "partial": "Tốt nghiệp các chuyên ngành thuộc khối Khoa học Xã hội hoặc Nhân văn khác có liên quan."
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Am hiểu Tình hình Chính trị - Xã hội",
+      "description": "Am hiểu, quan tâm và cập nhật thường xuyên tình hình chính trị – xã hội trong nước và quốc tế.",
+      "priority": "must_have",
+      "supported": "Thể hiện hiểu biết sâu rộng qua các dự án, bài viết nghiên cứu, phân tích về đề tài chính trị, thời sự, xã hội trong nước và quốc tế.",
+      "partial": "Có đề cập sự quan tâm hoặc tham gia dự án có yếu tố xã hội, thời sự nhưng chưa thể hiện rõ chiều sâu."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Thâm niên Kinh nghiệm Chuyên môn",
+      "description": "Ít nhất 3 năm kinh nghiệm làm việc trong các lĩnh vực thông tin, truyền thông hoặc các vị trí tương đương.",
+      "priority": "must_have",
+      "supported": "CV thể hiện từ 3 năm kinh nghiệm trở lên làm trong ngành thông tin, truyền thông, quản trị mạng xã hội hoặc phân tích dữ liệu truyền thông.",
+      "partial": "Có từ 1 đến dưới 3 năm kinh nghiệm trong lĩnh vực truyền thông hoặc phân tích dữ liệu."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Thu thập & Theo dõi Dữ liệu MXH",
+      "description": "Kỹ năng và kinh nghiệm thu thập, theo dõi dữ liệu mạng xã hội trong nước và quốc tế.",
+      "priority": "must_have",
+      "supported": "Có kinh nghiệm thực tế sử dụng các công cụ Social Listening, thu thập và quản lý dữ liệu trên nhiều nền tảng mạng xã hội (Facebook, YouTube, TikTok, X...).",
+      "partial": "Đã từng theo dõi dữ liệu mạng xã hội thủ công hoặc dùng công cụ cơ bản trên một nền tảng."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Phân tích Xu hướng & Dự báo Diễn biến",
+      "description": "Khả năng tổng hợp luồng thảo luận, nhận diện xu hướng bình luận và dự báo diễn biến sự kiện.",
+      "priority": "must_have",
+      "supported": "Đã thực hiện các dự án/công việc phân tích xu hướng dư luận, bóc tách luồng ý kiến cộng đồng và đưa ra dự báo diễn biến truyền thông chính xác.",
+      "partial": "Có mô tả công việc phân tích bình luận, thống kê bài viết nhưng chưa thể hiện rõ năng lực dự báo diễn biến."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Tư duy Phân tích & Đánh giá Đa chiều",
+      "description": "Tư duy phân tích tốt, khả năng bóc tách vấn đề và đánh giá thông tin dưới nhiều góc nhìn.",
+      "priority": "should_have",
+      "supported": "CV thể hiện tư duy logic mạnh mẽ qua cách trình bày kết quả phân tích, giải quyết các vấn đề thông tin phức tạp hoặc có thành tích giải bài toán/case study.",
+      "partial": "Liệt kê tư duy phân tích trong danh sách kỹ năng nhưng thiếu minh chứng từ công việc thực tế."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư vấn Giải pháp & Xử lý Truyền thông",
+      "description": "Đề xuất giải pháp bảo vệ hình ảnh, uy tín tổ chức/cá nhân và phương án xử lý sự cố truyền thông.",
+      "priority": "must_have",
+      "supported": "Có kinh nghiệm tư vấn chiến lược truyền thông, tham gia xây dựng kịch bản xử lý khủng hoảng hoặc bảo vệ thương hiệu/uy tín trên không gian mạng.",
+      "partial": "Tham gia vào quy trình xử lý sự cố truyền thông ở mức độ hỗ trợ thực thi."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Kỹ năng Biên soạn Báo cáo Phân tích",
+      "description": "Khả năng tổng hợp thông tin, viết báo cáo phân tích truyền thông chất lượng cao, rõ ràng và có chiều sâu.",
+      "priority": "must_have",
+      "supported": "Có sản phẩm báo cáo phân tích định kỳ/chuyên đề rõ ràng, mạch lạc, chính xác và có chiều sâu được ghi nhận trong CV.",
+      "partial": "Có kinh nghiệm viết báo cáo tổng hợp thông tin cơ bản."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Ý thức Bảo mật & Tính Cẩn thận",
+      "description": "Thể hiện tính cẩn thận, tỉ mỉ và tuân thủ nguyên tắc bảo mật thông tin trong công việc.",
+      "priority": "should_have",
+      "supported": "CV thể hiện sự tỉ mỉ không lỗi trình bày, từng làm việc tại các môi trường yêu cầu cam kết bảo mật cao hoặc quản lý thông tin nhạy cảm.",
+      "partial": "CV chỉ mô tả tính từ cẩn thận, bảo mật trong danh sách kỹ năng cá nhân."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Tinh thần Học hỏi & Cập nhật Kiến thức",
+      "description": "Chủ động học hỏi, nâng cao chuyên môn trong lĩnh vực phân tích dữ liệu và truyền thông.",
+      "priority": "nice_to_have",
+      "supported": "Có các chứng chỉ học tập bổ sung, tham gia các khóa đào tạo chuyên sâu về phân tích dữ liệu/truyền thông hoặc tự học công cụ mới.",
+      "partial": "Có nêu tinh thần học hỏi trong mục bản thân nhưng chưa có minh chứng khóa học/chứng chỉ."
+    }
+  ]
+}

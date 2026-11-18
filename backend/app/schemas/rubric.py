@@ -25,6 +25,10 @@ class RubricCriterion(BaseModel):
     competency_group: str = Field(min_length=1)
     level_descriptors: LevelDescriptors
     accepted_evidence_types: list[EvidenceType] = []
+    # Traceability: the JD requirement this criterion comes from, and whether that text was found
+    # verbatim in the JD (checked by Python, not the LLM). None for criteria added by HR without a source.
+    jd_source: str | None = None
+    jd_source_verified: bool | None = None
 
 
 class RubricDraft(BaseModel):

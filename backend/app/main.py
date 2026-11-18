@@ -1,10 +1,12 @@
+import hmac
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api import jobs, rubrics, runs
+from app.api import feedback, jobs, rubrics, runs
 from app.core.checkpoint import ensure_checkpoint_tables
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -20,6 +22,23 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="RE:CRUIT API", version="0.1.0", lifespan=lifespan)
+
+OPEN_PATHS = {"/api/health"}
+
+
+@app.middleware("http")
+async def access_gate(request: Request, call_next):
+    """Hosted trial only: every API call must carry the shared password in `X-Access-Key`.
+    Registered before CORS so that CORS headers are still added to the 401 response."""
+    pw = settings.access_password
+    if pw and request.method != "OPTIONS" and request.url.path.startswith("/api") and request.url.path not in OPEN_PATHS:
+        given = request.headers.get("x-access-key", "")
+        if not hmac.compare_digest(given.encode(), pw.encode()):
+            return JSONResponse(status_code=401, content={"error": {
+                "code": "access_denied", "message": "Cần mật khẩu truy cập bản dùng thử.", "details": {}}})
+    return await call_next(request)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -30,6 +49,7 @@ register_error_handlers(app)
 app.include_router(jobs.router)
 app.include_router(rubrics.router)
 app.include_router(runs.router)
+app.include_router(feedback.router)
 
 
 @app.get("/api/health")
@@ -49,4 +69,5 @@ def health() -> dict:
         "gemini_configured": settings.gemini_configured,
         "gemini_model": settings.gemini_model,
         "langfuse_configured": settings.langfuse_configured,
+        "access_required": bool(settings.access_password),
     }

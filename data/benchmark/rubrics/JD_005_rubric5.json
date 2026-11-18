@@ -1,0 +1,86 @@
+{
+  "rubric_id": 5,
+  "jd": "JD_005",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Hands-on AI Implementation Experience",
+      "description": "Demonstrated practical experience in implementing AI solutions or pipelines through academic projects, personal projects, competitions, or past internships.",
+      "priority": "must_have",
+      "supported": "CV details hands-on involvement in implementing AI solutions (e.g., integrating LLMs, building RAG systems, or creating AI agents) with specific deliverables in capstones, personal projects, or internships.",
+      "partial": "CV lists AI projects or coursework involving AI, but details on specific technical involvement or architecture are limited."
+    },
+    {
+      "criterion_id": "C02",
+      "name": "AI Technology & Architecture Acumen",
+      "description": "Conceptual understanding of modern AI paradigms and architectures including LLMs, RAG, AI agents, workflows, and MCP.",
+      "priority": "must_have",
+      "supported": "CV explicitly mentions understanding or practical usage of advanced AI concepts such as RAG pipelines, AI agents, MCP, or custom workflow design.",
+      "partial": "CV mentions general AI/ML keywords or basic generative AI tools (e.g., ChatGPT usage) without demonstrating knowledge of RAG, agents, or architectural concepts."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Technical Basics (APIs, Infra & Security)",
+      "description": "Solid understanding of core technical concepts including APIs, backend infrastructure, and data security principles necessary to interface with developers.",
+      "priority": "must_have",
+      "supported": "CV shows practical knowledge or coursework covering API integration (REST/JSON), system architecture, and basic data security/privacy concepts.",
+      "partial": "CV lists general IT concepts or basic programming skills without explicit reference to APIs, system infrastructure, or security principles."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "English Communication Proficiency",
+      "description": "Ability to communicate fluently in English (written and spoken) for collaboration with international teams and technical stakeholders.",
+      "priority": "must_have",
+      "supported": "CV shows certified English proficiency (e.g., IELTS 6.5+, TOEIC 800+), English-medium education, or documented experience drafting documentation/communicating in English.",
+      "partial": "CV claims intermediate English skills or lists self-assessed English capability without certificate or concrete evidence of usage."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "AI/BI Workflow & Use Case Design",
+      "description": "Capability to analyze business needs and design practical AI/BI solution workflows, use cases, and functional specifications.",
+      "priority": "should_have",
+      "supported": "CV demonstrates experience creating process workflows, use cases, wireframes, or BI dashboards (e.g., Power BI, Tableau) for business problems.",
+      "partial": "CV mentions general business analysis tools or flowcharts without explicit focus on AI/BI workflows or detailed use case creation."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Stakeholder Liaison & Requirement Translation",
+      "description": "Ability to act as a bridge between non-technical business stakeholders and technical developers to facilitate delivery.",
+      "priority": "should_have",
+      "supported": "CV details experience translating business requirements into technical tasks (User Stories, backlog items) or acting as project coordinator between clients/users and dev teams.",
+      "partial": "CV mentions general team collaboration or group project participation without clear evidence of bridging business and development roles."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Training & Enablement Material Preparation",
+      "description": "Skills in preparing structured documentation, training materials, or user guides to enable internal teams or clients.",
+      "priority": "should_have",
+      "supported": "CV shows experience authoring user manuals, software training slides, API/system documentation, or conducting enablement workshops.",
+      "partial": "CV lists general presentation preparation without specific focus on training material creation or user onboarding."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Odoo & ERP Systems Knowledge",
+      "description": "Familiarity with Odoo enterprise software or other ERP systems (e.g., SAP, Salesforce, Dynamics).",
+      "priority": "nice_to_have",
+      "supported": "CV indicates exposure, user experience, or project work involving Odoo or other major ERP systems.",
+      "partial": "CV mentions theoretical ERP concepts from coursework without direct exposure to specific ERP software platforms."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Corporate Business Process Acumen",
+      "description": "Understanding of core enterprise functional domains such as finance, accounting, sales, or inventory management.",
+      "priority": "nice_to_have",
+      "supported": "CV reflects academic coursework or project experience related to core corporate functions like finance, sales pipelines, or supply chain/inventory.",
+      "partial": "CV mentions basic business administration or management introductory courses without specific process focus."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Consulting & Problem-Solving Mindset",
+      "description": "Demonstrated background or interest in business consulting, structured problem solving, and client enablement.",
+      "priority": "nice_to_have",
+      "supported": "CV shows active participation in business case competitions, consulting clubs, or client-facing advisory projects.",
+      "partial": "CV states interest in consulting or problem-solving in summary statements without concrete activity or competition experience."
+    }
+  ]
+}

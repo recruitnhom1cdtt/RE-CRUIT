@@ -107,6 +107,8 @@ class RubricCriterionRecord(Base):
     level_descriptors: Mapped[dict] = mapped_column(JSONB)
     accepted_evidence_types: Mapped[list] = mapped_column(JSONB, default=list)
     order_index: Mapped[int] = mapped_column(Integer)
+    jd_source: Mapped[str | None] = mapped_column(Text)
+    jd_source_verified: Mapped[bool | None] = mapped_column(Boolean)
 
     rubric: Mapped[Rubric] = relationship(back_populates="criteria")
 
@@ -222,6 +224,7 @@ class InterviewQuestionRecord(TimestampMixin, Base):
     question: Mapped[str] = mapped_column(Text)
     purpose: Mapped[str | None] = mapped_column(Text)
     question_bank_ref: Mapped[str | None] = mapped_column(String(100))
+    look_for: Mapped[str | None] = mapped_column(Text)
     guardrail_passed: Mapped[bool] = mapped_column(Boolean)
     guardrail_reason: Mapped[str | None] = mapped_column(Text)
 
@@ -235,6 +238,18 @@ class KnowledgeItem(TimestampMixin, Base):
     content: Mapped[str] = mapped_column(Text)
     item_metadata: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
     embedding: Mapped[list[float] | None] = mapped_column(Vector(get_settings().embedding_dim))
+
+
+class Feedback(TimestampMixin, Base):
+    """Tester feedback collected in the hosted trial. Free text only; testers are told not to enter
+    personal data, and the API rejects messages that look like they contain an email or phone number."""
+
+    __tablename__ = "feedback"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    role: Mapped[str] = mapped_column(String(50))
+    page: Mapped[str] = mapped_column(String(300))
+    rating: Mapped[int | None] = mapped_column(Integer)
+    message: Mapped[str] = mapped_column(Text)
 
 
 class AuditEvent(TimestampMixin, Base):

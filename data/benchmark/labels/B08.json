@@ -1,0 +1,105 @@
+{
+  "case_id": "B08",
+  "cv_file": "benchmark/cvs/JD_004/B08.docx",
+  "jd": "JD_004",
+  "rubric_id": 4,
+  "labeler": "Bách",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Trình độ Học vấn Chuyên ngành",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Cử nhân Quan hệ Quốc tế"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Am hiểu Tình hình Chính trị - Xã hội",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "cập nhật diễn biến chính trị – an ninh khu vực"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Thâm niên Kinh nghiệm Chuyên môn",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "hơn 3 năm kinh nghiệm phân tích chính trị – xã hội"
+      ],
+      "notes": "Ranh giới: phân tích rủi ro chính trị có được xem là 'thông tin, truyền thông' không. Cân nhắc partial."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Thu thập & Theo dõi Dữ liệu MXH",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Dùng Meltwater thống kê lượng nhắc đến theo chủ đề; chưa thực hiện phân tích dữ liệu quy mô lớn"
+      ],
+      "notes": "Tự nêu kinh nghiệm dữ liệu MXH ở vai trò hỗ trợ."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Phân tích Xu hướng & Dự báo Diễn biến",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "kèm kịch bản diễn biến 3–6 tháng"
+      ],
+      "notes": "Dự báo rủi ro chính trị, không phải xu hướng dư luận MXH."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Tư duy Phân tích & Đánh giá Đa chiều",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Đồng tác giả 2 bài đăng trên tạp chí chuyên ngành"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư vấn Giải pháp & Xử lý Truyền thông",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "đề xuất thông điệp phản hồi trong tình huống nhạy cảm (vai trò hỗ trợ)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Kỹ năng Biên soạn Báo cáo Phân tích",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Viết 2–3 báo cáo mỗi tháng (8–15 trang)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Ý thức Bảo mật & Tính Cẩn thận",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Tinh thần Học hỏi & Cập nhật Kiến thức",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "mong muốn chuyên sâu hơn về phân tích dư luận"
+      ],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Ngân",
+  "prelabel_changes": {
+    "criteria": 10,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "case_id": "B06",
+  "cv_file": "cv_samples/JD_003/CV_003.pdf",
+  "jd": "JD_003",
+  "rubric_id": 3,
+  "labeler": "Vân Anh",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Educational Background",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "4th-year student, Faculty of Information Technology"
+      ],
+      "notes": "Không dùng danh tiếng trường ('top university') khi gán nhãn."
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Supply Chain & Business Operations Knowledge",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Requirements Collection & Analysis",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Feature & Product Enhancement Definition",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Analytical & Critical Thinking",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Prior BA Internship or Project Experience",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": "Câu lạc bộ IT chỉ tham dự workshop, không phải vai trò BA."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Specification Documentation",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "wrote lab reports"
+      ],
+      "notes": "Báo cáo thực hành, không phải tài liệu đặc tả."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "UI Design Tools (Figma/Balsamiq)",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "User Assistance & Product Support",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "managed class activities and announcements for 50 students"
+      ],
+      "notes": "Hỗ trợ bạn học, không liên quan sản phẩm phần mềm."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Team Player & Collaboration",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Class monitor (2022 - now)"
+      ],
+      "notes": "Vai trò lớp trưởng, không phải dự án nhóm."
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Detail Orientation & Deadline Commitment",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "managed class activities"
+      ],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Dương",
+  "prelabel_changes": {
+    "criteria": 11,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

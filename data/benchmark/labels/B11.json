@@ -1,0 +1,97 @@
+{
+  "case_id": "B11",
+  "cv_file": "benchmark/cvs/JD_004/B11.docx",
+  "jd": "JD_004",
+  "rubric_id": 4,
+  "labeler": "Vân Anh",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Trình độ Học vấn Chuyên ngành",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": "Khoa học máy tính, không thuộc nhóm ngành yêu cầu."
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Am hiểu Tình hình Chính trị - Xã hội",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Thâm niên Kinh nghiệm Chuyên môn",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": "4 năm nhưng là backend thương mại điện tử, không thuộc lĩnh vực thông tin – truyền thông."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Thu thập & Theo dõi Dữ liệu MXH",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Collected public posts/comments from 30 pages"
+      ],
+      "notes": "Thu thập dữ liệu Facebook bằng kỹ thuật, một nền tảng."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Phân tích Xu hướng & Dự báo Diễn biến",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "visualised word frequencies in Python"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Tư duy Phân tích & Đánh giá Đa chiều",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "cut average job failure rate from 9% to 2%"
+      ],
+      "notes": "Giải quyết vấn đề kỹ thuật, không phải đánh giá thông tin."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư vấn Giải pháp & Xử lý Truyền thông",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Kỹ năng Biên soạn Báo cáo Phân tích",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Created Metabase dashboards on price trends for the sales team"
+      ],
+      "notes": "Dashboard, không phải báo cáo phân tích."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Ý thức Bảo mật & Tính Cẩn thận",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Tinh thần Học hỏi & Cập nhật Kiến thức",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Interested in applying data collection skills to social media projects"
+      ],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Dương",
+  "prelabel_changes": {
+    "criteria": 10,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

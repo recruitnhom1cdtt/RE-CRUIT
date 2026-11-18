@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "run_id": 3,
+    "rubric_id": 2,
+    "model": "gemini-3.5-flash",
+    "prompts": {
+      "screen_cv": "v1",
+      "structure_cv": "v1",
+      "verify_support": "v1",
+      "interview_questions": "v1"
+    },
+    "generated_at": "2026-11-17 19:41",
+    "label_provenance": {
+      "B01": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 9,
+          "status_changed": 1,
+          "quotes_changed": 1
+        }
+      }
+    }
+  },
+  "n_cases": 1,
+  "n_criteria": 9,
+  "status_agreement": {
+    "agree": 7,
+    "total": 9
+  },
+  "confusion": {
+    "partial->supported": 1,
+    "supported->partial": 1,
+    "supported->supported": 7
+  },
+  "quote_existence": {
+    "exist": 11,
+    "total": 11
+  },
+  "support_correctness": {
+    "accepted_evidence": 11,
+    "human_label_agrees_criterion_met": 11,
+    "overlaps_human_quote": 11
+  },
+  "score_abs_diff": {
+    "mean": 0.0,
+    "max": 0.0
+  },
+  "per_case": [
+    {
+      "case_id": "B01",
+      "candidate_id": "CAND-007",
+      "criteria": 9,
+      "agreement": 7,
+      "expected_score": 95.0,
+      "predicted_score": 95.0,
+      "disagreements": [
+        {
+          "criterion_id": "C04",
+          "expected": "partial",
+          "predicted": "supported"
+        },
+        {
+          "criterion_id": "C08",
+          "expected": "supported",
+          "predicted": "partial"
+        }
+      ]
+    }
+  ],
+  "small_sample_warning": true
+}

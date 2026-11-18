@@ -1,7 +1,7 @@
 {
   "source": "competency_framework",
-  "status": "draft_ai_pending_team_review",
-  "note": "Bản nháp do AI soạn (CXN-14). Nhóm cần rà soát và đổi status thành approved trước khi nạp vào RAG. Đây là tri thức tham chiếu, không phải ground truth đánh giá ứng viên.",
+  "status": "approved",
+  "note": "Bản nháp do AI soạn (CXN-14), nhóm đã rà soát và duyệt ngày 16/11/2026. Đây là tri thức tham chiếu, không phải ground truth đánh giá ứng viên.",
   "items": [
     {
       "key": "COMP-REQ",

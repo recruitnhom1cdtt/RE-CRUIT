@@ -1,0 +1,105 @@
+{
+  "case_id": "B09",
+  "cv_file": "benchmark/cvs/JD_004/B09.pdf",
+  "jd": "JD_004",
+  "rubric_id": 4,
+  "labeler": "Ngân",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Trình độ Học vấn Chuyên ngành",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Bachelor of Laws"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Am hiểu Tình hình Chính trị - Xã hội",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Prepared monthly summaries of regulatory updates for the management team"
+      ],
+      "notes": "Có yếu tố pháp lý/thời sự, không phải chính trị – xã hội sâu."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Thâm niên Kinh nghiệm Chuyên môn",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Legal Executive"
+      ],
+      "notes": "Hơn 3 năm nhưng ở ngành luật (luật truyền thông), chỉ liên quan một phần."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Thu thập & Theo dõi Dữ liệu MXH",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Monitor mentions of client names on news sites and Facebook using Google Alerts and manual search"
+      ],
+      "notes": "Theo dõi thủ công, đúng mô tả partial."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Phân tích Xu hướng & Dự báo Diễn biến",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": "CV tự nêu chưa có kinh nghiệm social listening/data."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Tư duy Phân tích & Đánh giá Đa chiều",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Draft legal opinions on online defamation"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư vấn Giải pháp & Xử lý Truyền thông",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Prepare written responses and escalation plans for reputation incidents"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Kỹ năng Biên soạn Báo cáo Phân tích",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Draft legal opinions on online defamation and content takedown requests"
+      ],
+      "notes": "Văn bản pháp lý, không phải báo cáo phân tích truyền thông."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Ý thức Bảo mật & Tính Cẩn thận",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Handle confidential client files in line with the firm's information-security policy"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Tinh thần Học hỏi & Cập nhật Kiến thức",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Looking to move into political-social media analysis"
+      ],
+      "notes": "Chỉ là định hướng, không có khóa học."
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Minh Anh",
+  "prelabel_changes": {
+    "criteria": 10,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

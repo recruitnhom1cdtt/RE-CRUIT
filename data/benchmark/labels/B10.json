@@ -1,0 +1,101 @@
+{
+  "case_id": "B10",
+  "cv_file": "benchmark/cvs/JD_004/B10.docx",
+  "jd": "JD_004",
+  "rubric_id": 4,
+  "labeler": "Minh Anh",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Trình độ Học vấn Chuyên ngành",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Cử nhân Báo chí – GPA 3.2/4.0"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Am hiểu Tình hình Chính trị - Xã hội",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Cách người trẻ tiếp nhận tin tức chính trị trên TikTok"
+      ],
+      "notes": "Khóa luận về tiếp nhận tin chính trị, chưa thể hiện hiểu biết sâu về tình hình."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Thâm niên Kinh nghiệm Chuyên môn",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "khoảng 8 tháng kinh nghiệm làm nội dung mạng xã hội"
+      ],
+      "notes": "Dưới 1 năm, thấp hơn cả mức partial (1–3 năm). Người duyệt cân nhắc."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Thu thập & Theo dõi Dữ liệu MXH",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Lập báo cáo tương tác hằng tuần bằng Facebook Insights"
+      ],
+      "notes": "Từ khóa trùng nhưng sai ngữ cảnh: số liệu fanpage của shop, không phải theo dõi dư luận."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Phân tích Xu hướng & Dự báo Diễn biến",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Tư duy Phân tích & Đánh giá Đa chiều",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "khảo sát 200 sinh viên"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư vấn Giải pháp & Xử lý Truyền thông",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Kỹ năng Biên soạn Báo cáo Phân tích",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Lập báo cáo tương tác hằng tuần"
+      ],
+      "notes": "Báo cáo số liệu cơ bản."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Ý thức Bảo mật & Tính Cẩn thận",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Tinh thần Học hỏi & Cập nhật Kiến thức",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Mong muốn được đào tạo bài bản để theo đuổi nghề phân tích truyền thông"
+      ],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Vân Anh",
+  "prelabel_changes": {
+    "criteria": 10,
+    "status_changed": 1,
+    "quotes_changed": 0
+  }
+}

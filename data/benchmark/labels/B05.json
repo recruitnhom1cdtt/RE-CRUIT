@@ -1,0 +1,115 @@
+{
+  "case_id": "B05",
+  "cv_file": "cv_samples/JD_003/CV_002.pdf",
+  "jd": "JD_003",
+  "rubric_id": 3,
+  "labeler": "Minh Anh",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Educational Background",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "3rd-year student, Information Technology"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Supply Chain & Business Operations Knowledge",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Took a supply chain management elective (2025): learned basic concepts of procurement and warehouse operations, completed a group report"
+      ],
+      "notes": "Rubric chấp nhận môn học; mức hiểu biết cơ bản. Cân nhắc partial."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Requirements Collection & Analysis",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Helped a senior student collect user feedback for a library app (2025): joined 2 interviews and took notes"
+      ],
+      "notes": "Vai trò hỗ trợ."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Feature & Product Enhancement Definition",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "a 3-page document describing a food delivery app"
+      ],
+      "notes": "CV không nêu rõ ứng viên đã xác định các tính năng, phạm vi chức năng hay đề xuất cải tiến sản phẩm như thế nào."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Analytical & Critical Thinking",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "completed a group report",
+        "Excel basics, SQL basics (SELECT only)"
+      ],
+      "notes": "không đủ thông tin để đánh giá năng lực thực tế."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Prior BA Internship or Project Experience",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Helped a senior student collect user feedback"
+      ],
+      "notes": "Tiếp xúc việc BA ở vai trò phụ."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Specification Documentation",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Wrote a short specification for a class project (2025): a 3-page document"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "UI Design Tools (Figma/Balsamiq)",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Used Figma in a UI design course (2025): made a few simple screens for a class assignment"
+      ],
+      "notes": "Có làm nhưng rất ít, mức cơ bản."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "User Assistance & Product Support",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "sometimes helped new members install software and fix errors"
+      ],
+      "notes": "Giúp bạn bè, không phải hỗ trợ người dùng sản phẩm."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Team Player & Collaboration",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "completed a group report"
+      ],
+      "notes": "CV không mô tả cụ thể cách phối hợp, phân chia công việc, trao đổi với thành viên hoặc giải quyết xung đột."
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Detail Orientation & Deadline Commitment",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Vân Anh",
+  "prelabel_changes": {
+    "criteria": 11,
+    "status_changed": 1,
+    "quotes_changed": 2
+  }
+}

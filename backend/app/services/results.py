@@ -76,7 +76,8 @@ def run_copilot(db: Session, llm: StructuredLLM, run_id: int) -> int:
     gap_names = {k.name for c in candidates for k in criteria if c.statuses[k.criterion_id].value != "supported"}
     hits = tools.call_optional("retrieve_knowledge", [], query=" ".join(sorted(gap_names))[:1500] or "phỏng vấn",
                       source="interview_question_bank", k=10)
-    bank = [{"key": h["key"], "question": h["metadata"].get("question"), "competency": h["metadata"].get("competency")}
+    bank = [{"key": h["key"], "question": h["metadata"].get("question"), "competency": h["metadata"].get("competency"),
+             "good_answer": h["metadata"].get("good_answer")}
             for h in hits]
     questions, _ = generate_questions(llm, candidates, criteria, descriptions, rationales, bank or None)
     db.execute(delete(InterviewQuestionRecord).where(InterviewQuestionRecord.run_id == run_id))
@@ -91,7 +92,7 @@ def questions_view(db: Session, run_id: int, candidate_id: str) -> dict:
         InterviewQuestionRecord.run_id == run_id, InterviewQuestionRecord.candidate_id == candidate_id
     ).order_by(InterviewQuestionRecord.id)).scalars().all()
     def item(r):
-        return {"criterion_id": r.criterion_id, "question": r.question, "purpose": r.purpose,
+        return {"criterion_id": r.criterion_id, "question": r.question, "purpose": r.purpose, "look_for": r.look_for,
                 "question_bank_ref": r.question_bank_ref, "guardrail_reason": r.guardrail_reason}
     return {"questions": [item(r) for r in rows if r.guardrail_passed],
             "rejected": [item(r) for r in rows if not r.guardrail_passed]}

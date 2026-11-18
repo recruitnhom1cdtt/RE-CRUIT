@@ -1,0 +1,119 @@
+{
+  "case_id": "B19",
+  "cv_file": "benchmark/cvs/JD_006/B19.pdf",
+  "jd": "JD_006",
+  "rubric_id": 6,
+  "labeler": "Ngân",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Academic Background",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Sinh viên năm cuối ngành Hệ thống Thông tin"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Business Analysis Fundamentals",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Phân tích yêu cầu, thiết kế cơ sở dữ liệu và kiểm thử chức năng cho nhóm 4 người"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Software Testing & Quality Assurance",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Viết 120 test case và thực hiện kiểm thử hồi quy"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Ticket Tracking & Issue Management",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Ghi nhận và theo dõi lỗi trên Jira; xác nhận lại lỗi sau khi lập trình viên sửa"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "User Guide & Technical Documentation",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Viết tài liệu hướng dẫn sử dụng cho 2 tính năng mới"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "English Language Proficiency",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "TOEIC 700 (đọc hiểu tài liệu tốt, giao tiếp ở mức trung bình)"
+      ],
+      "notes": "Dưới 750. CV viết bằng tiếng Việt dù JD yêu cầu CV tiếng Anh."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Cross-functional Collaboration",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Phối hợp với lập trình viên và BA để làm rõ kịch bản kiểm thử"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "ERP & Odoo System Knowledge",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": "CV tự nêu chưa có kinh nghiệm Odoo/ERP."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Finance & Accounting Principles",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": "CV tự nêu chưa có kinh nghiệm kế toán – tài chính."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Analytical & Problem-Solving Skills",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Phân tích yêu cầu, thiết kế cơ sở dữ liệu"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Planning & Task Prioritization",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C12",
+      "name": "Proactive Learning & Adaptability",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Cẩn thận, tỉ mỉ và học nhanh"
+      ],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Minh Anh",
+  "prelabel_changes": {
+    "criteria": 12,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "case_id": "B16",
+  "cv_file": "benchmark/cvs/JD_005/B16.pdf",
+  "jd": "JD_005",
+  "rubric_id": 5,
+  "labeler": "Vân Anh",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Hands-on AI Implementation Experience",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Designed the RAG architecture, access control and data-security review process"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "AI Technology & Architecture Acumen",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "LLMs, RAG, AI agents, MCP",
+        "shipped RAG-based assistants and agent workflows to production"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Technical Basics (APIs, Infra & Security)",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "API design, security reviews",
+        "Designed the RAG architecture, access control and data-security review process for the assistant"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C04",
+      "name": "English Communication Proficiency",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "fluent (IELTS 8.0)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "AI/BI Workflow & Use Case Design",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Delivered BI dashboards and churn models for 5 clients"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Stakeholder Liaison & Requirement Translation",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Lead 6 data scientists and ML engineers"
+      ],
+      "notes": "Dẫn dắt đội kỹ thuật, không nêu rõ việc chuyển yêu cầu nghiệp vụ."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Training & Enablement Material Preparation",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Odoo & ERP Systems Knowledge",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Corporate Business Process Acumen",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Built recommendation and demand forecasting models that increased conversion by 11%"
+      ],
+      "notes": "Ngân hàng (tín dụng) và thương mại điện tử."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Consulting & Problem-Solving Mindset",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Delivered BI dashboards and churn models for 5 clients"
+      ],
+      "notes": "Ghi chú: ứng viên quá cao cấp so với vị trí thực tập (tìm vị trí Lead, lương 55 triệu)."
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Dương",
+  "prelabel_changes": {
+    "criteria": 10,
+    "status_changed": 0,
+    "quotes_changed": 2
+  }
+}

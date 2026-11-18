@@ -1,0 +1,123 @@
+{
+  "case_id": "B18",
+  "cv_file": "benchmark/cvs/JD_006/B18.docx",
+  "jd": "JD_006",
+  "rubric_id": 6,
+  "labeler": "Bách",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Academic Background",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "B.Sc. Finance"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Business Analysis Fundamentals",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Collected requirements by interviewing a store owner; drew BPMN diagrams and wrote user stories"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Software Testing & Quality Assurance",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "executed provided test scripts and reported 15 issues"
+      ],
+      "notes": "Chạy kịch bản có sẵn, không tự viết test case. Cân nhắc partial."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Ticket Tracking & Issue Management",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "reported 15 issues to the IT contractor"
+      ],
+      "notes": "Không nêu công cụ hay việc xác nhận lỗi đã sửa."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "User Guide & Technical Documentation",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "drew BPMN diagrams and wrote user stories"
+      ],
+      "notes": "Tài liệu yêu cầu, không phải hướng dẫn sử dụng."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "English Language Proficiency",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "TOEIC 905 (fluent)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Cross-functional Collaboration",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "reported 15 issues to the IT contractor"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "ERP & Odoo System Knowledge",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Configured Sales, Inventory and Accounting modules"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Finance & Accounting Principles",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Supported monthly bank reconciliation and prepared receivable ageing reports in Excel"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Analytical & Problem-Solving Skills",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Detail-oriented and a quick learner"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Planning & Task Prioritization",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C12",
+      "name": "Proactive Learning & Adaptability",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Detail-oriented and a quick learner"
+      ],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Ngân",
+  "prelabel_changes": {
+    "criteria": 12,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

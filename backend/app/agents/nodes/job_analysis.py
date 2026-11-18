@@ -14,9 +14,11 @@ from app.schemas.common import EvidenceType, Priority
 from app.schemas.jd import JDAnalysis
 from app.schemas.rubric import LevelDescriptors, RubricCriterion, RubricDraft
 from app.services.llm import DocumentBlock, LLMCallMeta, LLMError, StructuredLLM
+from app.services.normalization import verify_jd_source
 
 ANALYSIS_PROMPT = ("job_analysis", "v1")
-RUBRIC_PROMPT = ("propose_rubric", "v1")
+# v2: each criterion cites its JD requirement verbatim (traceability) + Vietnamese sentence case.
+RUBRIC_PROMPT = ("propose_rubric", "v2")
 
 DEFAULT_PRIORITY_SHARE = {Priority.must_have: 60, Priority.should_have: 30, Priority.nice_to_have: 10}
 EARLY_CAREER = {"intern", "fresher"}
@@ -40,7 +42,7 @@ class LLMCriterion(BaseModel):
     supported_descriptor: str
     partial_descriptor: str
     accepted_evidence_types: list[EvidenceType] = []
-    jd_requirement: str = Field(description="The JD requirement this criterion comes from")
+    jd_requirement: str = Field(description="Verbatim excerpt of the JD requirement this criterion comes from")
 
 
 class ExcludedRequirement(BaseModel):
@@ -88,7 +90,7 @@ def default_weights(priorities: list[Priority]) -> list[float]:
     return normalize_weights(raw)
 
 
-def build_draft(proposal: LLMRubricProposal, seniority: str | None) -> RubricProposal:
+def build_draft(proposal: LLMRubricProposal, seniority: str | None, jd_text: str = "") -> RubricProposal:
     groups: list[str] = []
     for g in proposal.competency_groups:
         g = g.strip()
@@ -114,6 +116,8 @@ def build_draft(proposal: LLMRubricProposal, seniority: str | None) -> RubricPro
                 competency_group=c.competency_group.strip(),
                 level_descriptors=LevelDescriptors(supported=c.supported_descriptor, partial=c.partial_descriptor),
                 accepted_evidence_types=evidence,
+                jd_source=c.jd_requirement.strip()[:500] or None,
+                jd_source_verified=verify_jd_source(c.jd_requirement, jd_text),
             )
         )
     draft = RubricDraft(competency_groups=used, criteria=criteria, rationale=proposal.rationale or None)
@@ -151,7 +155,7 @@ def propose_rubric(
         raw, meta = llm.generate(LLMRubricProposal, load_prompt(name, version), attempt_task, docs, name, version)
         metas.append(meta)
         try:
-            return build_draft(raw, analysis.seniority), metas
+            return build_draft(raw, analysis.seniority, jd_text), metas
         except (ValidationError, ValueError) as exc:
             last_error = str(exc).splitlines()[0][:300] if not isinstance(exc, ValidationError) else "; ".join(
                 e["msg"] for e in exc.errors()

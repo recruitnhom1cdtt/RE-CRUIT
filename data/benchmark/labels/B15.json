@@ -1,0 +1,95 @@
+{
+  "case_id": "B15",
+  "cv_file": "benchmark/cvs/JD_005/B15.docx",
+  "jd": "JD_005",
+  "rubric_id": 5,
+  "labeler": "Minh Anh",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Hands-on AI Implementation Experience",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Dùng ChatGPT để lên ý tưởng nội dung"
+      ],
+      "notes": "Từ khóa AI sai ngữ cảnh: dùng công cụ AI làm nội dung, không phải triển khai AI."
+    },
+    {
+      "criterion_id": "C02",
+      "name": "AI Technology & Architecture Acumen",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "ChatGPT, Gemini, Canva AI, Midjourney"
+      ],
+      "notes": "Đúng mô tả partial: chỉ dùng công cụ AI tạo sinh."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Technical Basics (APIs, Infra & Security)",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C04",
+      "name": "English Communication Proficiency",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "TOEIC 550"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "AI/BI Workflow & Use Case Design",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Stakeholder Liaison & Requirement Translation",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Training & Enablement Material Preparation",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Odoo & ERP Systems Knowledge",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Corporate Business Process Acumen",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Consulting & Problem-Solving Mindset",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Đạt giải khuyến khích với kế hoạch truyền thông"
+      ],
+      "notes": "Cuộc thi case marketing."
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Vân Anh",
+  "prelabel_changes": {
+    "criteria": 10,
+    "status_changed": 1,
+    "quotes_changed": 1
+  }
+}

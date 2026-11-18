@@ -1,7 +1,7 @@
 {
   "source": "skill_dictionary",
-  "status": "draft_ai_pending_team_review",
-  "note": "Bản nháp do AI soạn (CXN-14). Nhóm cần rà soát và đổi status thành approved trước khi nạp vào RAG.",
+  "status": "approved",
+  "note": "Bản nháp do AI soạn (CXN-14), nhóm đã rà soát và duyệt ngày 16/11/2026. Đây là tri thức tham chiếu, không phải ground truth đánh giá ứng viên.",
   "items": [
     {"key": "SK-ELICIT", "name": "Thu thập yêu cầu (Requirements elicitation)", "aliases": ["phỏng vấn người dùng", "khảo sát", "bảng hỏi", "workshop", "elicitation"], "competency": "COMP-REQ", "evidence_examples": ["Phỏng vấn trưởng phòng nhân sự 3 buổi", "Thu thập yêu cầu từ 8 người dùng bằng bảng hỏi"]},
     {"key": "SK-CRITICAL", "name": "Tư duy phản biện & logic", "aliases": ["critical thinking", "tư duy logic", "analytical thinking", "giải case"], "competency": "COMP-REQ", "evidence_examples": ["Chỉ ra 3 điểm bất hợp lý trong quy trình đặt hàng", "Top 5 cuộc thi giải case"]},

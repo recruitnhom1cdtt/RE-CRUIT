@@ -46,10 +46,14 @@ def kb(test_engine):
     knowledge.configure()
 
 
-def test_draft_files_are_refused_without_override(kb):
+def test_draft_files_are_refused_without_override(kb, tmp_path):
+    doc = json.loads((DATA / "knowledge_base" / "skill_dictionary.json").read_text(encoding="utf-8"))
+    doc["status"] = "draft_ai_pending_team_review"
+    draft = tmp_path / "skill_dictionary.json"
+    draft.write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
     with kb() as db:
         with pytest.raises(PermissionError):
-            knowledge.ingest_file(db, DATA / "knowledge_base" / "skill_dictionary.json", FakeEmbedder())
+            knowledge.ingest_file(db, draft, FakeEmbedder())
 
 
 def test_all_three_sources_are_valid_and_cover_competencies():

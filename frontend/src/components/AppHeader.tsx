@@ -1,22 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { ROLE_LABELS, type Role, useRole } from "@/lib/role";
+import { usePathname } from "next/navigation";
+import { ROLE_HINT, ROLE_LABELS, type Role, useRole } from "@/lib/role";
 
 export function AppHeader() {
   const { role, setRole } = useRole();
+  const path = usePathname();
+  const navClass = (active: boolean) =>
+    `text-sm hover:text-foreground ${active ? "font-medium text-foreground" : "text-muted"}`;
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <nav className="flex items-center gap-5">
+        <nav className="flex items-center gap-5" aria-label="Điều hướng chính">
           <Link href="/" className="text-lg font-semibold tracking-tight">
             RE:CRUIT
           </Link>
-          <Link href="/jobs" className="text-sm text-muted hover:text-foreground">
-            Job Description
+          <Link href="/" className={navClass(path === "/")}>
+            Trang chủ
+          </Link>
+          <Link href="/jobs" className={navClass(path !== "/" && path !== "/gop-y")}>
+            Danh sách JD
+          </Link>
+          <Link href="/gop-y" className={navClass(path === "/gop-y")}>
+            Góp ý
           </Link>
         </nav>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-sm" title={ROLE_HINT[role]}>
           <span className="text-muted">Vai trò (mô phỏng):</span>
           <select
             value={role}

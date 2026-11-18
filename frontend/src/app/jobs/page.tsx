@@ -1,21 +1,37 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, ErrorText, StatusBadge } from "@/components/ui";
+import { VStack } from "@astryxdesign/core/VStack";
+import { Button, Card, ErrorText, Hint, Loading, PageHeader, StatusBadge, fileInputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
 import type { JobSummary } from "@/lib/types";
 
+/** What has to happen next for a JD, so users see where each one stands. */
+function nextStep(j: JobSummary): string {
+  if (!j.latest_rubric) return "Bước tiếp theo: HR phân tích JD";
+  if (j.latest_rubric.status === "draft") return "Bước tiếp theo: HR rà soát rubric";
+  if (j.latest_rubric.status === "hr_reviewed") return "Bước tiếp theo: Hiring Manager phê duyệt";
+  return "Sẵn sàng sàng lọc CV";
+}
+
 export default function JobsPage() {
   const { role } = useRole();
-  const [jobs, setJobs] = useState<JobSummary[]>([]);
+  const router = useRouter();
+  const [jobs, setJobs] = useState<JobSummary[] | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    api<JobSummary[]>("/api/jobs", role).then(setJobs).catch((e: ApiError) => setError(e.message));
+    api<JobSummary[]>("/api/jobs", role)
+      .then(setJobs)
+      .catch((e: ApiError) => {
+        setJobs([]);
+        setError(e.message);
+      });
   }, [role]);
 
   useEffect(load, [load]);
@@ -27,55 +43,61 @@ export default function JobsPage() {
     const form = new FormData();
     form.append("file", file);
     try {
-      await api("/api/jobs", role, { method: "POST", body: form });
-      setFile(null);
-      load();
+      const job = await api<JobSummary>("/api/jobs", role, { method: "POST", body: form });
+      router.push(`/jobs/${job.id}`);
     } catch (e) {
       setError((e as ApiError).message);
-    } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Job Description</h1>
+    <VStack gap={6}>
+      <PageHeader title="Danh sách JD" subtitle="Mỗi JD (mô tả công việc) có rubric riêng để chấm CV." />
 
       {role === "hr" ? (
         <Card title="Tải JD mới">
-          <p className="mb-3 text-sm text-muted">JD đã được thống nhất với Hiring Manager. Hỗ trợ PDF hoặc DOCX, tối đa 10 MB.</p>
+          <Hint>Dùng JD đã thống nhất với Hiring Manager. Hỗ trợ file PDF hoặc DOCX, tối đa 10 MB.</Hint>
           <div className="flex flex-wrap items-center gap-3">
             <input
               type="file"
               accept=".pdf,.docx"
+              aria-label="Chọn file JD"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="text-sm file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5"
+              className={fileInputClass}
             />
-            <Button onClick={upload} disabled={!file || busy}>
-              {busy ? "Đang tải…" : "Tải lên"}
+            <Button onClick={upload} disabled={!file} loading={busy}>
+              Tải lên và mở JD
             </Button>
           </div>
         </Card>
       ) : (
-        <p className="text-sm text-muted">Chỉ HR tải JD lên. Hiring Manager xem và phê duyệt rubric.</p>
+        <Hint>Chỉ HR tải JD lên. Hiring Manager mở JD để xem và phê duyệt rubric.</Hint>
       )}
 
       <ErrorText message={error} />
 
-      <Card title="Danh sách JD">
-        {jobs.length === 0 ? (
-          <p className="text-sm text-muted">Chưa có JD nào.</p>
+      <Card title={jobs ? `JD đã tải (${jobs.length})` : "JD đã tải"}>
+        {jobs === null ? (
+          <Loading />
+        ) : jobs.length === 0 ? (
+          <Hint>Chưa có JD nào. HR tải JD đầu tiên ở khung phía trên.</Hint>
         ) : (
           <ul className="divide-y divide-border">
             {jobs.map((j) => (
-              <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <Link href={`/jobs/${j.id}`} className="font-medium text-accent hover:underline">
-                  {j.title}
-                </Link>
+              <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <div className="min-w-0">
+                  <Link href={`/jobs/${j.id}`} className="font-medium text-accent hover:underline">
+                    {j.display_title || j.title}
+                  </Link>
+                  <div className="text-xs text-muted">
+                    {j.source_filename} · tải lên {new Date(j.created_at).toLocaleDateString("vi-VN")} · {nextStep(j)}
+                  </div>
+                </div>
                 <span className="flex items-center gap-2 text-sm text-muted">
                   {j.latest_rubric ? (
                     <>
-                      Rubric v{j.latest_rubric.version} <StatusBadge status={j.latest_rubric.status} />
+                      Rubric phiên bản {j.latest_rubric.version} <StatusBadge status={j.latest_rubric.status} />
                     </>
                   ) : (
                     "Chưa có rubric"
@@ -86,6 +108,6 @@ export default function JobsPage() {
           </ul>
         )}
       </Card>
-    </div>
+    </VStack>
   );
 }

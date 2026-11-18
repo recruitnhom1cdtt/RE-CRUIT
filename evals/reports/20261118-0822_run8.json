@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "run_id": 8,
+    "rubric_id": 2,
+    "model": "gemini-3.5-flash-lite",
+    "prompts": {
+      "screen_cv": "v1",
+      "structure_cv": "v1",
+      "verify_support": "v1",
+      "interview_questions": "v1"
+    },
+    "generated_at": "2026-11-18 08:22",
+    "label_provenance": {
+      "B02": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 9,
+          "status_changed": 0,
+          "quotes_changed": 0
+        }
+      },
+      "B03": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 9,
+          "status_changed": 0,
+          "quotes_changed": 0
+        }
+      },
+      "B01": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 9,
+          "status_changed": 1,
+          "quotes_changed": 1
+        }
+      }
+    }
+  },
+  "n_cases": 3,
+  "n_criteria": 27,
+  "status_agreement": {
+    "agree": 22,
+    "total": 27
+  },
+  "confusion": {
+    "insufficient_information->insufficient_information": 1,
+    "insufficient_information->missing": 1,
+    "insufficient_information->partial": 1,
+    "missing->missing": 5,
+    "missing->partial": 1,
+    "partial->partial": 4,
+    "partial->supported": 2,
+    "supported->supported": 12
+  },
+  "quote_existence": {
+    "exist": 26,
+    "total": 26
+  },
+  "support_correctness": {
+    "accepted_evidence": 24,
+    "human_label_agrees_criterion_met": 22,
+    "overlaps_human_quote": 20
+  },
+  "score_abs_diff": {
+    "mean": 7.0,
+    "max": 11.0
+  },
+  "per_case": [
+    {
+      "case_id": "B01",
+      "candidate_id": "CAND-017",
+      "criteria": 9,
+      "agreement": 8,
+      "expected_score": 95.0,
+      "predicted_score": 100.0,
+      "disagreements": [
+        {
+          "criterion_id": "C04",
+          "expected": "partial",
+          "predicted": "supported"
+        }
+      ]
+    },
+    {
+      "case_id": "B02",
+      "candidate_id": "CAND-015",
+      "criteria": 9,
+      "agreement": 7,
+      "expected_score": 24.0,
+      "predicted_score": 29.0,
+      "disagreements": [
+        {
+          "criterion_id": "C04",
+          "expected": "missing",
+          "predicted": "partial"
+        },
+        {
+          "criterion_id": "C06",
+          "expected": "insufficient_information",
+          "predicted": "missing"
+        }
+      ]
+    },
+    {
+      "case_id": "B03",
+      "candidate_id": "CAND-016",
+      "criteria": 9,
+      "agreement": 7,
+      "expected_score": 51.0,
+      "predicted_score": 62.0,
+      "disagreements": [
+        {
+          "criterion_id": "C04",
+          "expected": "partial",
+          "predicted": "supported"
+        },
+        {
+          "criterion_id": "C07",
+          "expected": "insufficient_information",
+          "predicted": "partial"
+        }
+      ]
+    }
+  ],
+  "small_sample_warning": true
+}

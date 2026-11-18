@@ -1,51 +1,189 @@
+"use client";
+
+/**
+ * Shared UI building blocks, rendered with the Astryx design system (Meta, beta).
+ * Pages use these wrappers so the look stays consistent and Astryx can be swapped in one place.
+ */
+import Link from "next/link";
+import { useState } from "react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button as AxButton } from "@astryxdesign/core/Button";
+import { Card as AxCard } from "@astryxdesign/core/Card";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import type { RubricStatus } from "@/lib/types";
 import { RUBRIC_STATUS_LABEL } from "@/lib/types";
 
+/** Native form controls (inputs, selects, textareas) styled to sit next to Astryx components. */
+export const inputClass =
+  "w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-70";
+export const fileInputClass =
+  "text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-background";
+
 export function Card({ title, children, actions }: { title?: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-border bg-surface p-4">
-      {title || actions ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title ? <h2 className="font-medium">{title}</h2> : <span />}
-          {actions}
-        </div>
-      ) : null}
-      {children}
-    </section>
+    <AxCard elevation="low">
+      <VStack gap={3}>
+        {title || actions ? (
+          <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
+            {title ? <Heading level={2}>{title}</Heading> : <span />}
+            {actions}
+          </HStack>
+        ) : null}
+        {children}
+      </VStack>
+    </AxCard>
   );
 }
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
 
 export function Button({
   children,
   variant = "primary",
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" }) {
-  const base = "rounded-md px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50";
-  const style =
-    variant === "primary"
-      ? "bg-accent text-white hover:opacity-90"
-      : "border border-border bg-surface hover:bg-background";
+  onClick,
+  disabled,
+  loading,
+  title,
+  size = "md",
+}: {
+  children: string;
+  variant?: ButtonVariant;
+  onClick?: () => void;
+  disabled?: boolean;
+  loading?: boolean;
+  title?: string;
+  size?: "sm" | "md";
+}) {
   return (
-    <button {...props} className={`${base} ${style} ${props.className ?? ""}`}>
-      {children}
-    </button>
+    <AxButton
+      label={children}
+      variant={variant}
+      size={size}
+      onClick={onClick}
+      isDisabled={disabled}
+      isLoading={loading}
+      tooltip={title || undefined}
+    />
   );
 }
 
-const STATUS_STYLE: Record<RubricStatus, string> = {
-  draft: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-  hr_reviewed: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200",
-  approved_locked: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200",
+/**
+ * A button that asks for confirmation first. Use it for actions that cannot be undone
+ * (locking a rubric) or that spend Gemini quota (re-analysing a JD, screening CVs).
+ */
+export function ConfirmButton({
+  children,
+  confirmTitle,
+  confirmText,
+  confirmLabel,
+  onConfirm,
+  variant = "primary",
+  actionVariant = "primary",
+  disabled,
+  loading,
+  title,
+}: {
+  children: string;
+  confirmTitle: string;
+  confirmText: string;
+  confirmLabel: string;
+  onConfirm: () => unknown;
+  variant?: ButtonVariant;
+  actionVariant?: ButtonVariant;
+  disabled?: boolean;
+  loading?: boolean;
+  title?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant={variant} onClick={() => setOpen(true)} disabled={disabled} loading={loading} title={title}>
+        {children}
+      </Button>
+      <AlertDialog
+        isOpen={open}
+        onOpenChange={setOpen}
+        title={confirmTitle}
+        description={confirmText}
+        actionLabel={confirmLabel}
+        cancelLabel="Hủy"
+        actionVariant={actionVariant}
+        onAction={() => {
+          setOpen(false);
+          onConfirm();
+        }}
+      />
+    </>
+  );
+}
+
+const STATUS_BADGE: Record<RubricStatus, "neutral" | "warning" | "success"> = {
+  draft: "neutral",
+  hr_reviewed: "warning",
+  approved_locked: "success",
 };
 
 export function StatusBadge({ status }: { status: RubricStatus }) {
+  return <Badge variant={STATUS_BADGE[status]} label={RUBRIC_STATUS_LABEL[status]} />;
+}
+
+export function ErrorText({ message }: { message: string | null | undefined }) {
+  return message ? <Banner status="error" title="Có lỗi xảy ra" description={message} collapsible={false} /> : null;
+}
+
+export function Loading({ label = "Đang tải dữ liệu…" }: { label?: string }) {
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>
-      {RUBRIC_STATUS_LABEL[status]}
-    </span>
+    <div className="flex justify-center py-16">
+      <Spinner size="lg" label={label} />
+    </div>
   );
 }
 
-export function ErrorText({ message }: { message: string | null }) {
-  return message ? <p className="rounded-md bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{message}</p> : null;
+/** Page title block: optional back link, title, status badge and a short supporting line. */
+export function PageHeader({
+  back,
+  title,
+  badge,
+  subtitle,
+  mono,
+}: {
+  back?: { href: string; label: string };
+  title: string;
+  badge?: React.ReactNode;
+  subtitle?: React.ReactNode;
+  mono?: boolean;
+}) {
+  return (
+    <VStack gap={1}>
+      {back ? (
+        <Link href={back.href} className="w-fit text-sm text-muted hover:text-foreground hover:underline">
+          ← {back.label}
+        </Link>
+      ) : null}
+      <HStack gap={3} vAlign="center" wrap="wrap">
+        <Heading level={1}>{mono ? <span className="font-mono">{title}</span> : title}</Heading>
+        {badge}
+      </HStack>
+      {subtitle ? (
+        <Text type="supporting" as="div">
+          {subtitle}
+        </Text>
+      ) : null}
+    </VStack>
+  );
+}
+
+/** Small muted helper paragraph. */
+export function Hint({ children }: { children: React.ReactNode }) {
+  return (
+    <Text type="supporting" size="sm" as="p">
+      {children}
+    </Text>
+  );
 }

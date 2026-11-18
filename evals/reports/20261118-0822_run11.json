@@ -1,0 +1,183 @@
+{
+  "meta": {
+    "run_id": 11,
+    "rubric_id": 5,
+    "model": "gemini-3.5-flash-lite",
+    "prompts": {
+      "screen_cv": "v1",
+      "structure_cv": "v1",
+      "verify_support": "v1",
+      "interview_questions": "v1"
+    },
+    "generated_at": "2026-11-18 08:22",
+    "label_provenance": {
+      "B12": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 10,
+          "status_changed": 0,
+          "quotes_changed": 0
+        }
+      },
+      "B14": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 10,
+          "status_changed": 0,
+          "quotes_changed": 0
+        }
+      },
+      "B13": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 10,
+          "status_changed": 0,
+          "quotes_changed": 0
+        }
+      },
+      "B15": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 10,
+          "status_changed": 1,
+          "quotes_changed": 1
+        }
+      },
+      "B16": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 10,
+          "status_changed": 0,
+          "quotes_changed": 2
+        }
+      }
+    }
+  },
+  "n_cases": 5,
+  "n_criteria": 50,
+  "status_agreement": {
+    "agree": 41,
+    "total": 50
+  },
+  "confusion": {
+    "insufficient_information->missing": 1,
+    "missing->insufficient_information": 2,
+    "missing->missing": 12,
+    "partial->insufficient_information": 1,
+    "partial->missing": 1,
+    "partial->partial": 4,
+    "supported->missing": 1,
+    "supported->partial": 3,
+    "supported->supported": 25
+  },
+  "quote_existence": {
+    "exist": 50,
+    "total": 50
+  },
+  "support_correctness": {
+    "accepted_evidence": 47,
+    "human_label_agrees_criterion_met": 47,
+    "overlaps_human_quote": 28
+  },
+  "score_abs_diff": {
+    "mean": 3.66,
+    "max": 9.99
+  },
+  "per_case": [
+    {
+      "case_id": "B12",
+      "candidate_id": "CAND-026",
+      "criteria": 10,
+      "agreement": 10,
+      "expected_score": 100.0,
+      "predicted_score": 100.0,
+      "disagreements": []
+    },
+    {
+      "case_id": "B13",
+      "candidate_id": "CAND-028",
+      "criteria": 10,
+      "agreement": 9,
+      "expected_score": 86.67,
+      "predicted_score": 86.67,
+      "disagreements": [
+        {
+          "criterion_id": "C06",
+          "expected": "missing",
+          "predicted": "insufficient_information"
+        }
+      ]
+    },
+    {
+      "case_id": "B14",
+      "candidate_id": "CAND-027",
+      "criteria": 10,
+      "agreement": 7,
+      "expected_score": 59.17,
+      "predicted_score": 52.51,
+      "disagreements": [
+        {
+          "criterion_id": "C06",
+          "expected": "missing",
+          "predicted": "insufficient_information"
+        },
+        {
+          "criterion_id": "C07",
+          "expected": "partial",
+          "predicted": "insufficient_information"
+        },
+        {
+          "criterion_id": "C10",
+          "expected": "partial",
+          "predicted": "missing"
+        }
+      ]
+    },
+    {
+      "case_id": "B15",
+      "candidate_id": "CAND-029",
+      "criteria": 10,
+      "agreement": 8,
+      "expected_score": 18.33,
+      "predicted_score": 16.67,
+      "disagreements": [
+        {
+          "criterion_id": "C01",
+          "expected": "insufficient_information",
+          "predicted": "missing"
+        },
+        {
+          "criterion_id": "C10",
+          "expected": "supported",
+          "predicted": "partial"
+        }
+      ]
+    },
+    {
+      "case_id": "B16",
+      "candidate_id": "CAND-030",
+      "criteria": 10,
+      "agreement": 7,
+      "expected_score": 81.67,
+      "predicted_score": 71.68,
+      "disagreements": [
+        {
+          "criterion_id": "C05",
+          "expected": "supported",
+          "predicted": "partial"
+        },
+        {
+          "criterion_id": "C09",
+          "expected": "supported",
+          "predicted": "partial"
+        },
+        {
+          "criterion_id": "C10",
+          "expected": "supported",
+          "predicted": "missing"
+        }
+      ]
+    }
+  ],
+  "small_sample_warning": false
+}

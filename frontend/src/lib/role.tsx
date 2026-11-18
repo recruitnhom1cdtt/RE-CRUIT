@@ -13,6 +13,11 @@ export const ROLE_LABELS: Record<Role, string> = {
   hiring_manager: "Hiring Manager",
 };
 
+export const ROLE_HINT: Record<Role, string> = {
+  hr: "Tải JD và CV, rà soát rubric, chạy sàng lọc, xem danh tính ứng viên.",
+  hiring_manager: "Phê duyệt và khóa rubric, xem kết quả để quyết định shortlist.",
+};
+
 const STORAGE_KEY = "recruit.role";
 
 type RoleCtx = { role: Role; setRole: (r: Role) => void };

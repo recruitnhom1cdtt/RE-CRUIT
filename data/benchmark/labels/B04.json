@@ -1,0 +1,117 @@
+{
+  "case_id": "B04",
+  "cv_file": "cv_samples/JD_003/CV_001.pdf",
+  "jd": "JD_003",
+  "rubric_id": 3,
+  "labeler": "Ngân",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Educational Background",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "4th-year student, Management Information Systems"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Supply Chain & Business Operations Knowledge",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Mapped the purchase-to-pay process in BPMN"
+      ],
+      "notes": "Dự án quản lý kho, quy trình mua hàng."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Requirements Collection & Analysis",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Interviewed the shop owner, collected requirements"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Feature & Product Enhancement Definition",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "including 10 user stories and acceptance criteria",
+        "proposed a reorder-point rule"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Analytical & Critical Thinking",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "proposed a reorder-point rule that reduced stock-outs in the simulation"
+      ],
+      "notes": "Giải quyết vấn đề cụ thể có kiểm chứng bằng mô phỏng; không có cuộc thi. Cân nhắc partial."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Prior BA Internship or Project Experience",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Part-time BA support in a student startup (2026, 2 months)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Specification Documentation",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "wrote the project specification document (12 pages"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "UI Design Tools (Figma/Balsamiq)",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Drew UI wireframes in Figma for the stock-in, stock-out and inventory check screens"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "User Assistance & Product Support",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Joined user training sessions for a sales app, wrote a short user guide (6 pages)"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Team Player & Collaboration",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Part-time BA support in a student startup"
+      ],
+      "notes": "Có làm trong startup nhưng không mô tả kỹ về team size và quá trình phối hợp với dev/designer."
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Detail Orientation & Deadline Commitment",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "proposed a reorder-point rule"
+      ],
+      "notes": "Có chủ động đề xuất nhưng không có bằng chứng về tiến độ/deadline."
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Minh Anh",
+  "prelabel_changes": {
+    "criteria": 11,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

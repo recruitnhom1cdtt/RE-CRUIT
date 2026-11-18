@@ -23,7 +23,8 @@ def test_referenced_files_exist_unless_pending():
 
 def test_every_cv_on_disk_is_in_manifest():
     listed = {cv["file"] for cv in _manifest()["cvs"]}
-    on_disk = {p.relative_to(DATA).as_posix() for p in (DATA / "cv_samples").rglob("*") if p.is_file()}
+    on_disk = {p.relative_to(DATA).as_posix() for folder in ("cv_samples", "benchmark/cvs")
+               for p in (DATA / folder).rglob("*") if p.is_file() and p.name != ".gitkeep"}
     assert on_disk <= listed, f"unlisted CV files: {on_disk - listed}"
 
 
@@ -38,4 +39,4 @@ def test_demo_and_benchmark_are_disjoint_by_jd():
 
 def test_benchmark_case_ids_unique():
     ids = [cv["case_id"] for cv in _manifest()["cvs"] if cv["split"] == "benchmark"]
-    assert len(ids) == len(set(ids)) and 5 <= len(ids) <= 10
+    assert len(ids) == len(set(ids)) and len(ids) >= 5

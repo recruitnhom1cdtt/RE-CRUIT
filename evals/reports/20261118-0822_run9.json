@@ -1,0 +1,152 @@
+{
+  "meta": {
+    "run_id": 9,
+    "rubric_id": 3,
+    "model": "gemini-3.5-flash-lite",
+    "prompts": {
+      "screen_cv": "v1",
+      "structure_cv": "v1",
+      "verify_support": "v1",
+      "interview_questions": "v1"
+    },
+    "generated_at": "2026-11-18 08:22",
+    "label_provenance": {
+      "B06": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 11,
+          "status_changed": 0,
+          "quotes_changed": 0
+        }
+      },
+      "B04": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 11,
+          "status_changed": 0,
+          "quotes_changed": 0
+        }
+      },
+      "B05": {
+        "source": "claude_prelabel_human_reviewed",
+        "changes": {
+          "criteria": 11,
+          "status_changed": 1,
+          "quotes_changed": 2
+        }
+      }
+    }
+  },
+  "n_cases": 3,
+  "n_criteria": 33,
+  "status_agreement": {
+    "agree": 23,
+    "total": 33
+  },
+  "confusion": {
+    "insufficient_information->insufficient_information": 1,
+    "insufficient_information->missing": 3,
+    "missing->missing": 7,
+    "partial->missing": 5,
+    "partial->partial": 4,
+    "partial->supported": 1,
+    "supported->missing": 1,
+    "supported->supported": 11
+  },
+  "quote_existence": {
+    "exist": 22,
+    "total": 25
+  },
+  "support_correctness": {
+    "accepted_evidence": 22,
+    "human_label_agrees_criterion_met": 22,
+    "overlaps_human_quote": 13
+  },
+  "score_abs_diff": {
+    "mean": 5.71,
+    "max": 12.85
+  },
+  "per_case": [
+    {
+      "case_id": "B04",
+      "candidate_id": "CAND-019",
+      "criteria": 11,
+      "agreement": 10,
+      "expected_score": 69.99,
+      "predicted_score": 69.99,
+      "disagreements": [
+        {
+          "criterion_id": "C11",
+          "expected": "insufficient_information",
+          "predicted": "missing"
+        }
+      ]
+    },
+    {
+      "case_id": "B05",
+      "candidate_id": "CAND-020",
+      "criteria": 11,
+      "agreement": 4,
+      "expected_score": 45.0,
+      "predicted_score": 32.15,
+      "disagreements": [
+        {
+          "criterion_id": "C02",
+          "expected": "supported",
+          "predicted": "missing"
+        },
+        {
+          "criterion_id": "C03",
+          "expected": "partial",
+          "predicted": "missing"
+        },
+        {
+          "criterion_id": "C04",
+          "expected": "partial",
+          "predicted": "missing"
+        },
+        {
+          "criterion_id": "C05",
+          "expected": "insufficient_information",
+          "predicted": "missing"
+        },
+        {
+          "criterion_id": "C06",
+          "expected": "partial",
+          "predicted": "missing"
+        },
+        {
+          "criterion_id": "C07",
+          "expected": "partial",
+          "predicted": "missing"
+        },
+        {
+          "criterion_id": "C10",
+          "expected": "partial",
+          "predicted": "supported"
+        }
+      ]
+    },
+    {
+      "case_id": "B06",
+      "candidate_id": "CAND-018",
+      "criteria": 11,
+      "agreement": 9,
+      "expected_score": 24.64,
+      "predicted_score": 20.36,
+      "disagreements": [
+        {
+          "criterion_id": "C09",
+          "expected": "partial",
+          "predicted": "missing"
+        },
+        {
+          "criterion_id": "C11",
+          "expected": "insufficient_information",
+          "predicted": "missing"
+        }
+      ]
+    }
+  ],
+  "small_sample_warning": true
+}

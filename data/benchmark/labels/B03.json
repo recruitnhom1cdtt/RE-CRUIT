@@ -1,0 +1,94 @@
+{
+  "case_id": "B03",
+  "cv_file": "cv_samples/JD_002/CV_003.pdf",
+  "jd": "JD_002",
+  "rubric_id": 2,
+  "labeler": "Bách",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Chuyên ngành đào tạo phù hợp",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Sinh viên năm cuối, ngành Kinh tế"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Phân tích và thu thập yêu cầu",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Phỏng vấn chủ cửa hàng thời trang"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Viết tài liệu đặc tả User Story và Use Case",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "viết 8 user story"
+      ],
+      "notes": "Không có acceptance criteria."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Mô hình hóa quy trình (Process Flows)",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "vẽ sơ đồ quy trình bán hàng bằng Draw.io"
+      ],
+      "notes": "Một sơ đồ, không nêu nhánh điều kiện."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Kiểm thử và đảm bảo chất lượng tính năng",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "viết 10 test case đơn giản"
+      ],
+      "notes": "Có viết test case nhưng ở vai trò hỗ trợ, mức đơn giản. Cân nhắc partial."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Giao tiếp và phối hợp nhóm",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Hỗ trợ kiểm thử ứng dụng quản lý bán hàng trong đồ án nhóm"
+      ],
+      "notes": "Làm nhóm nhưng không rõ vai trò phối hợp."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư duy logic & phản biện",
+      "expected_status": "insufficient_information",
+      "expected_quotes": [
+        "Đồ án môn học - Phân tích quy trình bán hàng (2025)"
+      ],
+      "notes": "Có đồ án phân tích quy trình nhưng không thể hiện kết quả phân tích/phát hiện vấn đề."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Tinh thần chủ động học hỏi",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Khả năng ứng dụng công nghệ & AI",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Ngân",
+  "prelabel_changes": {
+    "criteria": 9,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

@@ -1,57 +1,105 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card } from "@/components/ui";
-import { api } from "@/lib/api";
+import { Button, Card, ErrorText, Hint } from "@/components/ui";
+import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
 import type { Assessment, QuestionsResponse } from "@/lib/types";
+
+export const QUESTIONS_ANCHOR = "cau-hoi-phong-van";
 
 export function InterviewQuestions({ runId, candidateId, assessments }: { runId: string; candidateId: string; assessments: Assessment[] }) {
   const { role } = useRole();
   const [data, setData] = useState<QuestionsResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [showRejected, setShowRejected] = useState(false);
+  const [copied, setCopied] = useState(false);
   const names = Object.fromEntries(assessments.map((a) => [a.criterion_id, a.name]));
 
   useEffect(() => {
-    api<QuestionsResponse>(`/api/runs/${runId}/candidates/${candidateId}/questions`, role).then(setData).catch(() => setData(null));
+    setData(null);
+    setError(null);
+    api<QuestionsResponse>(`/api/runs/${runId}/candidates/${candidateId}/questions`, role)
+      .then(setData)
+      .catch((e: ApiError) => setError(e.message));
   }, [runId, candidateId, role]);
 
-  if (!data) return null;
+  const copyAll = async () => {
+    if (!data) return;
+    const text = [
+      `Câu hỏi phỏng vấn gợi ý cho ${candidateId}`,
+      ...data.questions.map(
+        (q, i) =>
+          `${i + 1}. ${q.question}\n   (Để xác minh ${q.criterion_id} ${names[q.criterion_id] ?? ""})` +
+          (q.look_for ? `\n   Dấu hiệu câu trả lời tốt: ${q.look_for}` : ""),
+      ),
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Không sao chép được. Hãy bôi đen và copy thủ công.");
+    }
+  };
+
   return (
-    <Card title="Câu hỏi phỏng vấn gợi ý (Interview Copilot)">
-      {data.questions.length === 0 ? (
-        <p className="text-sm text-muted">Chưa có câu hỏi cho ứng viên này.</p>
-      ) : (
-        <ol className="list-decimal space-y-3 pl-5 text-sm">
-          {data.questions.map((q, i) => (
-            <li key={i}>
-              <p>{q.question}</p>
-              <p className="text-xs text-muted">
-                Xác minh {q.criterion_id} {names[q.criterion_id] ?? ""}
-                {q.purpose ? ` — ${q.purpose}` : ""}
-                {q.question_bank_ref ? ` · Ngân hàng câu hỏi: ${q.question_bank_ref}` : ""}
-              </p>
-            </li>
-          ))}
-        </ol>
-      )}
-      <p className="mt-3 text-xs text-muted">Câu hỏi tập trung vào tiêu chí chưa có hoặc chưa đủ bằng chứng, đã qua Output Guardrail.</p>
-      {data.rejected.length ? (
-        <div className="mt-2">
-          <button type="button" className="text-xs text-accent hover:underline" onClick={() => setShowRejected(!showRejected)}>
-            {showRejected ? "Ẩn" : `Xem ${data.rejected.length} câu bị Guardrail loại`}
-          </button>
-          {showRejected ? (
-            <ul className="mt-2 space-y-1 text-xs">
-              {data.rejected.map((q, i) => (
-                <li key={i} className="text-muted">
-                  <s>{q.question}</s> — <span className="text-red-700 dark:text-red-400">{q.guardrail_reason}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-    </Card>
+    <div id={QUESTIONS_ANCHOR} className="scroll-mt-4">
+      <Card
+        title={data ? `Câu hỏi phỏng vấn gợi ý (${data.questions.length})` : "Câu hỏi phỏng vấn gợi ý"}
+        actions={
+          data && data.questions.length ? (
+            <Button variant="secondary" size="sm" onClick={copyAll}>
+              {copied ? "Đã sao chép" : "Sao chép tất cả câu hỏi"}
+            </Button>
+          ) : undefined
+        }
+      >
+        <ErrorText message={error} />
+        {!data && !error ? <Hint>Đang tải câu hỏi…</Hint> : null}
+        {data && data.questions.length === 0 ? (
+          <Hint>Không có câu hỏi gợi ý: mọi tiêu chí của ứng viên này đều đã có bằng chứng đầy đủ.</Hint>
+        ) : null}
+        {data && data.questions.length ? (
+          <ol className="list-decimal space-y-3 pl-5 text-sm">
+            {data.questions.map((q, i) => (
+              <li key={i}>
+                <p>{q.question}</p>
+                {q.look_for ? (
+                  <p className="mt-1 rounded-md bg-green-50 px-2 py-1 text-xs text-green-900 dark:bg-green-950/40 dark:text-green-200">
+                    <b>Dấu hiệu câu trả lời tốt:</b> {q.look_for}
+                  </p>
+                ) : null}
+                <p className="mt-1 text-xs text-muted">
+                  Để xác minh {q.criterion_id} {names[q.criterion_id] ?? ""}
+                  {q.purpose ? `. Mục đích: ${q.purpose}` : ""}
+                  {q.question_bank_ref ? ` · Tham chiếu ngân hàng câu hỏi: ${q.question_bank_ref}` : ""}
+                </p>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        <p className="text-xs text-muted">
+          Câu hỏi tập trung vào các tiêu chí chưa có hoặc chưa đủ bằng chứng. Mọi câu hỏi đều qua bộ lọc an toàn: không hỏi về tuổi, giới tính,
+          quê quán, hôn nhân hay thông tin cá nhân khác.
+        </p>
+        {data && data.rejected.length ? (
+          <div>
+            <button type="button" className="text-xs text-accent hover:underline" onClick={() => setShowRejected(!showRejected)}>
+              {showRejected ? "Ẩn các câu bị loại" : `Xem ${data.rejected.length} câu bị bộ lọc an toàn loại`}
+            </button>
+            {showRejected ? (
+              <ul className="mt-2 space-y-1 text-xs">
+                {data.rejected.map((q, i) => (
+                  <li key={i} className="text-muted">
+                    <s>{q.question}</s> – lý do: <span className="text-red-700 dark:text-red-400">{q.guardrail_reason}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+      </Card>
+    </div>
   );
 }

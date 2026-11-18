@@ -1,0 +1,100 @@
+{
+  "case_id": "B01",
+  "cv_file": "cv_samples/JD_002/CV_001.pdf",
+  "jd": "JD_002",
+  "rubric_id": 2,
+  "labeler": "Vân Anh",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Chuyên ngành đào tạo phù hợp",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Sinh viên năm cuối, ngành Hệ thống thông tin quản lý"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Phân tích và thu thập yêu cầu",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Thu thập yêu cầu từ 8 sinh viên dùng thử bằng phỏng vấn và bảng hỏi"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Viết tài liệu đặc tả User Story và Use Case",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "viết 15 User Story",
+        "Viết mô tả tính năng chi tiết cho module Chat và Workflows, kèm acceptance criteria"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Mô hình hóa quy trình (Process Flows)",
+      "expected_status": "partial",
+      "expected_quotes": [
+        "Vẽ Process Flow quy trình giao việc - nhắc hạn - báo cáo tiến độ và Use Case Diagram"
+      ],
+      "notes": "Có vẽ sơ đồ bằng Draw.io nhưng không nêu nhánh điều kiện/chuẩn hóa như mức supported yêu cầu."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "Kiểm thử và đảm bảo chất lượng tính năng",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "viết 20 test case, phát hiện 6 lỗi"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Giao tiếp và phối hợp nhóm",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Làm nhóm trưởng nhóm 5 người",
+        "làm việc trực tiếp với 2 bạn developer và 1 bạn thiết kế UI để sửa lỗi"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Tư duy logic & phản biện",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Vào top 5: phân tích dữ liệu khách hàng của một chuỗi cà phê"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Tinh thần chủ động học hỏi",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Dự án cá nhân (2026): dùng ChatGPT và Notion AI để soạn thảo tài liệu yêu cầu, tóm tắt biên bản họp và tạo bản nháp test case, sau đó tự kiểm tra lại toàn bộ trước khi gửi nhóm."
+      ],
+      "notes": "Dự án cá nhân tự làm với công cụ AI mới, có tự kiểm tra lại toàn bộ."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Khả năng ứng dụng công nghệ & AI",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "dùng ChatGPT và Notion AI để soạn thảo tài liệu yêu cầu"
+      ],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Dương",
+  "prelabel_changes": {
+    "criteria": 9,
+    "status_changed": 1,
+    "quotes_changed": 1
+  }
+}

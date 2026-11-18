@@ -1,0 +1,104 @@
+{
+  "case_id": "B13",
+  "cv_file": "benchmark/cvs/JD_005/B13.docx",
+  "jd": "JD_005",
+  "rubric_id": 5,
+  "labeler": "Bách",
+  "labeled_at": "2026-11-17",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Hands-on AI Implementation Experience",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Extracted invoice fields and categorised 200 sample invoices"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C02",
+      "name": "AI Technology & Architecture Acumen",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Used a vector database (Chroma)"
+      ],
+      "notes": "Dùng RAG thực tế ở mức cơ bản (no-code). Cân nhắc partial."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Technical Basics (APIs, Infra & Security)",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "REST APIs (Postman)",
+        "least privilege and data masking concepts"
+      ],
+      "notes": "Chỉ nằm trong danh sách kỹ năng. Cân nhắc partial."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "English Communication Proficiency",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "IELTS 6.5"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C05",
+      "name": "AI/BI Workflow & Use Case Design",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Documented the workflow and presented it at a faculty showcase"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C06",
+      "name": "Stakeholder Liaison & Requirement Translation",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Training & Enablement Material Preparation",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "prepared 4 practice worksheets"
+      ],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C08",
+      "name": "Odoo & ERP Systems Knowledge",
+      "expected_status": "missing",
+      "expected_quotes": [],
+      "notes": ""
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Corporate Business Process Acumen",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "Sales, inventory and finance basics from coursework"
+      ],
+      "notes": "Môn học, mức cơ bản."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Consulting & Problem-Solving Mindset",
+      "expected_status": "supported",
+      "expected_quotes": [
+        "FinTech Hackathon 2025 – Second Prize"
+      ],
+      "notes": ""
+    }
+  ],
+  "label_source": "claude_prelabel_human_reviewed",
+  "second_reviewer": "Ngân",
+  "prelabel_changes": {
+    "criteria": 10,
+    "status_changed": 0,
+    "quotes_changed": 0
+  }
+}

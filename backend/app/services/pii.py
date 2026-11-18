@@ -44,8 +44,19 @@ _SOCIAL_URL = re.compile(
 )
 _AGE = re.compile(r"\(?\b\d{2}\s*(tuổi|years?\s*old)\)?", re.I)
 _LABEL_SPLIT = re.compile(r"^\s*([^:：]{1,40}?)\s*[:：]\s*(.+?)\s*$")
-_NAME_TOKEN = re.compile(r"^[A-ZÀ-Ỹ][a-zà-ỹ]+$")
-_HEADER_STOPWORDS = {"curriculum", "vitae", "cv", "resume", "hồ", "sơ", "thông", "tin", "ứng", "tuyển", "personal"}
+# A name word is Title-case ("Minh") or ALL-CAPS ("MINH"); CV headers often print the name in capitals.
+_NAME_TOKEN = re.compile(r"^([A-ZÀ-Ỹ][a-zà-ỹ]+|[A-ZÀ-Ỹ]{2,})$")
+# Words that mark a line as a section heading / title rather than a person's name. Needed because
+# ALL-CAPS headings ("TÓM TẮT", "WORK EXPERIENCE") have the same shape as an ALL-CAPS name.
+_HEADER_STOPWORDS = {
+    "curriculum", "vitae", "cv", "resume", "hồ", "sơ", "thông", "tin", "ứng", "tuyển", "personal",
+    "tóm", "tắt", "giới", "thiệu", "kinh", "nghiệm", "học", "vấn", "kỹ", "năng", "mục", "tiêu", "liên", "hệ",
+    "dự", "án", "chứng", "chỉ", "ngoại", "ngữ", "hoạt", "động", "sở", "thích", "khác", "nghề", "nghiệp",
+    "làm", "việc", "chuyên", "môn", "profile", "summary", "contact", "education", "experience", "skills",
+    "objective", "career", "projects", "languages", "awards", "certificates", "activities", "availability",
+    "professional", "technical", "additional", "information", "about", "me", "work",
+}
+_CONTACT_TOKENS = ("[EMAIL]", "[PHONE]")
 
 
 @dataclass
@@ -116,6 +127,17 @@ def _sweep_patterns(text: str, identity: dict) -> tuple[str, int]:
     return text, count
 
 
+def _name_near_contact(segments: list[CVSegment]) -> str | None:
+    for seg in segments:
+        lines = seg.text.split("\n")
+        for i, line in enumerate(lines):
+            if any(t in line for t in _CONTACT_TOKENS):
+                for j in range(max(0, i - 3), min(len(lines), i + 2)):
+                    if _looks_like_name(lines[j].strip()):
+                        return lines[j].strip()
+    return None
+
+
 def redact_segments(segments: list[CVSegment]) -> RedactionResult:
     identity: dict = {}
     warnings: list[ParseWarning] = []
@@ -138,6 +160,12 @@ def redact_segments(segments: list[CVSegment]) -> RedactionResult:
                     break
             if name:
                 break
+        if not name:
+            # Contact-block heuristic: the name usually sits just above (or below) the email/phone
+            # line, wherever that block is (e.g. a sidebar that the parser emits at the end).
+            name = _name_near_contact(out)
+            if name:
+                identity["full_name"] = name
         warnings += [ParseWarning.pii_redaction_uncertain, ParseWarning.needs_review]
 
     if name:

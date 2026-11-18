@@ -1,0 +1,102 @@
+{
+  "rubric_id": 6,
+  "jd": "JD_006",
+  "criteria": [
+    {
+      "criterion_id": "C01",
+      "name": "Relevant Academic Background",
+      "description": "Degree or ongoing education in IT, Business, Finance, Accounting, or related fields.",
+      "priority": "must_have",
+      "supported": "Currently pursuing or holds a degree in Information Technology, Business Administration, Finance, Accounting, or a closely related discipline with clear relevant coursework listed.",
+      "partial": "Studying or holds a degree in a loosely related technical or business field without specific relevant coursework listed."
+    },
+    {
+      "criterion_id": "C02",
+      "name": "Business Analysis Fundamentals",
+      "description": "Understanding of business analysis concepts, requirement gathering, and basic modeling.",
+      "priority": "must_have",
+      "supported": "Demonstrates clear knowledge of business analysis concepts through relevant coursework, certifications, or projects involving business requirement gathering, process mapping, or user story creation.",
+      "partial": "Mentions business analysis as a skill or lists basic coursework without detailed project application or deliverables."
+    },
+    {
+      "criterion_id": "C03",
+      "name": "Software Testing & Quality Assurance",
+      "description": "Ability to design test scenarios, write test cases, and execute module testing.",
+      "priority": "should_have",
+      "supported": "Has hands-on experience writing test cases, executing software test scenarios, or conducting UAT during academic, personal, or internship projects.",
+      "partial": "Mentions basic testing concepts or QA awareness in skills list without explicit project experience writing test cases."
+    },
+    {
+      "criterion_id": "C04",
+      "name": "Ticket Tracking & Issue Management",
+      "description": "Familiarity with tracking tickets, verifying bug fixes, and logging issues.",
+      "priority": "should_have",
+      "supported": "Demonstrates experience using issue tracking tools (e.g., Jira, Redmine, GitHub Issues) to follow up on tickets and verify software bug fixes.",
+      "partial": "Lists issue tracking tools in skill set without concrete project descriptions of ticket management."
+    },
+    {
+      "criterion_id": "C05",
+      "name": "User Guide & Technical Documentation",
+      "description": "Capability to write user guides, feature documentation, and step-by-step usage flows.",
+      "priority": "should_have",
+      "supported": "Has created user manuals, technical guides, process documentation, or system documentation in project or work experience.",
+      "partial": "Mentions documentation skills or has basic experience writing project summary reports."
+    },
+    {
+      "criterion_id": "C06",
+      "name": "English Language Proficiency",
+      "description": "Fluency in written and spoken English for documentation and workplace communication.",
+      "priority": "must_have",
+      "supported": "Exhibits strong English proficiency evidenced by international certificates (IELTS 6.5+, TOEIC 750+), English-medium education, or documentation written in English.",
+      "partial": "Lists intermediate English skills or standardized test scores slightly below target without documentation proof."
+    },
+    {
+      "criterion_id": "C07",
+      "name": "Cross-functional Collaboration",
+      "description": "Ability to collaborate effectively with technical, project, and external teams to clarify requirements and resolve issues.",
+      "priority": "should_have",
+      "supported": "Provides clear evidence of cross-functional team project work, liaising between developers and stakeholders, or coordinating team activities.",
+      "partial": "Mentions general teamwork skills without specific examples of cross-functional coordination or conflict resolution."
+    },
+    {
+      "criterion_id": "C08",
+      "name": "ERP & Odoo System Knowledge",
+      "description": "Familiarity or experience with Odoo or other Enterprise Resource Planning systems.",
+      "priority": "nice_to_have",
+      "supported": "Has hands-on experience, coursework, or certifications related to Odoo or other ERP systems (e.g., SAP, Oracle, NetSuite).",
+      "partial": "Mentions theoretical awareness of ERP software concepts without hands-on system exposure."
+    },
+    {
+      "criterion_id": "C09",
+      "name": "Finance & Accounting Principles",
+      "description": "Understanding of fundamental accounting and financial concepts applicable to business software.",
+      "priority": "nice_to_have",
+      "supported": "Demonstrates academic coursework, certifications, or project application in financial accounting, management accounting, or bookkeeping.",
+      "partial": "Mentions introductory finance/accounting knowledge without detailed course or project evidence."
+    },
+    {
+      "criterion_id": "C10",
+      "name": "Analytical & Problem-Solving Skills",
+      "description": "Ability to analyze requirements, identify root causes, and solve logical problems with detail orientation.",
+      "priority": "should_have",
+      "supported": "Demonstrates strong analytical mindset through data analysis projects, complex problem solving in academic competitions, or detailed requirement analysis.",
+      "partial": "Claims analytical skills or problem-solving capability in skills summary without detailed evidence in project descriptions."
+    },
+    {
+      "criterion_id": "C11",
+      "name": "Planning & Task Prioritization",
+      "description": "Skills in organizing work, managing deadlines, and prioritizing tasks efficiently.",
+      "priority": "should_have",
+      "supported": "Shows evidence of project management, task breakdown, or leading group project timelines and deliverables effectively.",
+      "partial": "Lists time management or organization as skills without specific implementation examples."
+    },
+    {
+      "criterion_id": "C12",
+      "name": "Proactive Learning & Adaptability",
+      "description": "Demonstrated capability to quickly learn new software tools, domain frameworks, and processes.",
+      "priority": "should_have",
+      "supported": "Shows a pattern of self-learning new tech stacks, tools, or domain certifications beyond standard university curriculum.",
+      "partial": "Mentions quick learning ability in personal summary without external certifications or self-taught project evidence."
+    }
+  ]
+}

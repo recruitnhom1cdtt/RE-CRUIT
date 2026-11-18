@@ -4,13 +4,13 @@ export type Priority = "must_have" | "should_have" | "nice_to_have";
 export const RUBRIC_STATUS_LABEL: Record<RubricStatus, string> = {
   draft: "Nháp",
   hr_reviewed: "HR đã rà soát",
-  approved_locked: "Đã phê duyệt & khóa",
+  approved_locked: "Đã phê duyệt và khóa",
 };
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
-  must_have: "Must-have",
-  should_have: "Should-have",
-  nice_to_have: "Nice-to-have",
+  must_have: "Bắt buộc (Must-have)",
+  should_have: "Nên có (Should-have)",
+  nice_to_have: "Điểm cộng (Nice-to-have)",
 };
 
 export const EVIDENCE_TYPES = [
@@ -30,7 +30,7 @@ export const EVIDENCE_LABEL: Record<EvidenceType, string> = {
   work: "Công việc",
   internship: "Thực tập",
   course_project: "Đồ án môn học",
-  personal_project: "Dự án cá nhân/nhóm",
+  personal_project: "Dự án cá nhân hoặc nhóm",
   competition: "Cuộc thi",
   extracurricular: "Ngoại khóa",
   certification: "Chứng chỉ",
@@ -48,6 +48,9 @@ export type Criterion = {
   competency_group: string;
   level_descriptors: { supported: string; partial: string };
   accepted_evidence_types: EvidenceType[];
+  /** JD requirement this criterion comes from; verified verbatim against the JD by the backend. */
+  jd_source?: string | null;
+  jd_source_verified?: boolean | null;
 };
 
 export type Rubric = {
@@ -72,6 +75,8 @@ export type RubricRef = { id: number; version: number; status: RubricStatus; cre
 export type JobSummary = {
   id: number;
   title: string;
+  /** Role title extracted by AI (falls back to the file's first line). Use this for display. */
+  display_title?: string;
   source_filename: string | null;
   created_at: string;
   latest_rubric: RubricRef | null;
@@ -84,7 +89,7 @@ export type RunStatus = "pending" | "running" | "completed" | "failed" | "stoppe
 
 export const PARSE_STATUS_LABEL: Record<ParseStatus, string> = {
   parsed: "Đọc thành công",
-  needs_ocr: "CV dạng ảnh – cần OCR",
+  needs_ocr: "CV dạng ảnh, cần OCR",
   parse_failed: "Lỗi đọc file",
   unreadable_file: "File không hợp lệ",
 };
@@ -98,10 +103,10 @@ export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
 };
 
 export const WARNING_LABEL: Record<string, string> = {
-  multi_column_suspected: "Nghi bố cục nhiều cột",
+  multi_column_suspected: "Nghi ngờ bố cục nhiều cột",
   needs_review: "Cần HR kiểm tra",
   pii_redaction_uncertain: "Ẩn danh có thể chưa đầy đủ",
-  injection_suspected: "Nghi chứa chỉ dẫn giả mạo",
+  injection_suspected: "Nghi ngờ có câu lệnh chèn vào CV",
 };
 
 export const PARSE_ERROR_LABEL: Record<string, string> = {
@@ -110,7 +115,7 @@ export const PARSE_ERROR_LABEL: Record<string, string> = {
   unsupported_or_mismatched_type: "Không phải PDF/DOCX hoặc đuôi file không khớp nội dung",
   too_many_pages: "Vượt quá 10 trang",
   encrypted_pdf: "PDF có mật khẩu",
-  no_text_layer: "Không có lớp văn bản (CV scan)",
+  no_text_layer: "Không có lớp văn bản (CV dạng ảnh scan)",
   no_pages: "PDF hỏng cấu trúc",
   pdf_open_failed: "Không mở được PDF",
   docx_open_failed: "Không mở được DOCX",
@@ -174,6 +179,13 @@ export const REQ_STATUS_LABEL: Record<RequirementStatus, string> = {
   partial: "Đáp ứng một phần",
   missing: "Không tìm thấy bằng chứng",
   insufficient_information: "Chưa đủ thông tin",
+};
+
+export const REQ_STATUS_BADGE: Record<RequirementStatus, "success" | "info" | "neutral" | "warning"> = {
+  supported: "success",
+  partial: "info",
+  missing: "neutral",
+  insufficient_information: "warning",
 };
 
 export const REQ_STATUS_HINT: Record<RequirementStatus, string> = {
@@ -240,6 +252,7 @@ export type InterviewQuestion = {
   criterion_id: string;
   question: string;
   purpose: string | null;
+  look_for?: string | null;
   question_bank_ref: string | null;
   guardrail_reason: string | null;
 };

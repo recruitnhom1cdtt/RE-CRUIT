@@ -17,6 +17,20 @@ router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 DB = Annotated[Session, Depends(get_db)]
 
 
+def _display_title(db: Session, job: Job) -> str:
+    """Human-friendly JD name: the role title extracted by Agent 1 if available, else the file's first line.
+    The first line is often a company header ("Company Description", "TUYỂN DỤNG:"), so it is only a fallback."""
+    analysis = db.execute(
+        select(JDAnalysisRecord.analysis).where(JDAnalysisRecord.job_id == job.id).order_by(JDAnalysisRecord.id.desc()).limit(1)
+    ).scalar_one_or_none()
+    title = str((analysis or {}).get("title") or "").strip()
+    if not title:
+        return job.title
+    if title.isupper():  # "CHUYÊN VIÊN PHÂN TÍCH" -> "Chuyên viên phân tích"
+        title = title.capitalize()
+    return title
+
+
 def _job_summary(db: Session, job: Job) -> dict:
     latest = db.execute(
         select(Rubric).where(Rubric.job_id == job.id).order_by(Rubric.version.desc()).limit(1)
@@ -24,6 +38,7 @@ def _job_summary(db: Session, job: Job) -> dict:
     return {
         "id": job.id,
         "title": job.title,
+        "display_title": _display_title(db, job),
         "source_filename": job.source_filename,
         "language": job.language,
         "created_at": job.created_at,

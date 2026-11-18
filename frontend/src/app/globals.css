@@ -1,4 +1,13 @@
-@import "tailwindcss";
+/* Astryx (Meta design system, beta) + Tailwind v4. The @layer order MUST come first: unlayered or
+   later-layer CSS overrides Astryx regardless of specificity (see Astryx docs "Next.js + Tailwind"). */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "@astryxdesign/core/tailwind-theme.css";
+@import "tailwindcss/utilities.css" layer(utilities);
 
 :root {
   --background: #f8fafc;
@@ -29,9 +38,11 @@
   --color-accent: var(--accent);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  /* System fonts with full Vietnamese glyph coverage; no network font fetch. */
-  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    /* System fonts with full Vietnamese glyph coverage; no network font fetch. */
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  }
 }
