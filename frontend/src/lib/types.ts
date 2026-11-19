@@ -80,6 +80,7 @@ export type JobSummary = {
   source_filename: string | null;
   created_at: string;
   latest_rubric: RubricRef | null;
+  archived?: boolean;
 };
 
 export type JobDetail = JobSummary & { raw_text: string; analysis: Record<string, unknown> | null };

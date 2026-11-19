@@ -18,7 +18,9 @@ from app.services.normalization import verify_jd_source
 
 ANALYSIS_PROMPT = ("job_analysis", "v1")
 # v2: each criterion cites its JD requirement verbatim (traceability) + Vietnamese sentence case.
-RUBRIC_PROMPT = ("propose_rubric", "v2")
+# v3 (trial feedback 19/11): one competency per criterion (no "A hoặc B" descriptors); must-have
+# descriptors must not require nice-to-have extras such as links; tools used in a project count as met.
+RUBRIC_PROMPT = ("propose_rubric", "v3")
 
 DEFAULT_PRIORITY_SHARE = {Priority.must_have: 60, Priority.should_have: 30, Priority.nice_to_have: 10}
 EARLY_CAREER = {"intern", "fresher"}

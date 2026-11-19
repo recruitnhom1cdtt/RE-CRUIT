@@ -29,6 +29,25 @@ function Check({ ok, label }: { ok: boolean | null; label: string }) {
   );
 }
 
+/** Evidence the validator kept: quote found in the CV and not judged as non-supporting. */
+const accepted = (e: EvidenceItem) => e.quote_exists && e.support_correct !== false;
+
+function EvidenceQuote({ e, rejected }: { e: EvidenceItem; rejected?: boolean }) {
+  return (
+    <blockquote className={`rounded-md border-l-4 bg-background p-2 ${rejected ? "border-red-300 dark:border-red-800" : "border-border"}`}>
+      <p className={`text-sm ${rejected ? "line-through decoration-red-400/60" : ""}`}>“{e.quote}”</p>
+      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+        <span className="text-xs text-muted">
+          {e.page ? `Trang ${e.page}` : ""} {e.segment_id ? `· đoạn ${e.segment_id}` : ""}
+        </span>
+        <Check ok={e.quote_exists} label={`Có trong CV (${MATCH_LABEL[e.match_type]})`} />
+        <Check ok={e.support_correct} label="Chứng minh được tiêu chí" />
+      </div>
+      {e.support_reason ? <p className="mt-1 text-xs text-muted">{e.support_reason}</p> : null}
+    </blockquote>
+  );
+}
+
 export function StatusPill({ status }: { status: RequirementStatus }) {
   return (
     <span title={REQ_STATUS_HINT[status]} className="inline-block">
@@ -134,19 +153,22 @@ export function EvidenceBreakdown({ assessments }: { assessments: Assessment[] }
                     {a.rationale ? <p className="text-xs text-muted">Nhận định: {a.rationale}</p> : null}
                     {a.downgrade_reason ? <p className="text-xs text-amber-700 dark:text-amber-400">{a.downgrade_reason}</p> : null}
                     {a.evidence.length === 0 ? <p className="text-xs text-muted">Không có trích dẫn.</p> : null}
-                    {a.evidence.map((e, i) => (
-                      <blockquote key={i} className="rounded-md border-l-4 border-border bg-background p-2">
-                        <p className="text-sm">“{e.quote}”</p>
-                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                          <span className="text-xs text-muted">
-                            {e.page ? `Trang ${e.page}` : ""} {e.segment_id ? `· đoạn ${e.segment_id}` : ""}
-                          </span>
-                          <Check ok={e.quote_exists} label={`Có trong CV (${MATCH_LABEL[e.match_type]})`} />
-                          <Check ok={e.support_correct} label="Chứng minh được tiêu chí" />
-                        </div>
-                        {e.support_reason ? <p className="mt-1 text-xs text-muted">{e.support_reason}</p> : null}
-                      </blockquote>
+                    {a.evidence.filter(accepted).map((e, i) => (
+                      <EvidenceQuote key={i} e={e} />
                     ))}
+                    {a.evidence.some((e) => !accepted(e)) ? (
+                      <details className="rounded-md border border-dashed border-border p-2">
+                        <summary className="cursor-pointer text-xs text-muted">
+                          {a.evidence.filter((e) => !accepted(e)).length} trích dẫn bị hệ thống loại (không có nguyên văn trong CV hoặc không chứng
+                          minh được tiêu chí), không dùng để chấm điểm
+                        </summary>
+                        <div className="mt-2 space-y-2 opacity-70">
+                          {a.evidence.filter((e) => !accepted(e)).map((e, i) => (
+                            <EvidenceQuote key={i} e={e} rejected />
+                          ))}
+                        </div>
+                      </details>
+                    ) : null}
                   </div>
                 ) : null}
               </td>

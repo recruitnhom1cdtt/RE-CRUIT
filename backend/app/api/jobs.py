@@ -1,12 +1,14 @@
+import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.core.roles import Role, current_role, require_role
-from app.db.models import JDAnalysisRecord, Job, Rubric
+from app.db.models import AuditEvent, JDAnalysisRecord, Job, Rubric
 from app.db.session import get_db
 from app.schemas.common import ParseStatus
 from app.services import rubrics, workflow
@@ -43,17 +45,42 @@ def _job_summary(db: Session, job: Job) -> dict:
         "language": job.language,
         "created_at": job.created_at,
         "latest_rubric": {"id": latest.id, "version": latest.version, "status": latest.status.value} if latest else None,
+        "archived": bool(job.archived),
     }
 
 
+_CV_MARKERS = re.compile(r"curriculum vitae|\bresume\b|họ và tên|họ tên\s*:|ngày sinh|date of birth|mục tiêu nghề nghiệp|career objective"
+                         r"|hồ sơ ứng viên|thông tin cá nhân|personal information", re.I)
+# JD section headings at the start of a line (a CV may say "requirements gathering" in its skills, so
+# words alone are not enough), plus a few phrases only job ads use.
+_JD_MARKERS = re.compile(
+    r"^\W*(mô tả công việc|yêu cầu ứng viên|yêu cầu công việc|yêu cầu\s*:|quyền lợi|phúc lợi|job description|responsibilities"
+    r"|key responsibilities|requirements|qualifications|benefits|what we offer|how to apply|cách thức ứng tuyển)\b"
+    r"|we are looking for|chúng tôi đang tìm|tuyển dụng\s*:", re.I | re.M)
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+_PHONE = re.compile(r"(?<!\d)(\+84|0)[\s.\-]?\d{2,3}([\s.\-]?\d{3}){2}(?!\d)")
+
+
+def looks_like_cv(text: str) -> bool:
+    """Heuristic guard against uploading a CV as a JD (seen in the hosted trial). A JD can contain an HR
+    email, so we only flag text that has CV markers or personal contact data AND no JD markers."""
+    head = text[:3000]
+    cv_signals = bool(_CV_MARKERS.search(head)) + bool(_EMAIL.search(head) and _PHONE.search(head))
+    return cv_signals >= 1 and not _JD_MARKERS.search(text)
+
+
 @router.post("")
-async def upload_jd(db: DB, file: Annotated[UploadFile, File()], role: Annotated[Role, Depends(require_role(Role.hr))]):
+async def upload_jd(db: DB, file: Annotated[UploadFile, File()], role: Annotated[Role, Depends(require_role(Role.hr))],
+                    force: Annotated[bool, Form()] = False):
     data = await file.read()
     result = parse_document(file.filename or "jd", data)
     if result.status != ParseStatus.parsed:
         raise AppError("invalid_file", "Không đọc được JD. Chỉ hỗ trợ PDF/DOCX có văn bản.", 400,
                        {"parse_status": result.status.value, "reason": result.error_message})
     text = segments_to_text(result.segments)
+    if not force and looks_like_cv(text):
+        raise AppError("looks_like_cv", "File này có vẻ là một CV chứ không phải JD (có thông tin cá nhân, không có phần "
+                       "mô tả công việc / yêu cầu). CV phải tải ở phần “Sàng lọc CV” trong trang của một JD.", 400)
     title = result.segments[0].text.splitlines()[0][:300] if result.segments else (file.filename or "JD")
     job = Job(title=title, source_filename=file.filename, raw_text=text)
     db.add(job)
@@ -62,9 +89,28 @@ async def upload_jd(db: DB, file: Annotated[UploadFile, File()], role: Annotated
 
 
 @router.get("")
-def list_jobs(db: DB, _: Annotated[Role, Depends(current_role)]):
-    jobs = db.execute(select(Job).order_by(Job.id.desc())).scalars().all()
-    return [_job_summary(db, j) for j in jobs]
+def list_jobs(db: DB, _: Annotated[Role, Depends(current_role)], include_archived: bool = False):
+    q = select(Job).order_by(Job.id.desc())
+    if not include_archived:
+        q = q.where(Job.archived.is_(False))
+    return [_job_summary(db, j) for j in db.execute(q).scalars().all()]
+
+
+class ArchiveIn(BaseModel):
+    archived: bool
+
+
+@router.post("/{job_id}/archive")
+def archive_job(job_id: int, body: ArchiveIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """Hide/unhide a JD (wrong upload, duplicate). Nothing is deleted; locked rubrics and runs are kept."""
+    job = db.get(Job, job_id)
+    if job is None:
+        raise AppError("job_not_found", "Không tìm thấy JD.", 404)
+    job.archived = body.archived
+    db.add(AuditEvent(actor_role=role.value, action="job_archived" if body.archived else "job_unarchived",
+                      entity_type="job", entity_id=str(job_id)))
+    db.commit()
+    return _job_summary(db, job)
 
 
 @router.get("/{job_id}")

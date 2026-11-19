@@ -38,6 +38,10 @@ export default function JobDetailPage() {
     }
   };
 
+  if (!/^\d+$/.test(id))
+    return (
+      <ErrorText message={`Không có trang JD “${id}”. Muốn tải JD mới, vào Danh sách JD và dùng khung “Tải JD mới”.`} />
+    );
   if (!job) return error ? <ErrorText message={error} /> : <Loading />;
 
   const analyzeAction =

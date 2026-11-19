@@ -6,6 +6,7 @@ explanation built from data by template (never free LLM text). Hiring Manager de
 """
 
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.schemas.common import Priority, RequirementStatus as S, STATUS_CONTRIBUTION
 from app.schemas.scoring import ComparisonCell, ComparisonRow, RadarData, RadarSeries
@@ -37,7 +38,9 @@ def _explanation(c: CandidateResultInfo, criteria: list[CriterionInfo]) -> str:
     n = len(criteria)
     sup = sum(1 for s in c.statuses.values() if s is S.supported)
     par = sum(1 for s in c.statuses.values() if s is S.partial)
-    parts = [f"Điểm {c.total_score:.1f}/100; đáp ứng {sup}/{n} tiêu chí, đáp ứng một phần {par}."]
+    # Round half-up like the UI does (Python's :.1f rounds 11.25 to 11.2 while the browser shows 11.3).
+    shown = Decimal(str(c.total_score)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    parts = [f"Điểm {shown}/100; đáp ứng {sup}/{n} tiêu chí, đáp ứng một phần {par}."]
     if c.must_have_flags:
         parts.append("Must-have chưa có đủ bằng chứng: " + ", ".join(f"{f} {by_id[f].name}" for f in c.must_have_flags) + ".")
     gaps = sorted(

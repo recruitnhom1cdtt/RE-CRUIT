@@ -77,6 +77,21 @@ export default function RubricPage() {
   };
 
   const totalRaw = useMemo(() => criteria.reduce((s, c) => s + (Number(c.weight_raw) || 0), 0), [criteria]);
+
+  // Rubric sanity hints (from trial feedback). Advisory only: HR and the Hiring Manager decide.
+  const qualityWarnings = useMemo(() => {
+    const out: string[] = [];
+    const label = (i: number) => `C${String(i + 1).padStart(2, "0")}`;
+    const must = criteria.map((c, i) => ({ c, i })).filter(({ c }) => c.priority === "must_have");
+    const minMust = must.length ? Math.min(...must.map(({ c }) => Number(c.weight_raw) || 0)) : 0;
+    criteria.forEach((c, i) => {
+      if (c.priority !== "must_have" && must.length && (Number(c.weight_raw) || 0) > minMust)
+        out.push(`${label(i)} “${c.name}” chỉ là ${c.priority === "should_have" ? "Nên có" : "Điểm cộng"} nhưng trọng số cao hơn một tiêu chí Bắt buộc.`);
+      if (c.priority === "must_have" && /\b(link|đính kèm|liên kết|portfolio|attach)/i.test(c.level_descriptors.supported))
+        out.push(`${label(i)} “${c.name}” là Bắt buộc nhưng mức “đáp ứng đầy đủ” đòi link/đính kèm. CV mô tả rất chi tiết vẫn chỉ được “một phần”. Kiểm tra JD có thật sự bắt buộc điều này không.`);
+    });
+    return out;
+  }, [criteria]);
   const preview = (w: number) => (totalRaw > 0 ? ((w / totalRaw) * 100).toFixed(1) : "–");
 
   const update = (key: string, patch: Partial<EditCriterion>) => {
@@ -250,6 +265,11 @@ export default function RubricPage() {
             Đánh dấu HR đã rà soát
           </ConfirmButton>
         ) : null}
+        {role === "hiring_manager" && rubric.status === "draft" ? (
+          <Button disabled title="HR cần rà soát và bấm “Đánh dấu HR đã rà soát” trước, sau đó nút này mới dùng được.">
+            Phê duyệt và khóa rubric
+          </Button>
+        ) : null}
         {role === "hiring_manager" && rubric.status === "hr_reviewed" ? (
           <ConfirmButton
             disabled={busy}
@@ -323,6 +343,21 @@ export default function RubricPage() {
           <p className="mt-2 text-xs text-muted">Mỗi nhóm phải có ít nhất một tiêu chí. Mỗi nhóm là một trục của biểu đồ radar, theo đúng thứ tự này.</p>
         ) : null}
       </Card>
+
+      {qualityWarnings.length ? (
+        <Banner
+          status="warning"
+          title="Nên xem lại trước khi khóa"
+          description={
+            <ul className="list-disc space-y-1 pl-5">
+              {qualityWarnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          }
+          collapsible={false}
+        />
+      ) : null}
 
       <Card title={`Tiêu chí (${criteria.length})`}>
         <div className="overflow-x-auto">

@@ -52,6 +52,9 @@ class Job(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(300))
     source_filename: Mapped[str | None] = mapped_column(String(300))
+    # Hidden from the JD list (wrong upload, duplicate). Nothing is deleted: locked rubrics and runs
+    # stay intact for audit; HR can unhide.
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     raw_text: Mapped[str] = mapped_column(Text)
     language: Mapped[str | None] = mapped_column(String(10))
 
