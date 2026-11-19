@@ -60,6 +60,15 @@ def test_cv_upload_blocked_unless_forced_and_jd_can_be_archived(client):
     assert job_id in [j["id"] for j in client.get("/api/jobs?include_archived=true", headers=hr).json()]
 
 
+def test_position_stats_and_candidates_endpoint(client):
+    hr = {"X-Role": "hr"}
+    jd = DATA / "jd_samples" / "JD_002.docx"
+    job = client.post("/api/jobs", headers=hr, files={"file": (jd.name, jd.read_bytes())}).json()
+    assert job["run_count"] == 0 and job["cv_count"] == 0 and job["top_score"] is None
+    assert client.get(f"/api/jobs/{job['id']}/candidates", headers={"X-Role": "hiring_manager"}).json() == []
+    assert client.get("/api/jobs/999999/candidates", headers=hr).status_code == 404
+
+
 def test_explanation_rounds_half_up_like_the_ui():
     crit = [CriterionInfo("C01", "A", Priority.must_have, 100, "G")]
     row = build_comparison([CandidateResultInfo("CAND-001", 11.25, {"G": 11.25}, [], {"C01": S.partial})], crit)[0]

@@ -116,12 +116,12 @@ Mở http://localhost:3000 và kiểm tra http://localhost:8000/api/health.
 
 ## Kịch bản demo
 
-1. Chọn vai trò **HR**, vào **Danh sách JD**, bấm **Tải lên và mở JD** với file `data/jd_samples/JD_001.docx`, rồi bấm **Phân tích JD và đề xuất rubric**.
+1. Chọn vai trò **HR**, vào **Vị trí tuyển dụng**, bấm **Tải lên và mở JD** với file `data/jd_samples/JD_001.docx`, rồi bấm **Phân tích JD và đề xuất rubric**.
 2. Trên rubric do Agent 1 đề xuất: chỉnh sửa nếu cần, bấm **Lưu**, rồi **Đánh dấu HR đã rà soát**.
 3. Đổi sang **Hiring Manager** và bấm **Phê duyệt và khóa rubric**.
 4. Quay về **HR**: ở trang JD, phần **Sàng lọc CV**, tải 5 file `data/cv_samples/JD_001/CV_00*.pdf`.
 5. Xem lượt sàng lọc: trạng thái đọc CV, điểm, cờ Must-have, số câu hỏi phỏng vấn, shortlist tham khảo, biểu đồ radar, bảng so sánh, nút xuất CSV. Bấm từng mã ứng viên để xem bằng chứng theo tiêu chí và câu hỏi phỏng vấn kèm dấu hiệu câu trả lời tốt.
-6. Ở vai trò HR, bấm **Hiện danh tính** để xem bảng ánh xạ `CAND-xxx` ↔ họ tên. Hiring Manager không thấy nút này.
+6. Mở tab **Ứng viên** của vị trí để xem mọi ứng viên qua các lượt sàng lọc (tên, điểm, cờ Must-have), tìm theo tên và sắp xếp theo điểm.
 
 ## Kiểm thử và đánh giá
 
@@ -143,7 +143,7 @@ cd backend
 MVP **không có đăng nhập**. Vai trò (HR / Hiring Manager) được chọn trên giao diện và gửi qua header `X-Role`. Backend kiểm tra vai trò cho các thao tác:
 - rà soát rubric: chỉ HR;
 - phê duyệt và khóa rubric: chỉ Hiring Manager;
-- xem bảng danh tính ứng viên: chỉ HR.
+- xem tên ứng viên: cả HR và Hiring Manager (quyết định của nhóm 19/11/2026, mỗi lần xem đều ghi audit); email và số điện thoại: chỉ HR. AI vẫn chỉ nhận CV đã ẩn danh.
 
 Đây là **mô phỏng cho demo, không phải bảo mật production**.
 

@@ -59,7 +59,7 @@ def get_candidate(run_id: int, candidate_id: str, db: DB, _: Annotated[Role, Dep
 
 
 @router.get("/{run_id}/identities")
-def get_identities(run_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+def get_identities(run_id: int, db: DB, role: Annotated[Role, Depends(current_role)]):
     _get_run(db, run_id)
     return runs.identities(db, run_id, role)
 

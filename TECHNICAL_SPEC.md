@@ -117,7 +117,7 @@ flowchart TB
 5. Với mỗi CV (song song tối đa `MAX_PARALLEL_CVS`): Agent 2 đọc file → chuẩn hóa → **tách PII bằng luật** → gắn cờ prompt injection. Chỉ CV `parsed` mới đi tiếp.
 6. Agent 3: LLM gán trạng thái và trích dẫn cho mọi tiêu chí → Lớp 1 (Quote Existence) → Lớp 2 (luật + LLM kiểm chứng độc lập) → hỏi lại các tiêu chí bị bác, tối đa 2 lần → hạ trạng thái nếu vẫn sai → Python tính điểm.
 7. Agent 4: bảng so sánh, shortlist tham khảo, Radar; Interview Copilot sinh câu hỏi → Output Guardrail.
-8. UI hiển thị kết quả. HR có thể xem bảng danh tính (có ghi audit).
+8. UI hiển thị kết quả kèm tên ứng viên cho HR và Hiring Manager (đọc từ bảng danh tính, có ghi audit; email/điện thoại chỉ HR). Từ 19/11/2026 theo quyết định của nhóm.
 
 ------------------------------------------------------------------------
 
@@ -332,7 +332,7 @@ Nhãn do **người** gán theo `data/benchmark/LABELING_GUIDE.md`; đầu ra AI
 
 - Kiểm tra định dạng thực của file (không chỉ phần mở rộng), dung lượng và số trang.
 - Secret chỉ để trong `.env` (gitignored); repo chỉ có `.env.example`.
-- Chỉ HR xem được bảng danh tính, và mỗi lần xem được ghi vào `audit_events`.
+- Tên ứng viên hiển thị cho HR và Hiring Manager (quyết định 19/11/2026); email và điện thoại chỉ HR. Mỗi lần đọc bảng danh tính được ghi vào `audit_events`. LLM vẫn chỉ nhận văn bản đã ẩn danh.
 - **Ngoài phạm vi:** đăng nhập, HTTPS, sao lưu, chính sách lưu trữ/xóa CV.
 
 ### 10.3. Rủi ro

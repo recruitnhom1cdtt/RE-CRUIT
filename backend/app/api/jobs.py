@@ -3,12 +3,21 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.core.roles import Role, current_role, require_role
-from app.db.models import AuditEvent, JDAnalysisRecord, Job, Rubric
+from app.db.models import (
+    AuditEvent,
+    Candidate,
+    CandidateIdentity,
+    CandidateScoreRecord,
+    JDAnalysisRecord,
+    Job,
+    Rubric,
+    ScreeningRun,
+)
 from app.db.session import get_db
 from app.schemas.common import ParseStatus
 from app.services import rubrics, workflow
@@ -33,11 +42,22 @@ def _display_title(db: Session, job: Job) -> str:
     return title
 
 
+def _position_stats(db: Session, job_id: int) -> dict:
+    """Small dashboard numbers for the position list: runs, CVs received, CVs scored, best score."""
+    run_ids = select(ScreeningRun.id).where(ScreeningRun.job_id == job_id)
+    runs = db.execute(select(func.count()).select_from(ScreeningRun).where(ScreeningRun.job_id == job_id)).scalar() or 0
+    cvs = db.execute(select(func.count()).select_from(Candidate).where(Candidate.run_id.in_(run_ids))).scalar() or 0
+    scored, top = db.execute(select(func.count(), func.max(CandidateScoreRecord.total_score))
+                             .where(CandidateScoreRecord.run_id.in_(run_ids))).one()
+    return {"run_count": runs, "cv_count": cvs, "scored_count": scored or 0, "top_score": top}
+
+
 def _job_summary(db: Session, job: Job) -> dict:
     latest = db.execute(
         select(Rubric).where(Rubric.job_id == job.id).order_by(Rubric.version.desc()).limit(1)
     ).scalar_one_or_none()
     return {
+        **_position_stats(db, job.id),
         "id": job.id,
         "title": job.title,
         "display_title": _display_title(db, job),
@@ -94,6 +114,35 @@ def list_jobs(db: DB, _: Annotated[Role, Depends(current_role)], include_archive
     if not include_archived:
         q = q.where(Job.archived.is_(False))
     return [_job_summary(db, j) for j in db.execute(q).scalars().all()]
+
+
+@router.get("/{job_id}/candidates")
+def list_job_candidates(job_id: int, db: DB, role: Annotated[Role, Depends(current_role)]):
+    """Every candidate screened for this position, across all runs, newest first. Shows the candidate's
+    name to both roles (decision 19/11/2026); contact details are not included. Access is audited."""
+    if db.get(Job, job_id) is None:
+        raise AppError("job_not_found", "Không tìm thấy JD.", 404)
+    rows = db.execute(
+        select(Candidate, ScreeningRun, Rubric, CandidateScoreRecord, CandidateIdentity)
+        .join(ScreeningRun, ScreeningRun.id == Candidate.run_id)
+        .join(Rubric, Rubric.id == ScreeningRun.rubric_id)
+        .outerjoin(CandidateScoreRecord, (CandidateScoreRecord.run_id == Candidate.run_id)
+                   & (CandidateScoreRecord.candidate_id == Candidate.id))
+        .outerjoin(CandidateIdentity, CandidateIdentity.candidate_id == Candidate.id)
+        .where(ScreeningRun.job_id == job_id)
+        .order_by(Candidate.created_at.desc(), Candidate.id.desc())
+    ).all()
+    db.add(AuditEvent(actor_role=role.value, action="pii_mapping_viewed", entity_type="job", entity_id=str(job_id)))
+    db.commit()
+    return [{
+        "candidate_id": c.id, "run_id": run.id, "rubric_id": rub.id, "rubric_version": rub.version,
+        "file_sha256": c.file_sha256,  # same CV screened again (new rubric version, re-upload) -> grouped in the UI
+        "created_at": c.created_at, "parse_status": c.parse_status.value, "screening_error": c.screening_error,
+        "total_score": score.total_score if score else None,
+        "must_have_flags": list(score.must_have_flags) if score else [],
+        "full_name": ident.full_name if ident else None,
+        "original_filename": ident.original_filename if ident else None,
+    } for c, run, rub, score, ident in rows]
 
 
 class ArchiveIn(BaseModel):

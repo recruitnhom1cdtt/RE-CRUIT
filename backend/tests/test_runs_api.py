@@ -93,10 +93,13 @@ def test_run_parses_each_cv_independently_and_keeps_pii_out(env):
                 "12/03/2004", "022204000111", "Hải Phòng"):
         assert pii not in sent
 
-    # Identity mapping: HR yes, Hiring Manager no
-    assert client.get(f"/api/runs/{run_id}/identities", headers=HM).status_code == 403
+    # Identity mapping (decision 19/11): both roles see names; contact details stay HR-only
     ids = client.get(f"/api/runs/{run_id}/identities", headers=HR).json()
     assert {"Phạm Hoàng Nam", "Đặng Ngọc Anh"} <= {i["full_name"] for i in ids}
+    assert any(i["email"] for i in ids)
+    hm_ids = client.get(f"/api/runs/{run_id}/identities", headers=HM).json()
+    assert {"Phạm Hoàng Nam", "Đặng Ngọc Anh"} <= {i["full_name"] for i in hm_ids}
+    assert all(i["email"] is None and i["phone"] is None for i in hm_ids)
 
     # Candidate detail (visible to HM) is redacted
     parsed = [c for c in run["candidates"] if c["parse_status"] == "parsed"]
@@ -109,7 +112,7 @@ def test_run_parses_each_cv_independently_and_keeps_pii_out(env):
     with engine.connect() as conn:
         audited = conn.execute(text("SELECT count(*) FROM audit_events WHERE action='pii_mapping_viewed' AND entity_id=:r"),
                                {"r": str(run_id)}).scalar()
-    assert audited == 1
+    assert audited == 2  # one audit row per identity view (HR + Hiring Manager above)
 
 
 def test_too_many_files_rejected(env):

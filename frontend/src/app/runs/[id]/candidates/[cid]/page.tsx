@@ -9,6 +9,7 @@ import { EvidenceBreakdown, ScoreSummary } from "@/components/EvidenceBreakdown"
 import { InterviewQuestions, QUESTIONS_ANCHOR } from "@/components/InterviewQuestions";
 import { Card, ErrorText, Hint, Loading, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
+import { candidateLabel, cleanFilename, useIdentities } from "@/lib/identity";
 import { useRole } from "@/lib/role";
 import { EVIDENCE_LABEL, WARNING_LABEL, type CandidateDetail, type EvidenceType, type Run } from "@/lib/types";
 
@@ -17,6 +18,7 @@ export default function CandidatePage() {
   const { role } = useRole();
   const [c, setC] = useState<CandidateDetail | null>(null);
   const [siblings, setSiblings] = useState<string[]>([]);
+  const ids = useIdentities(id);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,6 +33,7 @@ export default function CandidatePage() {
   }, [id, role]);
 
   if (!c) return error ? <ErrorText message={error} /> : <Loading />;
+  const label = (x: string) => candidateLabel(ids[x], x);
   const s = c.structured;
   const pos = siblings.indexOf(cid);
   const prev = pos > 0 ? siblings[pos - 1] : null;
@@ -42,15 +45,23 @@ export default function CandidatePage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader
           back={{ href: `/runs/${id}`, label: `Lượt sàng lọc #${id}` }}
-          title={c.candidate_id}
-          mono
-          subtitle="Hồ sơ đã ẩn danh. Đây chính là dữ liệu AI được phép thấy khi đánh giá."
+          title={candidateLabel(ids[cid], cid)}
+          subtitle={
+            <>
+              <span className="font-mono">{cid}</span>
+              {ids[cid]?.original_filename ? ` · ${cleanFilename(ids[cid]?.original_filename)}` : ""}
+              {ids[cid]?.email ? ` · ${ids[cid]?.email}` : ""}
+              {ids[cid]?.phone ? ` · ${ids[cid]?.phone}` : ""}
+              <br />
+              Phần “Văn bản CV” bên dưới là bản đã ẩn danh, đúng như dữ liệu AI được phép thấy khi đánh giá.
+            </>
+          }
         />
         {siblings.length > 1 ? (
           <nav className="flex items-center gap-2" aria-label="Chuyển ứng viên">
             {prev ? (
               <Link href={`/runs/${id}/candidates/${prev}`} className={navLink}>
-                ← {prev}
+                ← {label(prev)}
               </Link>
             ) : null}
             <span className="text-sm text-muted">
@@ -58,7 +69,7 @@ export default function CandidatePage() {
             </span>
             {next ? (
               <Link href={`/runs/${id}/candidates/${next}`} className={navLink}>
-                {next} →
+                {label(next)} →
               </Link>
             ) : null}
           </nav>

@@ -93,7 +93,10 @@ export default function JobsPage() {
 
   return (
     <VStack gap={6}>
-      <PageHeader title="Danh sách JD" subtitle="Mỗi JD (mô tả công việc) có rubric riêng để chấm CV." />
+      <PageHeader
+        title="Vị trí tuyển dụng"
+        subtitle="Mỗi vị trí gồm một JD (mô tả công việc), rubric để chấm, các lượt sàng lọc và danh sách ứng viên."
+      />
 
       {role === "hr" ? (
         <div id="tai-jd-moi" className="scroll-mt-4">
@@ -133,7 +136,7 @@ export default function JobsPage() {
       <ErrorText message={error} />
 
       <Card
-        title={jobs ? `JD đã tải (${shown.length})` : "JD đã tải"}
+        title={jobs ? `Các vị trí (${shown.length})` : "Các vị trí"}
         actions={
           <div className="flex flex-wrap items-center gap-4 text-sm">
             <label className="flex items-center gap-1.5">
@@ -169,6 +172,16 @@ export default function JobsPage() {
                   <div className="text-xs text-muted">
                     JD #{j.id} · {j.source_filename} · tải lên {new Date(j.created_at).toLocaleString("vi-VN")} · {nextStep(j)}
                   </div>
+                  {j.cv_count ? (
+                    <div className="mt-1 flex flex-wrap gap-x-4 text-xs">
+                      <Link href={`/jobs/${j.id}#ung-vien`} className="text-accent hover:underline">
+                        {j.cv_count} CV đã nhận
+                      </Link>
+                      <span>{j.scored_count ?? 0} đã chấm</span>
+                      {j.top_score != null ? <span>Điểm cao nhất: {j.top_score.toFixed(1)}</span> : null}
+                      <span className="text-muted">{j.run_count} lượt sàng lọc</span>
+                    </div>
+                  ) : null}
                 </div>
                 <span className="flex items-center gap-3 text-sm text-muted">
                   {j.latest_rubric ? (

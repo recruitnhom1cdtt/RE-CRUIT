@@ -7,15 +7,16 @@ import { StatusPill } from "@/components/EvidenceBreakdown";
 import { Button, Card, ErrorText, Hint } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
-import { PRIORITY_LABEL, REQ_STATUS_LABEL, type RunResults } from "@/lib/types";
+import { candidateLabel } from "@/lib/identity";
+import { PRIORITY_LABEL, REQ_STATUS_LABEL, type Identity, type RunResults } from "@/lib/types";
 
-/** Anonymised results as CSV (UTF-8 with BOM so Excel shows Vietnamese correctly). No identities included. */
-function downloadCsv(runId: number, res: RunResults) {
+/** Results as CSV (UTF-8 with BOM so Excel shows Vietnamese correctly). Includes the candidate's name (no contact details). */
+function downloadCsv(runId: number, res: RunResults, identities: Record<string, Identity>) {
   const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-  const header = ["Hạng", "Mã ứng viên", "Điểm tổng", "Số tiêu chí Must-have thiếu bằng chứng",
+  const header = ["Hạng", "Ứng viên", "Mã ứng viên", "Điểm tổng", "Số tiêu chí Must-have thiếu bằng chứng",
     ...res.criteria.map((c) => `${c.criterion_id} ${c.name}`), "Giải thích"];
   const rows = res.rows.map((r) => [
-    r.rank, r.candidate_id, r.total_score.toFixed(1), r.must_have_flags.length,
+    r.rank, candidateLabel(identities[r.candidate_id], r.candidate_id), r.candidate_id, r.total_score.toFixed(1), r.must_have_flags.length,
     ...r.cells.map((cell) => REQ_STATUS_LABEL[cell.status]), r.explanation,
   ]);
   const csv = "﻿" + [header, ...rows].map((row) => row.map(esc).join(",")).join("\r\n");
@@ -31,7 +32,8 @@ const MAX_RADAR = 3;
 // Validated categorical palette, distinct in light & dark; the table carries the same data.
 const SERIES_COLORS = ["#2563eb", "#d97706", "#059669"];
 
-export function Comparison({ runId }: { runId: number }) {
+export function Comparison({ runId, identities = {} }: { runId: number; identities?: Record<string, Identity> }) {
+  const label = (cid: string) => candidateLabel(identities[cid], cid);
   const { role } = useRole();
   const [res, setRes] = useState<RunResults | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -66,7 +68,7 @@ export function Comparison({ runId }: { runId: number }) {
       <Card
         title="Shortlist tham khảo"
         actions={
-          <Button variant="secondary" size="sm" onClick={() => downloadCsv(runId, res)} title="File CSV mở được bằng Excel, chỉ chứa mã ứng viên (đã ẩn danh)">
+          <Button variant="secondary" size="sm" onClick={() => downloadCsv(runId, res, identities)} title="File CSV mở được bằng Excel: họ tên, mã ứng viên, điểm và trạng thái từng tiêu chí">
             Xuất kết quả (CSV)
           </Button>
         }
@@ -78,9 +80,10 @@ export function Comparison({ runId }: { runId: number }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <span className="text-sm text-muted">#{r.rank}</span>
-                  <Link href={`/runs/${runId}/candidates/${r.candidate_id}`} className="font-mono font-medium text-accent hover:underline">
-                    {r.candidate_id}
+                  <Link href={`/runs/${runId}/candidates/${r.candidate_id}`} className="font-medium text-accent hover:underline">
+                    {label(r.candidate_id)}
                   </Link>
+                  <span className="font-mono text-xs text-muted">{r.candidate_id}</span>
                   <span className="text-lg font-semibold tabular-nums">{r.total_score.toFixed(1)}</span>
                   {r.must_have_flags.length ? (
                     <span className="text-sm text-amber-700 dark:text-amber-400">⚑ {r.must_have_flags.length} tiêu chí Must-have chưa đủ bằng chứng</span>
@@ -114,7 +117,7 @@ export function Comparison({ runId }: { runId: number }) {
                   <PolarAngleAxis dataKey="axis" tick={{ fill: "var(--foreground)", fontSize: 11 }} />
                   <PolarRadiusAxis domain={[0, 100]} tick={{ fill: "var(--muted)", fontSize: 10 }} angle={90} />
                   {selected.map((cid, i) => (
-                    <Radar key={cid} name={cid} dataKey={cid} stroke={SERIES_COLORS[i]} fill={SERIES_COLORS[i]} fillOpacity={0.12} strokeWidth={2} />
+                    <Radar key={cid} name={label(cid)} dataKey={cid} stroke={SERIES_COLORS[i]} fill={SERIES_COLORS[i]} fillOpacity={0.12} strokeWidth={2} />
                   ))}
                   <Legend />
                   <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--border)" }} />
@@ -126,8 +129,8 @@ export function Comparison({ runId }: { runId: number }) {
                 <tr>
                   <th className="py-1 pr-2">Nhóm năng lực</th>
                   {selected.map((cid) => (
-                    <th key={cid} className="py-1 pr-2 text-right font-mono">
-                      {cid}
+                    <th key={cid} className="py-1 pr-2 text-right" title={cid}>
+                      {label(cid)}
                     </th>
                   ))}
                 </tr>
@@ -157,8 +160,8 @@ export function Comparison({ runId }: { runId: number }) {
               <tr>
                 <th className="py-2 pr-2">Tiêu chí</th>
                 {res.rows.map((r) => (
-                  <th key={r.candidate_id} className="py-2 pr-2 font-mono">
-                    {r.candidate_id}
+                  <th key={r.candidate_id} className="py-2 pr-2" title={r.candidate_id}>
+                    {label(r.candidate_id)}
                   </th>
                 ))}
               </tr>

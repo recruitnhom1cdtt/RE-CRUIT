@@ -225,8 +225,8 @@ export default function RubricPage() {
   return (
     <VStack gap={6}>
       <div>
-        <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}`)} className="text-sm text-muted hover:text-foreground hover:underline">
-          ← Về JD
+        <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}#rubric`)} className="text-sm text-muted hover:text-foreground hover:underline">
+          ← Về vị trí tuyển dụng
         </button>
         <PageHeader
           title={`Rubric phiên bản ${rubric.version}`}

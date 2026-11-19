@@ -20,7 +20,7 @@ export function AppHeader() {
             Trang chủ
           </Link>
           <Link href="/jobs" className={navClass(path !== "/" && path !== "/gop-y")}>
-            Danh sách JD
+            Vị trí tuyển dụng
           </Link>
           <Link href="/gop-y" className={navClass(path === "/gop-y")}>
             Góp ý

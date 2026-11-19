@@ -1,27 +1,320 @@
 {
   "source": "interview_question_bank",
   "status": "approved",
-  "note": "Bản nháp do AI soạn (CXN-14), nhóm đã rà soát và duyệt ngày 16/11/2026. Đây là tri thức tham chiếu, không phải ground truth đánh giá ứng viên.",
+  "note": "Bản nháp do AI soạn (CXN-14), nhóm đã rà soát và duyệt ngày 16/11/2026. Đây là tri thức tham chiếu, không phải ground truth đánh giá ứng viên. Bổ sung 15 câu hỏi chung Q-GEN-01..15 (19/11/2026, theo yêu cầu của nhóm): ý tưởng tham khảo bài viết ngân hàng câu hỏi phỏng vấn của ub.edu.vn, viết lại bằng lời của nhóm; đã loại các câu về lương, người quen, chuyển nơi ở và sức khỏe.",
   "items": [
-    {"key": "Q-REQ-01", "competency": "COMP-REQ", "skills": ["SK-ELICIT"], "question": "Hãy kể về một lần bạn thu thập yêu cầu từ người dùng. Bạn đã chuẩn bị câu hỏi thế nào và làm gì khi họ trả lời mâu thuẫn nhau?", "good_answer": "Có bối cảnh cụ thể, phương pháp (phỏng vấn/bảng hỏi), cách xác nhận lại và xử lý mâu thuẫn."},
-    {"key": "Q-REQ-02", "competency": "COMP-REQ", "skills": ["SK-CRITICAL"], "question": "Cho một yêu cầu: \"Nhân viên được nghỉ phép 12 ngày/năm\". Bạn sẽ đặt những câu hỏi gì để làm rõ trước khi viết đặc tả?", "good_answer": "Hỏi về nghỉ nửa ngày, chuyển phép sang năm sau, nhân viên vào giữa năm, ai duyệt, ngoại lệ."},
-    {"key": "Q-REQ-03", "competency": "COMP-REQ", "skills": ["SK-HRDOMAIN"], "question": "Trong quy trình tính lương, những dữ liệu đầu vào nào cần đối chiếu với dữ liệu chấm công? Bạn từng xử lý trường hợp sai lệch như thế nào?", "good_answer": "Nêu được ngày công, làm thêm giờ, nghỉ phép, bảo hiểm; có cách đối chiếu cụ thể."},
-    {"key": "Q-DOC-01", "competency": "COMP-DOC", "skills": ["SK-USERSTORY", "SK-AC"], "question": "Hãy viết nhanh một User Story kèm 2–3 acceptance criteria cho chức năng \"duyệt đơn nghỉ phép\".", "good_answer": "Đúng cấu trúc vai trò – mong muốn – lợi ích; tiêu chí kiểm thử được, có trường hợp từ chối."},
-    {"key": "Q-DOC-02", "competency": "COMP-DOC", "skills": ["SK-SRS"], "question": "Tài liệu đặc tả bạn từng viết gồm những phần nào? Phần nào bạn thấy khó viết nhất và vì sao?", "good_answer": "Mô tả cấu trúc tài liệu thật, có ví dụ phần khó và cách giải quyết."},
-    {"key": "Q-DOC-03", "competency": "COMP-DOC", "skills": ["SK-BPMN"], "question": "Hãy mô tả một sơ đồ quy trình bạn đã vẽ. Bạn thể hiện các nhánh ngoại lệ (ví dụ đơn bị từ chối) như thế nào?", "good_answer": "Nêu được gateway/nhánh rẽ, swimlane, điểm kết thúc của từng nhánh."},
-    {"key": "Q-DOC-04", "competency": "COMP-DOC", "skills": ["SK-ERD"], "question": "Nếu thiết kế dữ liệu cho hợp đồng lao động và phụ lục hợp đồng, bạn sẽ tạo những bảng nào và quan hệ giữa chúng ra sao?", "good_answer": "Xác định thực thể, khóa, quan hệ 1-n; lưu lịch sử thay đổi."},
-    {"key": "Q-DATA-01", "competency": "COMP-DATA", "skills": ["SK-SQL"], "question": "Hãy kể về một truy vấn SQL bạn đã viết để trả lời một câu hỏi nghiệp vụ. Bạn đã JOIN những bảng nào và kiểm tra kết quả ra sao?", "good_answer": "Có câu hỏi nghiệp vụ, các bảng, điều kiện JOIN/GROUP BY, cách kiểm chứng kết quả."},
-    {"key": "Q-DATA-02", "competency": "COMP-DATA", "skills": ["SK-EXCEL"], "question": "Bạn sẽ dùng Excel như thế nào để tìm nhân viên có số ngày công khác nhau giữa hai nguồn dữ liệu?", "good_answer": "Nêu VLOOKUP/XLOOKUP/PivotTable hoặc cách đối chiếu khóa, xử lý dữ liệu thiếu."},
-    {"key": "Q-TOOLS-01", "competency": "COMP-TOOLS", "skills": ["SK-FIGMA"], "question": "Hãy mô tả một bộ wireframe bạn đã làm: bao nhiêu màn hình, luồng chính là gì, bạn nhận phản hồi và chỉnh sửa ra sao?", "good_answer": "Wireframe phục vụ chức năng sản phẩm (không chỉ đồ họa), có luồng và vòng phản hồi."},
-    {"key": "Q-TOOLS-02", "competency": "COMP-TOOLS", "skills": ["SK-RBAC"], "question": "Trong một hệ thống nhân sự, bạn sẽ phân quyền thế nào giữa nhân viên, trưởng phòng và HR? Ai được xem lương của ai?", "good_answer": "Phân biệt vai trò, phạm vi dữ liệu, nguyên tắc quyền tối thiểu."},
-    {"key": "Q-TOOLS-03", "competency": "COMP-TOOLS", "skills": ["SK-RBAC"], "question": "Nếu nhiều công ty dùng chung một hệ thống, làm sao để dữ liệu của công ty này không bị công ty khác nhìn thấy?", "good_answer": "Nêu cách tách dữ liệu theo tenant, kiểm tra ở tầng hệ thống."},
-    {"key": "Q-TOOLS-04", "competency": "COMP-TOOLS", "skills": ["SK-DB"], "question": "Hãy giải thích cho một người không chuyên: khóa chính và khóa ngoại dùng để làm gì? Cho ví dụ từ dự án của bạn.", "good_answer": "Giải thích đúng, có ví dụ cụ thể."},
-    {"key": "Q-TEST-01", "competency": "COMP-TEST", "skills": ["SK-TESTCASE"], "question": "Từ một acceptance criteria, bạn viết test case như thế nào? Hãy cho ví dụ cả trường hợp hợp lệ và không hợp lệ.", "good_answer": "Có bước, dữ liệu, kết quả mong đợi; có case biên/âm."},
-    {"key": "Q-TEST-02", "competency": "COMP-TEST", "skills": ["SK-UAT"], "question": "Bạn đã từng hỗ trợ người dùng kiểm thử nghiệm thu chưa? Khi người dùng báo \"không đúng ý\" nhưng tài liệu đã duyệt, bạn xử lý thế nào?", "good_answer": "Phân biệt lỗi với thay đổi yêu cầu, quy trình ghi nhận và thống nhất."},
-    {"key": "Q-COMM-01", "competency": "COMP-COMM", "skills": ["SK-COLLAB"], "question": "Kể về một lần developer hiểu sai yêu cầu bạn viết. Bạn phát hiện thế nào và đã làm gì?", "good_answer": "Tình huống thật, hành động cụ thể, bài học để viết rõ hơn."},
-    {"key": "Q-COMM-02", "competency": "COMP-COMM", "skills": ["SK-PRESENT"], "question": "Hãy trình bày trong 2 phút một quy trình nghiệp vụ bạn hiểu rõ cho người chưa biết gì về nó.", "good_answer": "Mạch lạc, có cấu trúc, điều chỉnh theo người nghe."},
-    {"key": "Q-LEARN-01", "competency": "COMP-LEARN", "skills": ["SK-AI"], "question": "Bạn dùng công cụ AI trong công việc như thế nào, và làm sao để đảm bảo kết quả AI tạo ra là chính xác?", "good_answer": "Có ví dụ cụ thể và bước tự kiểm chứng."},
-    {"key": "Q-LEARN-02", "competency": "COMP-LEARN", "skills": ["SK-ENGLISH"], "question": "Hãy kể về một tài liệu tiếng Anh chuyên ngành bạn đã đọc và áp dụng vào dự án.", "good_answer": "Nêu tài liệu cụ thể và cách áp dụng."},
-    {"key": "Q-REQ-04", "competency": "COMP-REQ", "skills": ["SK-SCM"], "question": "Trong quy trình nhập – xuất kho, bạn sẽ kiểm soát tồn kho âm hoặc sai lệch kiểm kê bằng những quy tắc nào?", "good_answer": "Nêu quy tắc chặn, điểm đặt hàng lại, đối soát kiểm kê."}
+    {
+      "key": "Q-REQ-01",
+      "competency": "COMP-REQ",
+      "skills": [
+        "SK-ELICIT"
+      ],
+      "question": "Hãy kể về một lần bạn thu thập yêu cầu từ người dùng. Bạn đã chuẩn bị câu hỏi thế nào và làm gì khi họ trả lời mâu thuẫn nhau?",
+      "good_answer": "Có bối cảnh cụ thể, phương pháp (phỏng vấn/bảng hỏi), cách xác nhận lại và xử lý mâu thuẫn."
+    },
+    {
+      "key": "Q-REQ-02",
+      "competency": "COMP-REQ",
+      "skills": [
+        "SK-CRITICAL"
+      ],
+      "question": "Cho một yêu cầu: \"Nhân viên được nghỉ phép 12 ngày/năm\". Bạn sẽ đặt những câu hỏi gì để làm rõ trước khi viết đặc tả?",
+      "good_answer": "Hỏi về nghỉ nửa ngày, chuyển phép sang năm sau, nhân viên vào giữa năm, ai duyệt, ngoại lệ."
+    },
+    {
+      "key": "Q-REQ-03",
+      "competency": "COMP-REQ",
+      "skills": [
+        "SK-HRDOMAIN"
+      ],
+      "question": "Trong quy trình tính lương, những dữ liệu đầu vào nào cần đối chiếu với dữ liệu chấm công? Bạn từng xử lý trường hợp sai lệch như thế nào?",
+      "good_answer": "Nêu được ngày công, làm thêm giờ, nghỉ phép, bảo hiểm; có cách đối chiếu cụ thể."
+    },
+    {
+      "key": "Q-DOC-01",
+      "competency": "COMP-DOC",
+      "skills": [
+        "SK-USERSTORY",
+        "SK-AC"
+      ],
+      "question": "Hãy viết nhanh một User Story kèm 2–3 acceptance criteria cho chức năng \"duyệt đơn nghỉ phép\".",
+      "good_answer": "Đúng cấu trúc vai trò – mong muốn – lợi ích; tiêu chí kiểm thử được, có trường hợp từ chối."
+    },
+    {
+      "key": "Q-DOC-02",
+      "competency": "COMP-DOC",
+      "skills": [
+        "SK-SRS"
+      ],
+      "question": "Tài liệu đặc tả bạn từng viết gồm những phần nào? Phần nào bạn thấy khó viết nhất và vì sao?",
+      "good_answer": "Mô tả cấu trúc tài liệu thật, có ví dụ phần khó và cách giải quyết."
+    },
+    {
+      "key": "Q-DOC-03",
+      "competency": "COMP-DOC",
+      "skills": [
+        "SK-BPMN"
+      ],
+      "question": "Hãy mô tả một sơ đồ quy trình bạn đã vẽ. Bạn thể hiện các nhánh ngoại lệ (ví dụ đơn bị từ chối) như thế nào?",
+      "good_answer": "Nêu được gateway/nhánh rẽ, swimlane, điểm kết thúc của từng nhánh."
+    },
+    {
+      "key": "Q-DOC-04",
+      "competency": "COMP-DOC",
+      "skills": [
+        "SK-ERD"
+      ],
+      "question": "Nếu thiết kế dữ liệu cho hợp đồng lao động và phụ lục hợp đồng, bạn sẽ tạo những bảng nào và quan hệ giữa chúng ra sao?",
+      "good_answer": "Xác định thực thể, khóa, quan hệ 1-n; lưu lịch sử thay đổi."
+    },
+    {
+      "key": "Q-DATA-01",
+      "competency": "COMP-DATA",
+      "skills": [
+        "SK-SQL"
+      ],
+      "question": "Hãy kể về một truy vấn SQL bạn đã viết để trả lời một câu hỏi nghiệp vụ. Bạn đã JOIN những bảng nào và kiểm tra kết quả ra sao?",
+      "good_answer": "Có câu hỏi nghiệp vụ, các bảng, điều kiện JOIN/GROUP BY, cách kiểm chứng kết quả."
+    },
+    {
+      "key": "Q-DATA-02",
+      "competency": "COMP-DATA",
+      "skills": [
+        "SK-EXCEL"
+      ],
+      "question": "Bạn sẽ dùng Excel như thế nào để tìm nhân viên có số ngày công khác nhau giữa hai nguồn dữ liệu?",
+      "good_answer": "Nêu VLOOKUP/XLOOKUP/PivotTable hoặc cách đối chiếu khóa, xử lý dữ liệu thiếu."
+    },
+    {
+      "key": "Q-TOOLS-01",
+      "competency": "COMP-TOOLS",
+      "skills": [
+        "SK-FIGMA"
+      ],
+      "question": "Hãy mô tả một bộ wireframe bạn đã làm: bao nhiêu màn hình, luồng chính là gì, bạn nhận phản hồi và chỉnh sửa ra sao?",
+      "good_answer": "Wireframe phục vụ chức năng sản phẩm (không chỉ đồ họa), có luồng và vòng phản hồi."
+    },
+    {
+      "key": "Q-TOOLS-02",
+      "competency": "COMP-TOOLS",
+      "skills": [
+        "SK-RBAC"
+      ],
+      "question": "Trong một hệ thống nhân sự, bạn sẽ phân quyền thế nào giữa nhân viên, trưởng phòng và HR? Ai được xem lương của ai?",
+      "good_answer": "Phân biệt vai trò, phạm vi dữ liệu, nguyên tắc quyền tối thiểu."
+    },
+    {
+      "key": "Q-TOOLS-03",
+      "competency": "COMP-TOOLS",
+      "skills": [
+        "SK-RBAC"
+      ],
+      "question": "Nếu nhiều công ty dùng chung một hệ thống, làm sao để dữ liệu của công ty này không bị công ty khác nhìn thấy?",
+      "good_answer": "Nêu cách tách dữ liệu theo tenant, kiểm tra ở tầng hệ thống."
+    },
+    {
+      "key": "Q-TOOLS-04",
+      "competency": "COMP-TOOLS",
+      "skills": [
+        "SK-DB"
+      ],
+      "question": "Hãy giải thích cho một người không chuyên: khóa chính và khóa ngoại dùng để làm gì? Cho ví dụ từ dự án của bạn.",
+      "good_answer": "Giải thích đúng, có ví dụ cụ thể."
+    },
+    {
+      "key": "Q-TEST-01",
+      "competency": "COMP-TEST",
+      "skills": [
+        "SK-TESTCASE"
+      ],
+      "question": "Từ một acceptance criteria, bạn viết test case như thế nào? Hãy cho ví dụ cả trường hợp hợp lệ và không hợp lệ.",
+      "good_answer": "Có bước, dữ liệu, kết quả mong đợi; có case biên/âm."
+    },
+    {
+      "key": "Q-TEST-02",
+      "competency": "COMP-TEST",
+      "skills": [
+        "SK-UAT"
+      ],
+      "question": "Bạn đã từng hỗ trợ người dùng kiểm thử nghiệm thu chưa? Khi người dùng báo \"không đúng ý\" nhưng tài liệu đã duyệt, bạn xử lý thế nào?",
+      "good_answer": "Phân biệt lỗi với thay đổi yêu cầu, quy trình ghi nhận và thống nhất."
+    },
+    {
+      "key": "Q-COMM-01",
+      "competency": "COMP-COMM",
+      "skills": [
+        "SK-COLLAB"
+      ],
+      "question": "Kể về một lần developer hiểu sai yêu cầu bạn viết. Bạn phát hiện thế nào và đã làm gì?",
+      "good_answer": "Tình huống thật, hành động cụ thể, bài học để viết rõ hơn."
+    },
+    {
+      "key": "Q-COMM-02",
+      "competency": "COMP-COMM",
+      "skills": [
+        "SK-PRESENT"
+      ],
+      "question": "Hãy trình bày trong 2 phút một quy trình nghiệp vụ bạn hiểu rõ cho người chưa biết gì về nó.",
+      "good_answer": "Mạch lạc, có cấu trúc, điều chỉnh theo người nghe."
+    },
+    {
+      "key": "Q-LEARN-01",
+      "competency": "COMP-LEARN",
+      "skills": [
+        "SK-AI"
+      ],
+      "question": "Bạn dùng công cụ AI trong công việc như thế nào, và làm sao để đảm bảo kết quả AI tạo ra là chính xác?",
+      "good_answer": "Có ví dụ cụ thể và bước tự kiểm chứng."
+    },
+    {
+      "key": "Q-LEARN-02",
+      "competency": "COMP-LEARN",
+      "skills": [
+        "SK-ENGLISH"
+      ],
+      "question": "Hãy kể về một tài liệu tiếng Anh chuyên ngành bạn đã đọc và áp dụng vào dự án.",
+      "good_answer": "Nêu tài liệu cụ thể và cách áp dụng."
+    },
+    {
+      "key": "Q-REQ-04",
+      "competency": "COMP-REQ",
+      "skills": [
+        "SK-SCM"
+      ],
+      "question": "Trong quy trình nhập – xuất kho, bạn sẽ kiểm soát tồn kho âm hoặc sai lệch kiểm kê bằng những quy tắc nào?",
+      "good_answer": "Nêu quy tắc chặn, điểm đặt hàng lại, đối soát kiểm kê."
+    },
+    {
+      "key": "Q-GEN-01",
+      "competency": "COMP-COMM",
+      "skills": [
+        "SK-PRESENT"
+      ],
+      "question": "Hãy giới thiệu ngắn gọn về bản thân trong khoảng 2 phút, tập trung vào những trải nghiệm liên quan đến vị trí này.",
+      "good_answer": "Ngắn gọn, có cấu trúc; nêu 1–2 trải nghiệm gắn với yêu cầu của vị trí thay vì kể lại toàn bộ CV.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-02",
+      "competency": "COMP-LEARN",
+      "skills": [],
+      "question": "Điểm mạnh nổi bật nhất của bạn trong học tập hoặc công việc là gì? Hãy cho một ví dụ gần đây.",
+      "good_answer": "Điểm mạnh liên quan đến công việc, có ví dụ cụ thể kèm kết quả, không chỉ là tính từ chung chung.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-03",
+      "competency": "COMP-LEARN",
+      "skills": [],
+      "question": "Kể về một điểm bạn đang cần cải thiện và bạn đang làm gì để cải thiện nó.",
+      "good_answer": "Một điểm yếu có thật (không phải điểm mạnh trá hình), không phải năng lực cốt lõi của vị trí, kèm hành động cải thiện cụ thể.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-04",
+      "competency": "COMP-COMM",
+      "skills": [],
+      "question": "Vì sao bạn quan tâm đến vị trí này và sản phẩm của chúng tôi?",
+      "good_answer": "Có tìm hiểu cụ thể về sản phẩm hoặc công việc; đưa ra 2–3 lý do gắn với định hướng của bản thân.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-05",
+      "competency": "COMP-LEARN",
+      "skills": [],
+      "question": "Mục tiêu nghề nghiệp của bạn trong 1–3 năm tới là gì?",
+      "good_answer": "Mục tiêu thực tế, chia theo giai đoạn và liên quan đến hướng phát triển của vị trí.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-06",
+      "competency": "COMP-COMM",
+      "skills": [],
+      "question": "Điều gì giúp bạn phù hợp với vị trí này hơn những ứng viên khác?",
+      "good_answer": "Nối kỹ năng và trải nghiệm của mình với từng yêu cầu của JD; tránh câu chung chung như \"em chăm chỉ\".",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-07",
+      "competency": "COMP-LEARN",
+      "skills": [
+        "SK-AI"
+      ],
+      "question": "Thời gian gần đây bạn đã tự học thêm điều gì để nâng cao chuyên môn?",
+      "good_answer": "Kể được khóa học, tài liệu hoặc dự án tự làm cụ thể, và cách đã áp dụng vào bài tập hay công việc.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-08",
+      "competency": "COMP-COMM",
+      "skills": [
+        "SK-COLLAB"
+      ],
+      "question": "Hãy kể về một dự án nhóm bạn từng tham gia: vai trò của bạn, khó khăn gặp phải và kết quả.",
+      "good_answer": "Theo cấu trúc tình huống – nhiệm vụ – hành động – kết quả; nói rõ phần việc của chính mình và kết quả đo được.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-09",
+      "competency": "COMP-COMM",
+      "skills": [
+        "SK-COLLAB"
+      ],
+      "question": "Bạn thích làm việc độc lập hay làm việc nhóm? Vì sao?",
+      "good_answer": "Linh hoạt theo tính chất nhiệm vụ, có ví dụ cho cả hai cách làm; biết lắng nghe ý kiến người khác.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-10",
+      "competency": "COMP-LEARN",
+      "skills": [],
+      "question": "Khi có nhiều việc cùng đến hạn, bạn sắp xếp thứ tự ưu tiên như thế nào?",
+      "good_answer": "Có cách xác định ưu tiên rõ ràng, lập kế hoạch, và chủ động báo sớm khi có nguy cơ trễ hạn.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-11",
+      "competency": "COMP-COMM",
+      "skills": [
+        "SK-COLLAB"
+      ],
+      "question": "Nếu bạn không đồng ý với cách làm của trưởng nhóm, bạn sẽ xử lý thế nào?",
+      "good_answer": "Trao đổi riêng, bình tĩnh, dựa trên dữ liệu hoặc ví dụ; tôn trọng quyết định cuối cùng của nhóm.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-12",
+      "competency": "COMP-LEARN",
+      "skills": [
+        "SK-CRITICAL"
+      ],
+      "question": "Hãy kể về một quyết định khó bạn từng đưa ra trong học tập hoặc dự án.",
+      "good_answer": "Nêu rõ bối cảnh, các phương án đã cân nhắc, lý do chọn, kết quả và bài học rút ra.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-13",
+      "competency": "COMP-LEARN",
+      "skills": [],
+      "question": "Bạn chưa có nhiều kinh nghiệm đi làm, bạn sẽ bù đắp điều đó như thế nào?",
+      "good_answer": "Dựa vào đồ án, tự học, chủ động hỏi người đi trước; trung thực, không phóng đại kinh nghiệm.",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-14",
+      "competency": "COMP-LEARN",
+      "skills": [],
+      "question": "Làm sao bạn biết mình đã hoàn thành tốt một công việc?",
+      "good_answer": "Có tiêu chí đo lường cụ thể (đúng hạn, đúng yêu cầu, phản hồi của người dùng hoặc trưởng nhóm).",
+      "category": "chung"
+    },
+    {
+      "key": "Q-GEN-15",
+      "competency": "COMP-COMM",
+      "skills": [],
+      "question": "Bạn có câu hỏi nào muốn hỏi chúng tôi không?",
+      "good_answer": "Có câu hỏi chuẩn bị trước về công việc, đội nhóm hoặc cách đánh giá, cho thấy sự quan tâm thật sự.",
+      "category": "chung"
+    }
   ]
 }

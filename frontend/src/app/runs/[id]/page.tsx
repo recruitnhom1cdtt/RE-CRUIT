@@ -7,7 +7,6 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -17,13 +16,13 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { Comparison } from "@/components/Comparison";
 import { ErrorText, Loading } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
+import { candidateLabel, cleanFilename, useIdentities } from "@/lib/identity";
 import { useRole } from "@/lib/role";
 import {
   PARSE_ERROR_LABEL,
   PARSE_STATUS_LABEL,
   RUN_STATUS_LABEL,
   WARNING_LABEL,
-  type Identity,
   type ParseStatus,
   type QuestionsResponse,
   type Run,
@@ -49,7 +48,6 @@ export default function RunPage() {
   const { id } = useParams<{ id: string }>();
   const { role } = useRole();
   const [run, setRun] = useState<Run | null>(null);
-  const [ids, setIds] = useState<Record<string, Identity> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [qCounts, setQCounts] = useState<Record<string, number>>({});
 
@@ -63,9 +61,8 @@ export default function RunPage() {
     const t = setInterval(load, 2000);
     return () => clearInterval(t);
   }, [run, load]);
-  useEffect(() => {
-    if (role !== "hr") setIds(null);
-  }, [role]);
+  // Names (HR and Hiring Manager). Refetched as candidates appear while the run is processing.
+  const ids = useIdentities(id, run ? `${run.candidates.length}:${run.status}` : "");
 
   // Number of suggested interview questions per scored candidate (shown as a link in the table).
   const scoredKey = run ? run.candidates.filter((c) => c.total_score !== null).map((c) => c.candidate_id).join(",") : "";
@@ -86,15 +83,6 @@ export default function RunPage() {
     };
   }, [scoredKey, id, role]);
 
-  const showIdentities = async () => {
-    try {
-      const rows = await api<Identity[]>(`/api/runs/${id}/identities`, role);
-      setIds(Object.fromEntries(rows.map((r) => [r.candidate_id, r])));
-    } catch (e) {
-      setError((e as ApiError).message);
-    }
-  };
-
   if (!run) return error ? <ErrorText message={error} /> : <Loading />;
   const busy = run.status === "pending" || run.status === "running";
   const parsed = run.candidates.filter((c) => c.parse_status === "parsed").length;
@@ -103,8 +91,8 @@ export default function RunPage() {
   return (
     <VStack gap={6}>
       <VStack gap={1}>
-        <Link href={`/jobs/${run.job_id}`} className="text-sm text-muted hover:underline">
-          ← Về JD
+        <Link href={`/jobs/${run.job_id}#ung-vien`} className="text-sm text-muted hover:underline">
+          ← Về vị trí tuyển dụng
         </Link>
         <HStack gap={3} vAlign="center" wrap="wrap">
           <Heading level={1}>Lượt sàng lọc #{run.id}</Heading>
@@ -132,13 +120,6 @@ export default function RunPage() {
         <VStack gap={4}>
           <HStack gap={2} vAlign="center" justify="between" wrap="wrap">
             <Heading level={2}>Ứng viên</Heading>
-            {role === "hr" ? (
-              ids ? (
-                <Button variant="secondary" size="sm" label="Ẩn danh tính" onClick={() => setIds(null)} />
-              ) : (
-                <Button variant="secondary" size="sm" label="Hiện danh tính (chỉ HR)" onClick={showIdentities} isDisabled={busy} />
-              )
-            ) : null}
           </HStack>
 
           {run.candidates.length === 0 ? (
@@ -147,8 +128,7 @@ export default function RunPage() {
             <Table density="balanced" dividers="rows" hasHover verticalAlign="top">
                 <TableHeader>
                   <TableRow isHeaderRow>
-                    <TableHeaderCell>Mã ứng viên</TableHeaderCell>
-                    {ids ? <TableHeaderCell>Danh tính (HR)</TableHeaderCell> : null}
+                    <TableHeaderCell>Ứng viên</TableHeaderCell>
                     <TableHeaderCell>
                       <div className="text-right">Điểm</div>
                     </TableHeaderCell>
@@ -163,22 +143,21 @@ export default function RunPage() {
                   {run.candidates.map((c) => (
                     <TableRow key={c.candidate_id}>
                       <TableCell>
-                        {c.parse_status === "parsed" ? (
-                          <Link href={`/runs/${run.id}/candidates/${c.candidate_id}`} className="font-mono text-accent hover:underline">
-                            {c.candidate_id}
-                          </Link>
-                        ) : (
-                          <span className="font-mono">{c.candidate_id}</span>
-                        )}
+                        <VStack gap={0.5}>
+                          {c.parse_status === "parsed" ? (
+                            <Link href={`/runs/${run.id}/candidates/${c.candidate_id}`} className="font-medium text-accent hover:underline">
+                              {candidateLabel(ids[c.candidate_id], c.candidate_id)}
+                            </Link>
+                          ) : (
+                            <span className="font-medium">{candidateLabel(ids[c.candidate_id], c.candidate_id)}</span>
+                          )}
+                          <Text type="supporting" size="xsm">
+                            <span className="font-mono">{c.candidate_id}</span>
+                            {ids[c.candidate_id]?.original_filename ? ` · ${cleanFilename(ids[c.candidate_id]?.original_filename)}` : ""}
+                            {role === "hr" && ids[c.candidate_id]?.email ? ` · ${ids[c.candidate_id]?.email}` : ""}
+                          </Text>
+                        </VStack>
                       </TableCell>
-                      {ids ? (
-                        <TableCell>
-                          <VStack gap={0.5}>
-                            <Text>{ids[c.candidate_id]?.full_name ?? "—"}</Text>
-                            <Text type="supporting" size="xsm">{ids[c.candidate_id]?.original_filename ?? ""}</Text>
-                          </VStack>
-                        </TableCell>
-                      ) : null}
                       <TableCell>
                         <div className="text-right">
                           <Text weight="semibold" hasTabularNumbers>
@@ -249,7 +228,7 @@ export default function RunPage() {
         </VStack>
       </Card>
 
-      {!busy && run.candidates.some((c) => c.total_score !== null) ? <Comparison runId={run.id} /> : null}
+      {!busy && run.candidates.some((c) => c.total_score !== null) ? <Comparison runId={run.id} identities={ids} /> : null}
     </VStack>
   );
 }

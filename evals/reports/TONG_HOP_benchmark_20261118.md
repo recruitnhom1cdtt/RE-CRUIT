@@ -83,6 +83,27 @@ Chạy `evals/pii_audit.py` trên 14 lượt sàng lọc, 45 ứng viên (`pii_a
 - **Rò rỉ PII ra ngoài bảng danh tính: 0.**
 - 1 cảnh báo công bằng nhưng là **báo nhầm**: cụm "báo cáo tuổi nợ" (thuật ngữ kế toán, tức tuổi của khoản phải thu) chứa chữ "tuổi". Đây không phải đánh giá theo tuổi ứng viên.
 
+## Kiểm tra khả năng tổng quát hóa (19/11/2026)
+
+Câu hỏi đặt ra: hệ thống có chỉ chạy được trên dữ liệu mẫu ("code cứng") không?
+
+- **Code không gắn cứng dữ liệu mẫu.** Tìm trong toàn bộ code backend, câu lệnh gửi AI và giao diện: không có tên JD, CV, công ty hay ứng viên mẫu nào.
+- **JD chưa từng thấy:** "Thực tập sinh Business & Data Analyst" do một người dùng thử tự tải lên bản web. Nhóm chưa dùng JD này để viết hay chỉnh câu lệnh. Kết quả (`gemini-3.5-flash-lite`, prompt rubric v3):
+  - AI sinh rubric 6 tiêu chí; **6/6 câu căn cứ khớp nguyên văn JD**.
+  - Tự loại 2 điều kiện không kiểm chứng được qua CV (thời gian thực tập, địa điểm).
+- **CV viết cho JD khác**, chấm theo rubric mới này (lượt #15 trên máy):
+
+| CV (viết cho JD khác) | Điểm | Nhận xét |
+|---|---|---|
+| BA thực tập, có Excel PivotTable/VLOOKUP | 77,5 | Gần với JD phân tích dữ liệu nhất, nên cao nhất |
+| Tư vấn ERP / kiểm thử Odoo, nền kế toán và Excel | 57,5 | Có Excel và số liệu, thiếu SQL/BI |
+| AI BA mạnh (RAG, MCP) | 35,0 | Giỏi AI nhưng ít bằng chứng Excel và xử lý số liệu, nên có 2 cờ Must-have |
+| Marketing, chỉ dùng ChatGPT | 15,0 | Đúng là không phù hợp |
+
+Thứ tự xếp hạng đúng với cảm nhận của người làm tuyển dụng. Điểm của cùng một CV **thay đổi theo JD**, ví dụ CV AI BA đạt 100 ở JD AI BA nhưng chỉ 35 ở JD này. Điều này cho thấy hệ thống chấm theo rubric của từng JD chứ không theo CV cố định.
+
+**Chưa làm:** chưa chạy với CV thật bên ngoài (vì lý do dữ liệu cá nhân). Hệ thống chỉ chạy với CV dạng chữ (không có OCR). Tri thức RAG hiện thiên về mảng BA.
+
 ## Giới hạn (phải nói khi trình bày)
 
 1. **Mẫu nhỏ:** 21 ca, 5 JD. Đây là số liệu để phân tích lỗi, không phải độ chính xác tổng quát.

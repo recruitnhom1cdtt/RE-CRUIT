@@ -81,6 +81,10 @@ export type JobSummary = {
   created_at: string;
   latest_rubric: RubricRef | null;
   archived?: boolean;
+  run_count?: number;
+  cv_count?: number;
+  scored_count?: number;
+  top_score?: number | null;
 };
 
 export type JobDetail = JobSummary & { raw_text: string; analysis: Record<string, unknown> | null };

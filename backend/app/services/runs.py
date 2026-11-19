@@ -285,12 +285,15 @@ def candidate_detail(db: Session, run_id: int, candidate_id: str) -> dict:
 
 
 def identities(db: Session, run_id: int, role: Role) -> list[dict]:
-    """HR-only PII mapping (PROJECT_CONTEXT §7.6). Every access is audited."""
+    """Display mapping CAND-xxx -> candidate (team decision 19/11/2026: HR and Hiring Manager both see the
+    name so they know whose CV it is). The LLM still only ever receives redacted text (§7.6 unchanged).
+    Contact details (email, phone) stay HR-only. Every access is audited."""
     rows = db.execute(
         select(CandidateIdentity).join(Candidate, Candidate.id == CandidateIdentity.candidate_id)
         .where(Candidate.run_id == run_id).order_by(Candidate.id)
     ).scalars().all()
     db.add(AuditEvent(actor_role=role.value, action="pii_mapping_viewed", entity_type="screening_run", entity_id=str(run_id)))
     db.commit()
+    hr = role == Role.hr
     return [{"candidate_id": r.candidate_id, "original_filename": r.original_filename, "full_name": r.full_name,
-             "email": r.email, "phone": r.phone} for r in rows]
+             "email": r.email if hr else None, "phone": r.phone if hr else None} for r in rows]

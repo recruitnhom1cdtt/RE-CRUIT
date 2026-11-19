@@ -14,7 +14,7 @@ const STEPS: { who: string; text: string }[] = [
   { who: "HR", text: "Rà soát rubric: sửa tiêu chí, mức ưu tiên, trọng số; lưu rồi đánh dấu đã rà soát." },
   { who: "Hiring Manager", text: "Kiểm tra yêu cầu chuyên môn, phê duyệt và khóa rubric. Rubric đã khóa không sửa được." },
   { who: "HR", text: "Tải tối đa 10 CV và bắt đầu sàng lọc. Thông tin cá nhân được tách riêng trước khi gửi cho AI." },
-  { who: "Hiring Manager", text: "Xem điểm, bằng chứng từng tiêu chí, biểu đồ so sánh và câu hỏi phỏng vấn gợi ý, rồi quyết định shortlist." },
+  { who: "Hiring Manager", text: "Mở tab “Ứng viên” của vị trí: xem điểm, bằng chứng từng tiêu chí, biểu đồ so sánh và câu hỏi phỏng vấn gợi ý, rồi quyết định shortlist." },
 ];
 
 function Row({ label, ok, detail, optional }: { label: string; ok: boolean; detail?: string | null; optional?: boolean }) {
@@ -59,7 +59,7 @@ export default function Home() {
             href="/jobs"
             className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
           >
-            Bắt đầu: mở danh sách JD
+            Bắt đầu: mở Vị trí tuyển dụng
           </Link>
         }
       >
