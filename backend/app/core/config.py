@@ -69,6 +69,16 @@ class Settings(BaseSettings):
     # Concurrency for per-CV branches
     max_parallel_cvs: int = 3
 
+    @field_validator("langfuse_public_key", "langfuse_secret_key", "langfuse_host")
+    @classmethod
+    def _strip_pasted(cls, v: str | None) -> str | None:
+        """Keys pasted into a dashboard often carry a stray space or newline, which silently breaks
+        Langfuse auth (traces are dropped with no error in the app)."""
+        if v is None:
+            return None
+        v = v.strip().strip('"').strip("'").strip().rstrip("/")
+        return v or None
+
     @field_validator("database_url", "test_database_url")
     @classmethod
     def _psycopg_driver(cls, v: str) -> str:

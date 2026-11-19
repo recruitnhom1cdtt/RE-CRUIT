@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.api import feedback, jobs, rubrics, runs
 from app.core.checkpoint import ensure_checkpoint_tables
+from app.core import tracing
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.db.session import engine
@@ -69,5 +70,6 @@ def health() -> dict:
         "gemini_configured": settings.gemini_configured,
         "gemini_model": settings.gemini_model,
         "langfuse_configured": settings.langfuse_configured,
+        "langfuse_auth": tracing.auth_status(),
         "access_required": bool(settings.access_password),
     }

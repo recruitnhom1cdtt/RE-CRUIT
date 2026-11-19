@@ -56,6 +56,27 @@ def enabled() -> bool:
     return _get_client() is not None
 
 
+_auth_status: str | None = None
+
+
+def auth_status() -> str | None:
+    """Checks the keys against Langfuse once per process (cached): "ok", "unauthorized" or "error".
+    None when Langfuse is not configured. Exporting is silent on auth failure, so /api/health uses
+    this to make a wrong key visible."""
+    global _auth_status
+    client = _get_client()
+    if client is None:
+        return None
+    if _auth_status in ("ok", "unauthorized"):
+        return _auth_status
+    try:
+        _auth_status = "ok" if client.auth_check() else "unauthorized"
+    except Exception as exc:  # network error vs. rejected key
+        msg = str(exc).lower()
+        _auth_status = "unauthorized" if ("401" in msg or "unauthor" in msg or "invalid" in msg) else "error"
+    return _auth_status
+
+
 def _clean(meta: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in meta.items() if k in ALLOWED_METADATA and v is not None}
 
