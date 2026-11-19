@@ -1,13 +1,12 @@
 "use client";
 
 /**
- * Hosted-trial wrapper: shared password gate, "sample data only" banner and the feedback button.
+ * Hosted demo wrapper: shared access-code gate, "sample data only" notice and the feedback button.
  * Locally (no ACCESS_PASSWORD on the backend) the gate and banner are skipped automatically.
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
 import { Button, Card, ErrorText, Hint, Loading, inputClass } from "@/components/ui";
 import { ACCESS_DENIED_EVENT, API_BASE, ApiError, api, getAccessKey, setAccessKey, type Health } from "@/lib/api";
 import { useRole } from "@/lib/role";
@@ -65,7 +64,7 @@ export function TrialShell({ children }: { children: React.ReactNode }) {
     setBusy(false);
     if (!ok) {
       setAccessKey(null);
-      setError("Mật khẩu chưa đúng. Hỏi lại người đã gửi link cho bạn.");
+      setError("Mã truy cập chưa đúng. Hỏi lại người đã gửi link cho bạn.");
     }
   };
 
@@ -74,21 +73,21 @@ export function TrialShell({ children }: { children: React.ReactNode }) {
   if (state === "locked") {
     return (
       <div className="mx-auto max-w-md py-10">
-        <Card title="Bản dùng thử RE:CRUIT">
-          <Hint>Nhập mật khẩu dùng thử mà nhóm đã gửi cho bạn.</Hint>
+        <Card title="Truy cập RE:CRUIT">
+          <Hint>Nhập mã truy cập mà nhóm đã gửi cho bạn.</Hint>
           <form onSubmit={submit} className="space-y-3">
             <input
               type="password"
               value={pw}
               onChange={(e) => setPw(e.target.value)}
               className={inputClass}
-              aria-label="Mật khẩu dùng thử"
-              placeholder="Mật khẩu dùng thử"
+              aria-label="Mã truy cập"
+              placeholder="Mã truy cập"
               autoFocus
             />
             <ErrorText message={error} />
             <Button onClick={() => submit()} disabled={!pw.trim()} loading={busy}>
-              Vào dùng thử
+              Vào hệ thống
             </Button>
           </form>
         </Card>
@@ -99,18 +98,12 @@ export function TrialShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       {trial ? (
-        <div className="mb-6">
-          <Banner
-            status="warning"
-            title="Bản dùng thử"
-            description={
-              <>
-                Chỉ dùng JD và CV mẫu (tải ở <Link href="/#file-mau" className="underline">trang chủ</Link>), không tải CV thật của bất kỳ ai. Dữ liệu
-                có thể bị xóa bất cứ lúc nào. Mỗi ngày chỉ có số lượt AI giới hạn, nên hãy thử 2–3 CV mỗi lần.
-              </>
-            }
-            collapsible={false}
-          />
+        <div className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-l-4 border-orange bg-orange/10 px-4 py-2.5 text-sm text-foreground">
+          <b className="text-navy">Bản demo công khai:</b>
+          <span>
+            chỉ dùng JD và CV mẫu (tải ở <Link href="/#du-lieu-mau" className="font-medium text-navy underline">trang chủ</Link>), không tải CV thật. Dữ liệu
+            có thể được làm mới; số lượt AI mỗi ngày có hạn, nên thử 2–3 CV mỗi lần.
+          </span>
         </div>
       ) : null}
       {children}
@@ -206,7 +199,7 @@ function FeedbackButton() {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white shadow-lg hover:opacity-90"
+        className="navy-gradient rounded-full px-4 py-2 text-sm font-semibold text-white shadow-lg ring-2 ring-white hover:brightness-110"
       >
         {open ? "Đóng góp ý" : "Góp ý"}
       </button>

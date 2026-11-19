@@ -167,7 +167,8 @@ export function PageHeader({
         </Link>
       ) : null}
       <HStack gap={3} vAlign="center" wrap="wrap">
-        <Heading level={1}>{mono ? <span className="font-mono">{title}</span> : title}</Heading>
+        <span className="brand-dash" aria-hidden />
+        <Heading level={1}>{mono ? <span className="font-mono">{title}</span> : <span className="text-navy">{title}</span>}</Heading>
         {badge}
       </HStack>
       {subtitle ? (

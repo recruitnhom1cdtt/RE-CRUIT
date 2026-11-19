@@ -9,24 +9,19 @@
 @import "@astryxdesign/core/tailwind-theme.css";
 @import "tailwindcss/utilities.css" layer(utilities);
 
+/* Brand: deep navy + amber/orange (light theme only, so the look is the same on every machine). */
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --muted: #64748b;
-  --border: #e2e8f0;
+  --navy: #0b2a8f;
+  --navy-deep: #08196b;
+  --orange: #f7941d;
+  --amber: #fbbf24;
+  --background: #f5f7fb;
+  --foreground: #0d1b4c;
+  --muted: #5b6785;
+  --border: #e3e8f2;
   --surface: #ffffff;
-  --accent: #1d4ed8;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b1120;
-    --foreground: #e2e8f0;
-    --muted: #94a3b8;
-    --border: #1e293b;
-    --surface: #111827;
-    --accent: #60a5fa;
-  }
+  --accent: #0b2a8f;
+  --font-brand: var(--font-be-vietnam), "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 @theme inline {
@@ -36,13 +31,78 @@
   --color-border: var(--border);
   --color-surface: var(--surface);
   --color-accent: var(--accent);
+  --color-navy: var(--navy);
+  --color-navy-deep: var(--navy-deep);
+  --color-orange: var(--orange);
+  --color-amber: var(--amber);
+}
+
+/* Re-skin Astryx: navy accent (buttons, links, focus), brand font, softer cards. Layer `components`
+   comes after `astryx-theme`, so these tokens win inside the Astryx theme scope. */
+@layer components {
+  [data-astryx-theme] {
+    --color-accent: var(--navy);
+    --color-text-accent: var(--navy);
+    --color-icon-accent: var(--navy);
+    --color-on-accent: #ffffff;
+    --color-accent-muted: #dbe3ff;
+    --color-text-primary: var(--foreground);
+    --color-background-body: var(--background);
+    --font-family-body: var(--font-brand);
+    --font-family-heading: var(--font-brand);
+  }
+  [data-astryx-theme] :where(h1, h2, h3) {
+    color: var(--foreground);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  /* Section title with the short orange dash in front (as in the reference design). */
+  .brand-dash {
+    display: inline-block;
+    width: 2.25rem;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--orange);
+    flex-shrink: 0;
+  }
+  .brand-gradient {
+    background: linear-gradient(120deg, var(--amber) 0%, var(--orange) 70%, #f26b1d 100%);
+  }
+  .navy-gradient {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%);
+  }
+  /* Slanted button / tag (skewed box, straight text). */
+  .skew-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    transform: skewX(-14deg);
+    border-radius: 2px;
+    font-weight: 600;
+    transition: filter 0.15s ease, transform 0.15s ease;
+  }
+  .skew-btn > * {
+    transform: skewX(14deg);
+  }
+  .skew-btn:hover {
+    filter: brightness(1.08);
+  }
+  /* Chevron stripes used as a decorative band. */
+  .navy-gradient.chevrons {
+    background-image:
+      repeating-linear-gradient(-60deg, rgba(255, 255, 255, 0.06) 0 18px, transparent 18px 36px),
+      linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%);
+  }
 }
 
 @layer base {
+  html {
+    color-scheme: light;
+  }
   body {
     background: var(--background);
     color: var(--foreground);
-    /* System fonts with full Vietnamese glyph coverage; no network font fetch. */
-    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    font-family: var(--font-brand);
   }
 }

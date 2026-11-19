@@ -37,7 +37,7 @@ export default function FeedbackPage() {
   return (
     <VStack gap={6}>
       <PageHeader
-        title="Góp ý từ người dùng thử"
+        title="Góp ý từ người dùng"
         subtitle={`${items.length} góp ý · mức hài lòng trung bình ${avg}/5 (${rated.length} lượt chấm)`}
       />
       <Card
@@ -51,7 +51,7 @@ export default function FeedbackPage() {
         }
       >
         {items.length === 0 ? (
-          <Hint>Chưa có góp ý nào. Người dùng thử bấm nút “Góp ý” ở góc phải dưới màn hình để gửi.</Hint>
+          <Hint>Chưa có góp ý nào. Người dùng bấm nút “Góp ý” ở góc phải dưới màn hình để gửi.</Hint>
         ) : (
           <ul className="divide-y divide-border text-sm">
             {items.map((f) => (

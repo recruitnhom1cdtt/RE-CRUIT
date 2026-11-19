@@ -2,30 +2,96 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
-import { Card, ErrorText, PageHeader } from "@/components/ui";
+import { ErrorText } from "@/components/ui";
 import { api, type Health } from "@/lib/api";
 import { ROLE_HINT, ROLE_LABELS, useRole } from "@/lib/role";
 
-const STEPS: { who: string; text: string }[] = [
-  { who: "HR", text: "Tải JD đã thống nhất lên hệ thống, bấm “Phân tích JD”. AI đề xuất bộ tiêu chí chấm (rubric)." },
-  { who: "HR", text: "Rà soát rubric: sửa tiêu chí, mức ưu tiên, trọng số; lưu rồi đánh dấu đã rà soát." },
-  { who: "Hiring Manager", text: "Kiểm tra yêu cầu chuyên môn, phê duyệt và khóa rubric. Rubric đã khóa không sửa được." },
-  { who: "HR", text: "Tải tối đa 10 CV và bắt đầu sàng lọc. Thông tin cá nhân được tách riêng trước khi gửi cho AI." },
-  { who: "Hiring Manager", text: "Mở tab “Ứng viên” của vị trí: xem điểm, bằng chứng từng tiêu chí, biểu đồ so sánh và câu hỏi phỏng vấn gợi ý, rồi quyết định shortlist." },
+const STEPS: { who: string; title: string; text: string }[] = [
+  { who: "HR", title: "Tải JD", text: "Tải JD đã thống nhất, bấm “Phân tích JD”. AI đề xuất bộ tiêu chí chấm (rubric)." },
+  { who: "HR", title: "Rà soát rubric", text: "Sửa tiêu chí, mức ưu tiên, trọng số; lưu rồi đánh dấu đã rà soát." },
+  { who: "Hiring Manager", title: "Khóa rubric", text: "Kiểm tra yêu cầu chuyên môn, phê duyệt và khóa. Rubric đã khóa không sửa được." },
+  { who: "HR", title: "Sàng lọc CV", text: "Tải tối đa 10 CV. Thông tin cá nhân được tách riêng trước khi gửi cho AI." },
+  { who: "HR & HM", title: "Xem và quyết định", text: "Xem điểm, bằng chứng, Skill Gap, câu hỏi phỏng vấn; tự ghi quyết định cho từng ứng viên." },
 ];
 
-function Row({ label, ok, detail, optional }: { label: string; ok: boolean; detail?: string | null; optional?: boolean }) {
+const AGENTS: { name: string; text: string }[] = [
+  { name: "Phân tích JD", text: "Đề xuất rubric, mỗi tiêu chí kèm câu căn cứ trích từ JD; tự loại yêu cầu phân biệt đối xử." },
+  { name: "Đọc CV & bảo vệ dữ liệu", text: "Đọc PDF/DOCX, tách thông tin cá nhân bằng luật, gắn cờ CV bất thường hoặc có câu lệnh chèn." },
+  { name: "Đánh giá & kiểm chứng", text: "Gán 1 trong 4 trạng thái kèm trích dẫn; kiểm chứng 2 lớp; điểm do Python tính." },
+  { name: "Trợ lý tuyển dụng", text: "Bảng so sánh, biểu đồ Radar, câu hỏi phỏng vấn kèm dấu hiệu câu trả lời tốt." },
+];
+
+const STATS: { value: string; label: string }[] = [
+  { value: "97,6%", label: "trích dẫn AI đưa ra có thật trong CV" },
+  { value: "79,1%", label: "trạng thái khớp nhãn của người chấm" },
+  { value: "90%", label: "tiêu chí giữ nguyên khi chấm lặp 3 lần" },
+  { value: "4", label: "agent AI trong một quy trình có người duyệt" },
+];
+
+const SAMPLES: [string, string][] = [
+  ["JD_BA_thuc_tap.docx", "JD – BA thực tập"],
+  ["CV_01.pdf", "CV 01"],
+  ["CV_02.pdf", "CV 02"],
+  ["CV_03.pdf", "CV 03"],
+  ["CV_04.pdf", "CV 04"],
+  ["CV_05.pdf", "CV 05"],
+];
+
+function SectionTitle({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <li className="flex items-center justify-between gap-3 border-b border-border py-2 last:border-0">
-      <span>{label}</span>
-      <span className="flex items-center gap-2">
-        {detail ? <span className="text-muted">{detail}</span> : null}
-        <Badge variant={ok ? "success" : optional ? "neutral" : "warning"} label={ok ? "Sẵn sàng" : optional ? "Không bật" : "Chưa sẵn sàng"} />
-      </span>
-    </li>
+    <div className={`grid items-start gap-3 ${children ? "md:grid-cols-2 md:gap-10" : ""}`}>
+      <div className="flex items-start gap-4">
+        <span className="brand-dash mt-4" />
+        <h2 className="text-2xl font-extrabold leading-tight text-navy sm:text-3xl">{title}</h2>
+      </div>
+      {children ? <p className="text-sm leading-relaxed text-muted md:pt-2">{children}</p> : null}
+    </div>
+  );
+}
+
+function Check() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-emerald-500" fill="currentColor" aria-hidden>
+      <path d="M8.2 13.6 4.6 10l-1.2 1.2 4.8 4.8 9-9-1.2-1.2z" />
+    </svg>
+  );
+}
+
+/** Illustrative card in the hero: what one assessed criterion looks like. */
+function EvidencePreview() {
+  return (
+    <div className="w-full max-w-sm rotate-[-1.5deg] rounded-xl bg-white p-5 text-foreground shadow-2xl">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted">Tiêu chí C03 · Must-have</span>
+        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Đáp ứng</span>
+      </div>
+      <p className="mt-2 font-bold text-navy">Phân tích và mô hình hóa quy trình</p>
+      <blockquote className="mt-3 border-l-4 border-orange bg-orange/5 px-3 py-2 text-sm italic text-foreground/90">
+        “Vẽ sơ đồ BPMN cho quy trình nghỉ phép trong đồ án môn học…”
+      </blockquote>
+      <ul className="mt-3 space-y-1 text-xs text-muted">
+        <li className="flex items-center gap-1.5">
+          <Check /> Trích dẫn có thật trong CV
+        </li>
+        <li className="flex items-center gap-1.5">
+          <Check /> Hỗ trợ đúng tiêu chí
+        </li>
+      </ul>
+      <div className="mt-4 flex items-end justify-between border-t border-border pt-3">
+        <span className="text-xs text-muted">Điểm do Python tính</span>
+        <span className="text-2xl font-extrabold text-navy">87,5</span>
+      </div>
+    </div>
+  );
+}
+
+function StatusPill({ label, ok, optional }: { label: string; ok: boolean; optional?: boolean }) {
+  const cls = ok ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : optional ? "bg-slate-50 text-muted ring-border" : "bg-amber-50 text-amber-800 ring-amber-200";
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ${cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${ok ? "bg-emerald-500" : optional ? "bg-slate-400" : "bg-amber-500"}`} />
+      {label}
+    </span>
   );
 }
 
@@ -44,79 +110,141 @@ export default function Home() {
   }, [role]);
 
   return (
-    <VStack gap={6}>
-      <PageHeader
-        title="Sàng lọc CV dựa trên bằng chứng"
-        subtitle="AI đề xuất, hệ thống kiểm chứng, con người quyết định. HR vận hành; Hiring Manager phê duyệt rubric và quyết định shortlist."
-      />
+    <div className="space-y-16">
+      {/* HERO */}
+      <section className="relative">
+        <div className="navy-gradient chevrons relative overflow-hidden rounded-2xl shadow-xl">
+          <div className="grid md:grid-cols-[1.15fr_1fr]">
+            <div className="brand-gradient relative z-10 px-6 py-10 sm:px-10 sm:py-14 md:[clip-path:polygon(0_0,100%_0,86%_100%,0_100%)] md:pr-20">
+              <p className="text-sm font-semibold uppercase tracking-widest text-white/85">AI Agent hỗ trợ HR</p>
+              <h1 className="mt-3 text-3xl font-extrabold leading-tight text-white drop-shadow-sm sm:text-4xl lg:text-5xl">
+                Sàng lọc CV dựa trên bằng chứng có thể kiểm chứng
+              </h1>
+              <p className="mt-4 max-w-lg text-base text-white/90">
+                Mỗi kết luận kèm trích dẫn nguyên văn từ CV và được kiểm tra tự động. Điểm do Python tính theo rubric đã khóa. Quyết định luôn thuộc về con người.
+              </p>
+              <div className="mt-7 flex flex-wrap items-center gap-4">
+                <Link href="/jobs" className="skew-btn navy-gradient px-6 py-3 text-sm text-white shadow-lg">
+                  <span>Bắt đầu sàng lọc →</span>
+                </Link>
+                <a href="#du-lieu-mau" className="skew-btn bg-white/95 px-5 py-3 text-sm text-navy shadow">
+                  <span>Tải dữ liệu mẫu</span>
+                </a>
+              </div>
+            </div>
+            <div className="flex items-center justify-center px-6 py-10 md:py-14">
+              <EvidencePreview />
+            </div>
+          </div>
+        </div>
+
+        {/* Stats bar overlapping the hero */}
+        <div className="relative z-20 mx-3 -mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border shadow-lg sm:mx-8 lg:grid-cols-4">
+          {STATS.map((s) => (
+            <div key={s.label} className="bg-surface px-5 py-4">
+              <p className="text-2xl font-extrabold text-navy sm:text-3xl">
+                {s.value}
+              </p>
+              <p className="mt-0.5 text-xs leading-snug text-muted">{s.label}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-center text-[11px] text-muted">Số liệu trên bộ benchmark 21 ca của nhóm (mô hình gemini-3.5-flash-lite).</p>
+      </section>
 
       <ErrorText message={error} />
 
-      <Card
-        title="Quy trình sử dụng"
-        actions={
-          <Link
-            href="/jobs"
-            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-          >
-            Bắt đầu: mở Vị trí tuyển dụng
-          </Link>
-        }
-      >
-        <ol className="space-y-2">
+      {/* WORKFLOW */}
+      <section className="space-y-8">
+        <SectionTitle title="Quy trình 5 bước, có người duyệt">
+          Bạn đang ở vai trò <b className="text-navy">{ROLE_LABELS[role]}</b>: {ROLE_HINT[role]} Đổi vai trò ở góc trên bên phải.
+        </SectionTitle>
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {STEPS.map((s, i) => (
-            <li key={i} className="flex gap-3 text-sm">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-semibold text-accent">
-                {i + 1}
-              </span>
-              <span>
-                <b>{s.who}:</b> {s.text}
-              </span>
+            <li key={i} className="group flex flex-col overflow-hidden rounded-xl bg-surface shadow-sm ring-1 ring-border transition hover:-translate-y-1 hover:shadow-lg">
+              <div className="flex-1 space-y-2 p-5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-navy text-lg font-extrabold text-white">{i + 1}</span>
+                <p className="text-base font-bold text-navy">{s.title}</p>
+                <p className="text-sm leading-relaxed text-muted">{s.text}</p>
+              </div>
+              <div className="brand-gradient px-5 py-2 text-center text-sm font-bold text-white">{s.who}</div>
             </li>
           ))}
         </ol>
-        <Text type="supporting" size="sm" as="p">
-          Bạn đang ở vai trò <b>{ROLE_LABELS[role]}</b>: {ROLE_HINT[role]} Đổi vai trò ở góc trên bên phải.
-        </Text>
-      </Card>
+        <div className="flex justify-center">
+          <Link href="/jobs" className="skew-btn brand-gradient px-7 py-3 text-sm text-white shadow-md">
+            <span>Mở Vị trí tuyển dụng →</span>
+          </Link>
+        </div>
+      </section>
 
-      <div id="file-mau" className="scroll-mt-4">
-        <Card title="File mẫu để dùng thử">
-          <Text type="supporting" size="sm" as="p">
-            Một JD thực tập sinh Business Analyst và 5 CV mẫu (thông tin cá nhân giả). Tải về máy, rồi làm theo 5 bước ở trên. Không dùng CV thật
-            của bất kỳ ai.
-          </Text>
-          <ul className="flex flex-wrap gap-2 text-sm">
-            {[
-              ["JD_BA_thuc_tap.docx", "JD – BA thực tập"],
-              ["CV_01.pdf", "CV 01"],
-              ["CV_02.pdf", "CV 02"],
-              ["CV_03.pdf", "CV 03"],
-              ["CV_04.pdf", "CV 04"],
-              ["CV_05.pdf", "CV 05"],
-            ].map(([file, label]) => (
-              <li key={file}>
-                <a href={`/mau/ba-thuc-tap/${file}`} download className="inline-block rounded-md border border-border px-3 py-1.5 hover:bg-background">
-                  ⬇ {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+      {/* AGENTS */}
+      <section className="relative -mx-4 bg-[#eef2f9] px-4 py-14 sm:rounded-2xl">
+        <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.3fr]">
+          <div className="navy-gradient chevrons relative rounded-2xl p-8 text-white shadow-xl">
+            <p className="text-5xl font-extrabold text-amber">4</p>
+            <p className="mt-2 text-xl font-bold text-white">agent AI trong một workflow LangGraph</p>
+            <p className="mt-3 text-sm text-white/80">
+              Workflow dừng lại chờ HR rà soát và Hiring Manager khóa rubric rồi mới chấm CV. Mọi bằng chứng phải qua bộ kiểm chứng trước khi được tính điểm.
+            </p>
+          </div>
+          <div className="space-y-6">
+            <SectionTitle title="Mỗi agent một việc, có kiểm soát" />
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {AGENTS.map((a, i) => (
+                <li key={a.name} className="rounded-xl bg-surface p-5 shadow-sm ring-1 ring-border">
+                  <p className="text-xs font-bold uppercase tracking-wider text-orange">Agent {i + 1}</p>
+                  <p className="mt-1 font-bold text-navy">{a.name}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted">{a.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
 
-      <Card title="Trạng thái hệ thống">
+      {/* SAMPLE DATA */}
+      <section id="du-lieu-mau" className="scroll-mt-28 space-y-6">
+        <SectionTitle title="Dữ liệu mẫu để chạy demo">
+          Một JD thực tập sinh Business Analyst và 5 CV mẫu với thông tin cá nhân giả. Tải về máy rồi làm theo 5 bước ở trên. Không dùng CV thật của bất kỳ ai.
+        </SectionTitle>
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {SAMPLES.map(([file, label], i) => (
+            <li key={file}>
+              <a
+                href={`/mau/ba-thuc-tap/${file}`}
+                download
+                className={`flex h-full flex-col justify-between gap-3 rounded-xl p-4 shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md ${
+                  i === 0 ? "brand-gradient text-white ring-transparent" : "bg-surface text-navy ring-border"
+                }`}
+              >
+                <span className="text-xs font-semibold uppercase tracking-wider opacity-80">{file.endsWith(".docx") ? "DOCX" : "PDF"}</span>
+                <span className="font-bold">{label}</span>
+                <span className="text-xs opacity-80">⬇ Tải về</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* SYSTEM STATUS */}
+      <section className="flex flex-wrap items-center gap-2 rounded-xl bg-surface px-5 py-4 shadow-sm ring-1 ring-border">
+        <span className="mr-2 text-sm font-bold text-navy">Trạng thái hệ thống</span>
         {health ? (
-          <ul className="text-sm">
-            <Row label="Cơ sở dữ liệu (PostgreSQL)" ok={health.database} />
-            <Row label="Tìm kiếm ngữ nghĩa (pgvector)" ok={!!health.pgvector} detail={health.pgvector} />
-            <Row label="AI (Gemini API)" ok={health.gemini_configured} detail={health.gemini_model} />
-            <Row label="Theo dõi vận hành (Langfuse, tùy chọn)" ok={health.langfuse_configured} optional />
-          </ul>
+          <>
+            <StatusPill label="Cơ sở dữ liệu" ok={health.database} />
+            <StatusPill label={`pgvector ${health.pgvector ?? ""}`.trim()} ok={!!health.pgvector} />
+            <StatusPill label={`Gemini${health.gemini_model ? ` · ${health.gemini_model}` : ""}`} ok={health.gemini_configured} />
+            <StatusPill
+              label={health.langfuse_auth === "ok" ? "Langfuse đang ghi trace" : health.langfuse_configured ? "Langfuse: khóa chưa hợp lệ" : "Langfuse không bật"}
+              ok={health.langfuse_auth === "ok"}
+              optional={!health.langfuse_configured}
+            />
+          </>
         ) : !error ? (
-          <Text type="supporting">Đang kiểm tra…</Text>
+          <span className="text-sm text-muted">Đang kiểm tra…</span>
         ) : null}
-      </Card>
-    </VStack>
+      </section>
+    </div>
   );
 }

@@ -62,5 +62,6 @@ export type Health = {
   gemini_configured: boolean;
   gemini_model: string | null;
   langfuse_configured: boolean;
+  langfuse_auth?: "ok" | "unauthorized" | "error" | null;
   access_required?: boolean;
 };

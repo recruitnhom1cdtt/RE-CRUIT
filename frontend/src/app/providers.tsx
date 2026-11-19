@@ -8,7 +8,7 @@ import { neutralTheme } from "@astryxdesign/theme-neutral/built";
 /** Astryx theme (built theme: no hydration flash in SSR) + Next.js links for Astryx <Link>. */
 export function AstryxProviders({ children }: { children: React.ReactNode }) {
   return (
-    <Theme theme={neutralTheme} mode="system">
+    <Theme theme={neutralTheme} mode="light">
       <LinkProvider component={Link}>{children}</LinkProvider>
     </Theme>
   );
