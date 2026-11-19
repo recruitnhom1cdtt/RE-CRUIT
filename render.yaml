@@ -1,4 +1,4 @@
-﻿# Render Blueprint for the RE:CRUIT backend (hosted trial). Frontend goes to Vercel, database to Neon.
+# Render Blueprint for the RE:CRUIT backend (hosted trial). Frontend goes to Vercel, database to Neon.
 # Values marked `sync: false` are secrets: Render asks for them when the Blueprint is created.
 # Guide: docs/TRIEN_KHAI_WEB.md
 services:
