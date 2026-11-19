@@ -1,4 +1,4 @@
-# Render Blueprint for the RE:CRUIT backend (hosted trial). Frontend goes to Vercel, database to Neon.
+﻿# Render Blueprint for the RE:CRUIT backend (hosted trial). Frontend goes to Vercel, database to Neon.
 # Values marked `sync: false` are secrets: Render asks for them when the Blueprint is created.
 # Guide: docs/TRIEN_KHAI_WEB.md
 services:
@@ -24,7 +24,7 @@ services:
       - key: EMBEDDING_DIM
         value: "768"
       - key: STRUCTURE_CV_ENABLED  # saves one Gemini call per CV; not used for scoring
-        value: "false"
+        value: "true"
       - key: ACCESS_PASSWORD       # shared trial password given to testers
         sync: false
       - key: CORS_ORIGINS          # JSON list, e.g. ["https://recruit-xxx.vercel.app"]
