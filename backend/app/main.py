@@ -36,7 +36,7 @@ async def access_gate(request: Request, call_next):
         given = request.headers.get("x-access-key", "")
         if not hmac.compare_digest(given.encode(), pw.encode()):
             return JSONResponse(status_code=401, content={"error": {
-                "code": "access_denied", "message": "Cần mật khẩu truy cập bản dùng thử.", "details": {}}})
+                "code": "access_denied", "message": "Cần mã truy cập.", "details": {}}})
     return await call_next(request)
 
 

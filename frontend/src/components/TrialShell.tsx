@@ -1,11 +1,9 @@
 "use client";
 
 /**
- * Hosted demo wrapper: shared access-code gate, "sample data only" notice and the feedback button.
- * Locally (no ACCESS_PASSWORD on the backend) the gate and banner are skipped automatically.
+ * Access-code gate for the hosted deployment. Locally (no ACCESS_PASSWORD on the backend) the gate is
+ * skipped automatically.
  */
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, ErrorText, Hint, Loading, inputClass } from "@/components/ui";
 import { ACCESS_DENIED_EVENT, API_BASE, ApiError, api, getAccessKey, setAccessKey, type Health } from "@/lib/api";
@@ -16,14 +14,13 @@ type GateState = "checking" | "open" | "locked";
 export function TrialShell({ children }: { children: React.ReactNode }) {
   const { role } = useRole();
   const [state, setState] = useState<GateState>("checking");
-  const [trial, setTrial] = useState(false);
   const [pw, setPw] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const verify = useCallback(async () => {
     try {
-      await api("/api/feedback", role);
+      await api("/api/jobs", role);
       setState("open");
       return true;
     } catch (e) {
@@ -40,7 +37,6 @@ export function TrialShell({ children }: { children: React.ReactNode }) {
     fetch(`${API_BASE}/api/health`)
       .then((r) => r.json() as Promise<Health>)
       .then((h) => {
-        setTrial(!!h.access_required);
         if (!h.access_required) setState("open");
         else if (!getAccessKey()) setState("locked");
         else verify();
@@ -64,7 +60,7 @@ export function TrialShell({ children }: { children: React.ReactNode }) {
     setBusy(false);
     if (!ok) {
       setAccessKey(null);
-      setError("Mã truy cập chưa đúng. Hỏi lại người đã gửi link cho bạn.");
+      setError("Mã truy cập chưa đúng.");
     }
   };
 
@@ -74,7 +70,7 @@ export function TrialShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="mx-auto max-w-md py-10">
         <Card title="Truy cập RE:CRUIT">
-          <Hint>Nhập mã truy cập mà nhóm đã gửi cho bạn.</Hint>
+          <Hint>Nhập mã truy cập của đơn vị bạn.</Hint>
           <form onSubmit={submit} className="space-y-3">
             <input
               type="password"
@@ -95,114 +91,5 @@ export function TrialShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return (
-    <>
-      {trial ? (
-        <div className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border-l-4 border-orange bg-orange/10 px-4 py-2.5 text-sm text-foreground">
-          <b className="text-navy">Bản demo công khai:</b>
-          <span>
-            chỉ dùng JD và CV mẫu (tải ở <Link href="/#du-lieu-mau" className="font-medium text-navy underline">trang chủ</Link>), không tải CV thật. Dữ liệu
-            có thể được làm mới; số lượt AI mỗi ngày có hạn, nên thử 2–3 CV mỗi lần.
-          </span>
-        </div>
-      ) : null}
-      {children}
-      <FeedbackButton />
-    </>
-  );
-}
-
-function FeedbackButton() {
-  const { role } = useRole();
-  const path = usePathname();
-  const [open, setOpen] = useState(false);
-  const [rating, setRating] = useState<number | null>(null);
-  const [msg, setMsg] = useState("");
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const send = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api("/api/feedback", role, { method: "POST", body: JSON.stringify({ page: path, rating, message: msg.trim() }) });
-      setSent(true);
-      setMsg("");
-      setRating(null);
-    } catch (e) {
-      setError((e as ApiError).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
-      {open ? (
-        <div className="w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface p-4 shadow-lg">
-          {sent ? (
-            <div className="space-y-3 text-sm">
-              <p>Cảm ơn bạn đã góp ý!</p>
-              <div className="flex gap-2">
-                <Button size="sm" variant="secondary" onClick={() => setSent(false)}>
-                  Góp ý thêm
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-                  Đóng
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3 text-sm">
-              <p className="font-medium">Góp ý cho trang này</p>
-              <div className="flex items-center gap-1" role="radiogroup" aria-label="Mức hài lòng">
-                <span className="mr-1 text-xs text-muted">Mức hài lòng:</span>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    role="radio"
-                    aria-checked={rating === n}
-                    onClick={() => setRating(rating === n ? null : n)}
-                    className={`h-7 w-7 rounded-md border text-sm ${rating !== null && n <= rating ? "border-accent bg-accent text-white" : "border-border"}`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <textarea
-                className={inputClass}
-                rows={4}
-                maxLength={2000}
-                value={msg}
-                onChange={(e) => setMsg(e.target.value)}
-                placeholder="Chỗ nào khó hiểu, sai hoặc nên thêm? Đừng ghi thông tin cá nhân."
-                aria-label="Nội dung góp ý"
-              />
-              <ErrorText message={error} />
-              <div className="flex gap-2">
-                <Button size="sm" onClick={send} disabled={msg.trim().length < 3} loading={busy}>
-                  Gửi góp ý
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-                  Hủy
-                </Button>
-              </div>
-              <p className="text-xs text-muted">
-                Góp ý ghi kèm trang đang xem và vai trò. <Link href="/gop-y" className="underline">Xem các góp ý</Link>
-              </p>
-            </div>
-          )}
-        </div>
-      ) : null}
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="navy-gradient rounded-full px-4 py-2 text-sm font-semibold text-white shadow-lg ring-2 ring-white hover:brightness-110"
-      >
-        {open ? "Đóng góp ý" : "Góp ý"}
-      </button>
-    </div>
-  );
+  return <>{children}</>;
 }

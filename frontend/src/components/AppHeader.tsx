@@ -23,8 +23,7 @@ export function AppHeader() {
   const path = usePathname();
   const items = [
     { href: "/", label: "Trang chủ", active: path === "/" },
-    { href: "/jobs", label: "Vị trí tuyển dụng", active: path !== "/" && path !== "/gop-y" },
-    { href: "/gop-y", label: "Góp ý", active: path === "/gop-y" },
+    { href: "/jobs", label: "Vị trí tuyển dụng", active: path !== "/" },
   ];
   return (
     <header className="sticky top-0 z-30">
@@ -79,22 +78,14 @@ export function AppHeader() {
 
 export function AppFooter() {
   return (
-    <footer className="navy-gradient chevrons mt-12 text-white">
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:grid-cols-3">
+    <footer className="navy-gradient mt-12 text-white">
+      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-7 sm:flex-row sm:items-center">
         <div className="space-y-2">
           <Logo light />
           <p className="text-sm text-white/75">Hệ thống AI Agent hỗ trợ sàng lọc CV dựa trên bằng chứng có thể kiểm chứng.</p>
         </div>
-        <div className="space-y-1 text-sm">
-          <p className="font-semibold text-amber">Nguyên tắc</p>
-          <p className="text-white/80">Điểm do Python tính theo rubric đã khóa. Thông tin cá nhân được tách trước khi gửi cho AI.</p>
-        </div>
-        <div className="space-y-1 text-sm">
-          <p className="font-semibold text-amber">Dữ liệu</p>
-          <p className="text-white/80">Bản demo chỉ dùng JD và CV mẫu. Không tải CV thật của bất kỳ ai.</p>
-        </div>
+        <p className="text-xs text-white/60">RE:CRUIT · Chuyên đề thực tế – Hệ thống thông tin quản lý · 2026</p>
       </div>
-      <div className="border-t border-white/10 py-3 text-center text-xs text-white/60">RE:CRUIT · Chuyên đề thực tế – Hệ thống thông tin quản lý · 2026</div>
     </footer>
   );
 }

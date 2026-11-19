@@ -152,7 +152,6 @@ export default function JobsPage() {
           </div>
         }
       >
-        <Hint>Bản demo dùng chung một dữ liệu cho mọi người, nên danh sách có thể thay đổi khi người khác đang thử.</Hint>
         {jobs === null ? (
           <Loading />
         ) : shown.length === 0 ? (

@@ -28,15 +28,6 @@ const STATS: { value: string; label: string }[] = [
   { value: "4", label: "agent AI trong một quy trình có người duyệt" },
 ];
 
-const SAMPLES: [string, string][] = [
-  ["JD_BA_thuc_tap.docx", "JD – BA thực tập"],
-  ["CV_01.pdf", "CV 01"],
-  ["CV_02.pdf", "CV 02"],
-  ["CV_03.pdf", "CV 03"],
-  ["CV_04.pdf", "CV 04"],
-  ["CV_05.pdf", "CV 05"],
-];
-
 function SectionTitle({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className={`grid items-start gap-3 ${children ? "md:grid-cols-2 md:gap-10" : ""}`}>
@@ -127,8 +118,8 @@ export default function Home() {
                 <Link href="/jobs" className="skew-btn navy-gradient px-6 py-3 text-sm text-white shadow-lg">
                   <span>Bắt đầu sàng lọc →</span>
                 </Link>
-                <a href="#du-lieu-mau" className="skew-btn bg-white/95 px-5 py-3 text-sm text-navy shadow">
-                  <span>Tải dữ liệu mẫu</span>
+                <a href="#quy-trinh" className="skew-btn bg-white/95 px-5 py-3 text-sm text-navy shadow">
+                  <span>Xem quy trình</span>
                 </a>
               </div>
             </div>
@@ -155,7 +146,7 @@ export default function Home() {
       <ErrorText message={error} />
 
       {/* WORKFLOW */}
-      <section className="space-y-8">
+      <section id="quy-trinh" className="scroll-mt-28 space-y-8">
         <SectionTitle title="Quy trình 5 bước, có người duyệt">
           Bạn đang ở vai trò <b className="text-navy">{ROLE_LABELS[role]}</b>: {ROLE_HINT[role]} Đổi vai trò ở góc trên bên phải.
         </SectionTitle>
@@ -201,30 +192,6 @@ export default function Home() {
             </ul>
           </div>
         </div>
-      </section>
-
-      {/* SAMPLE DATA */}
-      <section id="du-lieu-mau" className="scroll-mt-28 space-y-6">
-        <SectionTitle title="Dữ liệu mẫu để chạy demo">
-          Một JD thực tập sinh Business Analyst và 5 CV mẫu với thông tin cá nhân giả. Tải về máy rồi làm theo 5 bước ở trên. Không dùng CV thật của bất kỳ ai.
-        </SectionTitle>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {SAMPLES.map(([file, label], i) => (
-            <li key={file}>
-              <a
-                href={`/mau/ba-thuc-tap/${file}`}
-                download
-                className={`flex h-full flex-col justify-between gap-3 rounded-xl p-4 shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-md ${
-                  i === 0 ? "brand-gradient text-white ring-transparent" : "bg-surface text-navy ring-border"
-                }`}
-              >
-                <span className="text-xs font-semibold uppercase tracking-wider opacity-80">{file.endsWith(".docx") ? "DOCX" : "PDF"}</span>
-                <span className="font-bold">{label}</span>
-                <span className="text-xs opacity-80">⬇ Tải về</span>
-              </a>
-            </li>
-          ))}
-        </ul>
       </section>
 
       {/* SYSTEM STATUS */}
