@@ -114,7 +114,7 @@ copy .env.example .env
 .venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
-Trong `backend/.env`, điền `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL` (`gemini-3.5-flash`, hoặc `gemini-3.5-flash-lite` khi bản chuẩn quá tải) và `GEMINI_EMBEDDING_MODEL` (`gemini-embedding-001`). Langfuse là tùy chọn: điền `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`.
+Trong `backend/.env`, điền `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL` (khuyến nghị `gemini-3.5-flash-lite`: nhanh, dùng cho benchmark và bản web; `gemini-3.5-flash` dùng được nhưng chậm hơn nhiều lần) và `GEMINI_EMBEDDING_MODEL` (`gemini-embedding-001`). Langfuse là tùy chọn: điền `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`.
 
 **3. Frontend**
 
@@ -124,7 +124,7 @@ npm install
 npm run dev
 ```
 
-Mở http://localhost:3000 và kiểm tra http://localhost:8000/api/health.
+Mở http://localhost:3000 và kiểm tra http://localhost:8000/api/health. Ở lần chạy đầu, backend tự nạp 66 mục tri thức RAG (cần `GEMINI_API_KEY`); muốn nạp thủ công: `backend\.venv\Scripts\python scripts\ingest_knowledge.py`.
 
 ## Kịch bản demo
 

@@ -19,6 +19,11 @@ settings = get_settings()
 async def lifespan(_: FastAPI):
     # F28: create LangGraph checkpoint tables before any request opens a transaction.
     ensure_checkpoint_tables()
+    # RAG knowledge (66 team-approved items): load automatically on a fresh install, in the background.
+    import threading
+
+    from app.rag.knowledge import ensure_ingested
+    threading.Thread(target=lambda: print("[RAG]", ensure_ingested(), flush=True), daemon=True).start()
     yield
 
 

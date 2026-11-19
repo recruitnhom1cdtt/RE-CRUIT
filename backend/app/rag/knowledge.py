@@ -112,3 +112,35 @@ def retrieve(query: str, source: KnowledgeSource | None = None, k: int = 5) -> l
             rows = db.execute(base.where(or_(*[KnowledgeItem.content.ilike(f"%{w}%") for w in words])).limit(k)).scalars()
             return [{"key": r.key, "source": r.source.value, "content": r.content, "metadata": r.item_metadata,
                      "score": None} for r in rows]
+
+
+KNOWLEDGE_DIR = Path(__file__).resolve().parents[3] / "data" / "knowledge_base"
+
+
+def ensure_ingested() -> str:
+    """Loads the team-approved knowledge files when the store is empty or incomplete (fresh install,
+    or files updated after a `git pull`). Called once at backend startup; needs the Gemini key for
+    embeddings. Never raises: a failure only means RAG falls back to keyword search / no context."""
+    try:
+        s = get_settings()
+        if not (s.gemini_api_key and s.gemini_embedding_model):
+            return "skipped: no Gemini key"
+        files = sorted(KNOWLEDGE_DIR.glob("*.json"))
+        expected = 0
+        for f in files:
+            doc = json.loads(f.read_text(encoding="utf-8"))
+            if doc.get("status") == APPROVED:
+                expected += len(doc.get("items", []))
+        with _session_factory() as db:
+            have = db.execute(select(KnowledgeItem.id).where(KnowledgeItem.embedding.isnot(None))).all()
+            if len(have) >= expected:
+                return f"ok: {len(have)} items"
+            n = 0
+            for f in files:
+                try:
+                    n += ingest_file(db, f, get_embedder())
+                except PermissionError:
+                    continue
+            return f"ingested {n} items"
+    except Exception as exc:  # startup must never fail because of RAG
+        return f"error: {type(exc).__name__}"

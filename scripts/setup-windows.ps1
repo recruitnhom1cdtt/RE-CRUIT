@@ -108,7 +108,7 @@ Say "3/5 File cau hinh backend\.env"
 if (-not (Test-Path $envFile)) {
     $text = Get-Content (Join-Path $Root "backend\.env.example") -Raw -Encoding utf8
     $text = $text.Replace("<password>", $password).Replace("localhost:5432", "localhost:$Port")
-    $text = $text -replace "(?m)^GEMINI_MODEL=\s*$", "GEMINI_MODEL=gemini-3.5-flash"
+    $text = $text -replace "(?m)^GEMINI_MODEL=\s*$", "GEMINI_MODEL=gemini-3.5-flash-lite"
     $text = $text -replace "(?m)^GEMINI_EMBEDDING_MODEL=\s*$", "GEMINI_EMBEDDING_MODEL=gemini-embedding-001"
     [IO.File]::WriteAllText($envFile, $text, (New-Object Text.UTF8Encoding($false)))
     Write-Host "  - Da tao backend\.env (con thieu GEMINI_API_KEY: dan khoa vao file nay)"
