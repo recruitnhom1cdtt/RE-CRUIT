@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -9,7 +9,7 @@ import { EvidenceBreakdown, ScoreSummary } from "@/components/EvidenceBreakdown"
 import { DecisionPanel } from "@/components/DecisionPanel";
 import { InterviewQuestions, QUESTIONS_ANCHOR } from "@/components/InterviewQuestions";
 import { SkillGap } from "@/components/SkillGap";
-import { Card, ErrorText, Hint, Loading, PageHeader } from "@/components/ui";
+import { Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { candidateLabel, cleanFilename, useIdentities } from "@/lib/identity";
 import { useRole } from "@/lib/role";
@@ -22,6 +22,19 @@ export default function CandidatePage() {
   const [siblings, setSiblings] = useState<string[]>([]);
   const ids = useIdentities(id);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
+  const deleteCv = async () => {
+    setDeleting(true);
+    setError(null);
+    try {
+      await api(`/api/runs/${id}/candidates/${cid}`, role, { method: "DELETE" });
+      router.push(`/runs/${id}`);
+    } catch (e) {
+      setError((e as ApiError).message);
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     setC(null);
@@ -177,6 +190,22 @@ export default function CandidatePage() {
           </ol>
         </Card>
       </div>
+
+      {role === "hr" ? (
+        <div className="flex justify-end">
+          <ConfirmButton
+            variant="ghost"
+            actionVariant="destructive"
+            confirmTitle="Xóa CV của ứng viên này?"
+            confirmText="Xóa vĩnh viễn file CV, thông tin cá nhân, kết quả chấm, câu hỏi phỏng vấn và quyết định của ứng viên này trong lượt sàng lọc. Các ứng viên khác giữ nguyên. Không thể hoàn tác."
+            confirmLabel="Xóa vĩnh viễn"
+            loading={deleting}
+            onConfirm={deleteCv}
+          >
+            Xóa CV này
+          </ConfirmButton>
+        </div>
+      ) : null}
     </VStack>
   );
 }

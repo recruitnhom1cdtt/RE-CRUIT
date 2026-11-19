@@ -50,6 +50,18 @@ type TabKey = (typeof TABS)[number]["key"];
 export default function PositionPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
+  const deleteJob = async () => {
+    setDeleting(true);
+    setError(null);
+    try {
+      await api(`/api/jobs/${id}`, role, { method: "DELETE" });
+      router.push("/jobs");
+    } catch (e) {
+      setError((e as ApiError).message);
+      setDeleting(false);
+    }
+  };
   const { role } = useRole();
   const [job, setJob] = useState<JobDetail | null>(null);
   const [rubrics, setRubrics] = useState<RubricRef[]>([]);
@@ -191,6 +203,22 @@ export default function PositionPage() {
           </>
         }
       />
+
+      {role === "hr" ? (
+        <div className="-mt-3 flex justify-end">
+          <ConfirmButton
+            variant="ghost"
+            actionVariant="destructive"
+            confirmTitle="Xóa vị trí tuyển dụng này?"
+            confirmText="Xóa vĩnh viễn JD, mọi phiên bản rubric (kể cả rubric đã khóa), mọi lượt sàng lọc, CV, điểm, câu hỏi và quyết định của vị trí này. Không thể hoàn tác. Nếu chỉ muốn tạm ẩn, dùng nút “Ẩn” ở danh sách vị trí."
+            confirmLabel="Xóa vĩnh viễn"
+            loading={deleting}
+            onConfirm={deleteJob}
+          >
+            Xóa vị trí
+          </ConfirmButton>
+        </div>
+      ) : null}
 
       {editing ? (
         <Card title="Thông tin vị trí tuyển dụng">

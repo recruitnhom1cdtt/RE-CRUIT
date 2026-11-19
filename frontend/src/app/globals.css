@@ -88,12 +88,6 @@
   .skew-btn:hover {
     filter: brightness(1.08);
   }
-  /* Chevron stripes used as a decorative band. */
-  .navy-gradient.chevrons {
-    background-image:
-      repeating-linear-gradient(-60deg, rgba(255, 255, 255, 0.06) 0 18px, transparent 18px 36px),
-      linear-gradient(135deg, var(--navy) 0%, var(--navy-deep) 100%);
-  }
 }
 
 @layer base {

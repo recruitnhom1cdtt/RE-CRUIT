@@ -104,7 +104,7 @@ export default function Home() {
     <div className="space-y-16">
       {/* HERO */}
       <section className="relative">
-        <div className="navy-gradient chevrons relative overflow-hidden rounded-2xl shadow-xl">
+        <div className="navy-gradient relative overflow-hidden rounded-2xl shadow-xl">
           <div className="grid md:grid-cols-[1.15fr_1fr]">
             <div className="brand-gradient relative z-10 px-6 py-10 sm:px-10 sm:py-14 md:[clip-path:polygon(0_0,100%_0,86%_100%,0_100%)] md:pr-20">
               <p className="text-sm font-semibold uppercase tracking-widest text-white/85">AI Agent hỗ trợ HR</p>
@@ -172,7 +172,7 @@ export default function Home() {
       {/* AGENTS */}
       <section className="relative -mx-4 bg-[#eef2f9] px-4 py-14 sm:rounded-2xl">
         <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.3fr]">
-          <div className="navy-gradient chevrons relative rounded-2xl p-8 text-white shadow-xl">
+          <div className="navy-gradient relative rounded-2xl p-8 text-white shadow-xl">
             <p className="text-5xl font-extrabold text-amber">4</p>
             <p className="mt-2 text-xl font-bold text-white">agent AI trong một workflow LangGraph</p>
             <p className="mt-3 text-sm text-white/80">

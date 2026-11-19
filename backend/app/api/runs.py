@@ -124,3 +124,12 @@ def regenerate_questions(run_id: int, db: DB, _: Annotated[Role, Depends(require
         db.rollback()
         raise AppError(exc.code, str(exc), 502) from exc
     return {"run_id": run_id, "count": n}
+
+
+@router.delete("/{run_id}/candidates/{candidate_id}")
+def delete_candidate(run_id: int, candidate_id: str, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """Permanently deletes one CV and everything derived from it (identity, evidence, score, questions)."""
+    from app.services import deletion
+
+    deletion.delete_candidate(db, run_id, candidate_id, role)
+    return {"deleted": candidate_id}

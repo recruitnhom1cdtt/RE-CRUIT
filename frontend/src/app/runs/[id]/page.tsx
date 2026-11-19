@@ -15,7 +15,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Comparison } from "@/components/Comparison";
 import { DecisionBadge } from "@/components/DecisionPanel";
-import { Button as UiButton, ErrorText, Loading } from "@/components/ui";
+import { Button as UiButton, ConfirmButton, ErrorText, Loading } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { candidateLabel, cleanFilename, useIdentities } from "@/lib/identity";
 import { useRole } from "@/lib/role";
@@ -69,6 +69,16 @@ export default function RunPage() {
   useEffect(() => {
     api<Record<string, Decision>>(`/api/runs/${id}/decisions`, role).then(setDecisions).catch(() => setDecisions({}));
   }, [id, role]);
+
+  const deleteCandidate = async (cid: string) => {
+    setError(null);
+    try {
+      await api(`/api/runs/${id}/candidates/${cid}`, role, { method: "DELETE" });
+      load();
+    } catch (e) {
+      setError((e as ApiError).message);
+    }
+  };
 
   const retryFailed = async () => {
     setRetrying(true);
@@ -175,6 +185,7 @@ export default function RunPage() {
                     <TableHeaderCell>Trạng thái đọc CV</TableHeaderCell>
                     <TableHeaderCell>Cảnh báo</TableHeaderCell>
                     <TableHeaderCell>Số trang</TableHeaderCell>
+                    {role === "hr" && !busy ? <TableHeaderCell> </TableHeaderCell> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -256,6 +267,20 @@ export default function RunPage() {
                       <TableCell>
                         <Text hasTabularNumbers>{c.page_count ?? "—"}</Text>
                       </TableCell>
+                      {role === "hr" && !busy ? (
+                        <TableCell>
+                          <ConfirmButton
+                            variant="ghost"
+                            actionVariant="destructive"
+                            confirmTitle={`Xóa CV ${c.candidate_id}?`}
+                            confirmText="Xóa vĩnh viễn file CV, thông tin cá nhân, kết quả chấm, câu hỏi và quyết định của ứng viên này. Các ứng viên khác giữ nguyên. Không thể hoàn tác."
+                            confirmLabel="Xóa vĩnh viễn"
+                            onConfirm={() => deleteCandidate(c.candidate_id)}
+                          >
+                            Xóa
+                          </ConfirmButton>
+                        </TableCell>
+                      ) : null}
                     </TableRow>
                   ))}
                 </TableBody>

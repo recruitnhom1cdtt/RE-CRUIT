@@ -210,3 +210,11 @@ def analyze_job(job_id: int, db: DB, _: Annotated[Role, Depends(require_role(Rol
 def list_rubrics(job_id: int, db: DB, _: Annotated[Role, Depends(current_role)]):
     items = db.execute(select(Rubric).where(Rubric.job_id == job_id).order_by(Rubric.version.desc())).scalars().all()
     return [{"id": r.id, "version": r.version, "status": r.status.value, "created_at": r.created_at} for r in items]
+
+
+@router.delete("/{job_id}")
+def delete_job(job_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """Permanently deletes the position: JD, every rubric version, every screening run, CV and result."""
+    from app.services import deletion
+
+    return deletion.delete_job(db, job_id, role)
