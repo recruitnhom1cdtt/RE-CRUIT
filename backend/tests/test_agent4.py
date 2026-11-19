@@ -69,8 +69,10 @@ def test_guardrail_requires_unproven_criterion():
 
 
 def test_target_criteria_order():
-    assert [k.criterion_id for k in target_criteria(B, CRIT)] == ["C02", "C01"]
-    assert target_criteria(cand("X", 100, [], [S.supported] * 4), CRIT) == []
+    # gaps first (Must-have flag first), then topped up with supported criteria to MIN_QUESTIONS (4)
+    assert [k.criterion_id for k in target_criteria(B, CRIT)] == ["C02", "C01", "C03", "C04"]
+    # a 100-point candidate still gets "deepen" targets: Must-have first, heavier first
+    assert [k.criterion_id for k in target_criteria(cand("X", 100, [], [S.supported] * 4), CRIT)] == ["C01", "C02", "C03", "C04"]
 
 
 class QLLM:
@@ -97,8 +99,8 @@ def test_copilot_single_call_and_guardrail_applied():
     assert {q.candidate_id for q in qs} == {"CAND-002"}  # invented id ignored
     passed = [q for q in qs if q.guardrail_passed]
     rejected = [q for q in qs if not q.guardrail_passed]
-    assert [q.criterion_id for q in passed] == ["C02"]
-    assert len(rejected) == 2  # age question + question on an already-supported criterion
+    assert [q.criterion_id for q in passed] == ["C02", "C03"]  # C03 is a "deepen" target for CAND-002
+    assert len(rejected) == 1  # age question
     sent = llm.calls[0][0].content
     assert "CAND-001" in sent  # A has gap C04 -> included
 
@@ -123,7 +125,21 @@ def test_copilot_targets_up_to_six_gaps_must_have_first():
     assert len(ids) == 6 and ids[0] == "C08"
 
 
-def test_copilot_skips_llm_when_no_gaps():
-    llm = QLLM({"candidates": []})
-    qs, meta = generate_questions(llm, [cand("CAND-1", 100, [], [S.supported] * 4)], CRIT, {}, {})
-    assert qs == [] and meta is None and llm.calls == []
+def test_copilot_asks_deepen_questions_for_top_candidate():
+    out = {"candidates": [{"candidate_id": "CAND-010", "questions": [
+        {"criterion_id": "C01", "question": "Trong đồ án bạn ghi đã viết SRS, phần nào do chính bạn viết?", "purpose": "Đào sâu"},
+        {"criterion_id": "C99", "question": "Hãy kể về một dự án bạn tâm đắc nhất.", "purpose": "x"},
+    ]}]}
+    llm = QLLM(out)
+    qs, meta = generate_questions(llm, [cand("CAND-010", 100, [], [S.supported] * 4)], CRIT, {}, {})
+    assert len(llm.calls) == 1 and meta is not None
+    assert '"mode": "deepen"' in llm.calls[0][0].content
+    by = {q.criterion_id: q for q in qs}
+    assert by["C01"].guardrail_passed
+    assert not by["C99"].guardrail_passed  # criterion not selected for this candidate is rejected
+
+
+def test_guardrail_allowed_set_overrides_status_rule():
+    q = "Hãy kể về tài liệu SRS bạn đã viết."
+    assert check_question(q, "C01", {"C01": S.supported}, allowed={"C01"}) == (True, None)
+    assert check_question(q, "C02", {"C02": S.partial}, allowed={"C01"})[0] is False

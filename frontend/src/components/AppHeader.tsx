@@ -33,7 +33,7 @@ export function AppHeader() {
           <span>
             AI đề xuất <span className="text-amber">·</span> Hệ thống kiểm chứng <span className="text-amber">·</span> Con người quyết định
           </span>
-          <span className="hidden sm:inline">Sàng lọc CV thực tập sinh và mới tốt nghiệp khối BA – công nghệ</span>
+          <span className="hidden sm:inline">Hỗ trợ HR sàng lọc CV theo JD của từng vị trí</span>
         </div>
       </div>
       <div className="border-b border-border bg-surface/95 shadow-[0_6px_20px_-12px_rgba(11,42,143,0.25)] backdrop-blur">

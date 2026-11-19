@@ -73,7 +73,7 @@ def radar_view(db: Session, run_id: int, candidate_ids: list[str]) -> dict:
 def run_copilot(db: Session, llm: StructuredLLM, run_id: int) -> int:
     """Generates and stores interview questions for every scored candidate (one LLM call)."""
     _, _, criteria, candidates, descriptions, rationales = load_results(db, run_id)
-    gap_names = {k.name for c in candidates for k in criteria if c.statuses[k.criterion_id].value != "supported"}
+    gap_names = {k.name for k in criteria}
     hits = tools.call_optional("retrieve_knowledge", [], query=" ".join(sorted(gap_names))[:1500] or "phỏng vấn",
                       source="interview_question_bank", k=10)
     bank = [{"key": h["key"], "question": h["metadata"].get("question"), "competency": h["metadata"].get("competency"),

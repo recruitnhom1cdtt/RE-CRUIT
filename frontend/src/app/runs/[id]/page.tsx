@@ -226,7 +226,7 @@ export default function RunPage() {
                           <Text type="supporting">Lỗi tải</Text>
                         ) : (
                           <Link href={`/runs/${run.id}/candidates/${c.candidate_id}#cau-hoi-phong-van`} className="text-accent hover:underline">
-                            {qCounts[c.candidate_id] ? `${qCounts[c.candidate_id]} câu →` : "Không cần"}
+                            {qCounts[c.candidate_id] ? `${qCounts[c.candidate_id]} câu →` : "Chưa có →"}
                           </Link>
                         )}
                       </TableCell>

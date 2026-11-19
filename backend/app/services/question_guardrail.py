@@ -1,7 +1,9 @@
 """Output Guardrail for interview questions (Tracker F26; PROJECT_CONTEXT §7.7).
 
 Deterministic checks — a question passes only if ALL hold:
-  1. linked to a criterion the candidate has NOT fully evidenced (partial / missing / insufficient);
+  1. linked to a criterion selected for this candidate: by default one NOT fully evidenced (partial /
+     missing / insufficient); the copilot also passes an explicit `allowed` set that adds a few
+     supported criteria to "deepen" (verify CV claims), so every candidate gets questions;
   2. no discriminatory / job-irrelevant topic (age, marriage, children/pregnancy, religion,
      hometown/origin, ethnicity, gender, appearance, health, political views, family);
   3. no leaked PII tokens or school-prestige framing; sensible length.
@@ -27,14 +29,18 @@ _BLOCKED: list[tuple[str, re.Pattern]] = [
 _PII_TOKEN = re.compile(r"\[(NAME|EMAIL|PHONE|DOB|AGE|GENDER|HOMETOWN|ADDRESS|MARITAL_STATUS|NATIONAL_ID|PHOTO|SOCIAL|SENSITIVE)\]")
 
 
-def check_question(question: str, criterion_id: str, candidate_statuses: dict[str, S]) -> tuple[bool, str | None]:
+def check_question(question: str, criterion_id: str, candidate_statuses: dict[str, S],
+                   allowed: set[str] | None = None) -> tuple[bool, str | None]:
     q = question.strip()
     if not 10 <= len(q) <= 400:
         return False, "Độ dài câu hỏi không hợp lệ."
     status = candidate_statuses.get(criterion_id)
     if status is None:
         return False, "Câu hỏi không gắn với tiêu chí nào trong rubric."
-    if status not in ALLOWED_TARGET:
+    if allowed is not None:
+        if criterion_id not in allowed:
+            return False, "Câu hỏi không gắn với tiêu chí được chọn cho ứng viên này."
+    elif status not in ALLOWED_TARGET:
         return False, "Tiêu chí đã có bằng chứng đầy đủ; câu hỏi phải tập trung vào tiêu chí chưa được chứng minh."
     for topic, pattern in _BLOCKED:
         if pattern.search(q):

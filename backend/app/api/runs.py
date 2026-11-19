@@ -106,3 +106,21 @@ def retry_failed(run_id: int, db: DB, background: BackgroundTasks, _: Annotated[
     new_run, cv_inputs = runs.create_retry_run(db, run)
     background.add_task(runs.execute_run, new_run.id, cv_inputs, **execution_overrides)
     return runs.serialize_run(db, new_run)
+
+
+@router.post("/{run_id}/questions")
+def regenerate_questions(run_id: int, db: DB, _: Annotated[Role, Depends(require_role(Role.hr))]):
+    """(Re)generates interview questions for every scored candidate of a finished run (one LLM call).
+    Used for runs made before every candidate got questions, or when the first attempt failed."""
+    from app.services.llm import LLMError, get_llm
+
+    run = _get_run(db, run_id)
+    if run.status != "completed":
+        raise AppError("run_not_completed", "Lượt sàng lọc chưa hoàn tất.", 409)
+    llm = execution_overrides.get("llm") or get_llm()
+    try:
+        n = results.run_copilot(db, llm, run_id)
+    except LLMError as exc:
+        db.rollback()
+        raise AppError(exc.code, str(exc), 502) from exc
+    return {"run_id": run_id, "count": n}

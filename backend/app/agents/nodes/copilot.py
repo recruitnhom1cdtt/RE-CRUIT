@@ -15,10 +15,13 @@ from app.services.comparison import CandidateResultInfo, CriterionInfo
 from app.services.llm import DocumentBlock, LLMCallMeta, StructuredLLM
 from app.services.question_guardrail import ALLOWED_TARGET, check_question
 
-# v2: one question per gap criterion (up to MAX_TARGETS, Must-have flags first) + `look_for`
-# (signals of a good answer) so interviewers can score answers consistently (structured interview).
-QUESTIONS_PROMPT = ("interview_questions", "v2")
+# v3: one question per target criterion + `look_for` (signals of a good answer) for structured interviews.
+# Targets = gap criteria first (up to MAX_TARGETS, Must-have flags first); when a candidate has fewer than
+# MIN_QUESTIONS gaps, the strongest supported criteria are added as "deepen" targets (verify what the CV
+# claims: own role, depth, results), so every scored candidate - even 100 points - gets questions.
+QUESTIONS_PROMPT = ("interview_questions", "v3")
 MAX_TARGETS = 6
+MIN_QUESTIONS = 4
 MAX_QUESTIONS_KEPT = 6
 
 
@@ -40,13 +43,18 @@ class LLMQuestionsOut(BaseModel):
 
 
 def target_criteria(c: CandidateResultInfo, criteria: list[CriterionInfo]) -> list[CriterionInfo]:
-    """Must-have flags first, then partial, then other gaps; heavier weight first."""
+    """Gaps first (Must-have flags, then partial, then other gaps; heavier weight first), topped up with
+    supported criteria (Must-have first, heavier first) until MIN_QUESTIONS targets."""
     def key(k: CriterionInfo):
         st = c.statuses[k.criterion_id]
         tier = 0 if k.criterion_id in c.must_have_flags else (1 if st is S.partial else 2)
         return (tier, -k.weight_normalized)
-    gaps = [k for k in criteria if c.statuses[k.criterion_id] in ALLOWED_TARGET]
-    return sorted(gaps, key=key)[:MAX_TARGETS]
+    gaps = sorted([k for k in criteria if c.statuses[k.criterion_id] in ALLOWED_TARGET], key=key)[:MAX_TARGETS]
+    if len(gaps) < MIN_QUESTIONS:
+        strong = sorted([k for k in criteria if c.statuses[k.criterion_id] is S.supported],
+                        key=lambda k: (k.priority.value != "must_have", -k.weight_normalized))
+        gaps += strong[: MIN_QUESTIONS - len(gaps)]
+    return gaps
 
 
 def generate_questions(
@@ -65,6 +73,7 @@ def generate_questions(
                 "candidate_id": c.candidate_id,
                 "criteria_to_verify": [
                     {"criterion_id": k.criterion_id, "name": k.name, "description": descriptions.get(k.criterion_id, ""),
+                     "mode": "deepen" if c.statuses[k.criterion_id] is S.supported else "verify_gap",
                      "priority": k.priority.value, "status": c.statuses[k.criterion_id].value,
                      "must_have_flag": k.criterion_id in c.must_have_flags,
                      "note": rationales.get((c.candidate_id, k.criterion_id), "")}
@@ -83,19 +92,21 @@ def generate_questions(
 
     statuses = {c.candidate_id: c.statuses for c in candidates}
     allowed_ids = {p["candidate_id"] for p in payload}
+    allowed_criteria = {p["candidate_id"]: {x["criterion_id"] for x in p["criteria_to_verify"]} for p in payload}
     results: list[InterviewQuestion] = []
     for block in out.candidates:
         if block.candidate_id not in allowed_ids:
             continue  # ignore invented candidate ids
         kept = 0
         for q in block.questions:
-            ok, reason = check_question(q.question, q.criterion_id, statuses[block.candidate_id])
+            allowed = allowed_criteria[block.candidate_id]
+            ok, reason = check_question(q.question, q.criterion_id, statuses[block.candidate_id], allowed)
             if ok and kept >= MAX_QUESTIONS_KEPT:
                 ok, reason = False, "Vượt quá số câu hỏi tối đa cho một ứng viên."
             kept += ok
             # The guidance text is shown to interviewers too, so it must pass the same guardrail.
             look_for = q.look_for.strip() or None
-            if look_for and not check_question(look_for, q.criterion_id, statuses[block.candidate_id])[0]:
+            if look_for and not check_question(look_for, q.criterion_id, statuses[block.candidate_id], allowed)[0]:
                 look_for = None
             results.append(InterviewQuestion(
                 candidate_id=block.candidate_id,
