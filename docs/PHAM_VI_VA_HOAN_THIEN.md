@@ -39,7 +39,7 @@
 | RAG | ✅ | pgvector, 51 mục tri thức đã được nhóm duyệt; câu hỏi phỏng vấn tham chiếu ngân hàng câu hỏi |
 | Guardrails | ✅ | Tách PII trước khi gọi AI; kiểm chứng trích dẫn 2 lớp; chặn tiêu chí phân biệt đối xử; lọc câu hỏi phỏng vấn; phát hiện câu lệnh chèn vào CV |
 | Evals | ✅ | 21 ca benchmark: khớp nhãn 79,1%, 97,6% trích dẫn có thật trong CV; độ ổn định khi chạy lặp 90% (`evals/reports/TONG_HOP_benchmark_20261118.md`); kiểm tra rò rỉ PII (`evals/pii_audit.py`) |
-| Observability | ⚠️ | Code tích hợp Langfuse đã có, nhưng máy demo **chưa có khóa** nên chưa hiển thị được |
+| Observability | ✅ | Langfuse Cloud đã bật trên bản web (19/11): mỗi lượt gọi AI có trace gồm tên prompt, phiên bản, model, số token, độ trễ, mã lỗi; không gửi nội dung CV/JD. `/api/health` báo `langfuse_auth` để kiểm tra khóa |
 
 ### Phần bài nộp
 
