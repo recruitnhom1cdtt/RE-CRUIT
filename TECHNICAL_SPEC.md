@@ -2,7 +2,7 @@
 
 ## RE:CRUIT — AI Agent sàng lọc CV dựa trên bằng chứng (MVP)
 
-> **Phiên bản:** 1.1 (15/11/2026)\
+> **Phiên bản:** 1.2 (19/11/2026, bản hoàn thiện; v1.1 ngày 15/11/2026)\
 > **Trạng thái:** Khớp với mã nguồn trên nhánh `main`\
 > **Bản trước:** [docs/history/TECHNICAL_SPEC_v1.0.md](docs/history/TECHNICAL_SPEC_v1.0.md) (giữ nguyên, không sửa)\
 > **Thứ tự ưu tiên khi tài liệu mâu thuẫn** (PROJECT_CONTEXT §0): Context §7 → Proposal → Tracker → Spec.
@@ -31,7 +31,9 @@ v1.1 cập nhật Spec cho khớp Proposal, PROJECT_CONTEXT và Tracker, theo qu
 | M14 | §4.1, §6.3 | Audit log mọi thao tác | `audit_events` tối giản: rubric và truy cập PII | Context §3 |
 | M15 | §1.2, §4.1, §8 | HM ghi quyết định shortlist trong hệ thống | Ban đầu không xây (CXN-10). **Cập nhật 19/11/2026:** thêm bảng `candidate_decisions` để HR/HM tự ghi quyết định (Cần cân nhắc / Mời phỏng vấn / Không phù hợp); AI không bao giờ ghi hay đề xuất quyết định | Proposal, Tracker |
 | M16 | §11 | Repo `recruitment-ai-agent/`, Spec trong `docs/` | Giữ cấu trúc hiện tại (§11) | — |
-| M17 | §10.2 | HTTPS, sao lưu, chính sách xóa CV | Ngoài phạm vi MVP; ghi trong "Giới hạn đã biết" | Context §5.2 |
+| M17 | §10.2 | HTTPS, sao lưu, chính sách xóa CV | Sao lưu và chính sách **tự động** xóa theo thời hạn vẫn ngoài phạm vi. **Cập nhật 19/11/2026:** HR xóa thủ công được từng CV hoặc cả vị trí (M19); bản web chạy HTTPS (Vercel/Render) | Context §5.2 |
+| M18 | §5.6 | Câu hỏi chỉ cho tiêu chí chưa đủ bằng chứng | **v1.2:** mỗi ứng viên tối thiểu 4 câu. Tiêu chí thiếu bằng chứng được ưu tiên ("Xác minh", tối đa 6); nếu ít hơn 4, thêm tiêu chí `supported` quan trọng nhất ("Đào sâu") để kiểm chứng điều CV nêu. Guardrail nhận danh sách tiêu chí được chọn cho từng ứng viên. Prompt `interview_questions_v3`; HR tạo lại câu hỏi cho cả lượt (`POST /api/runs/{id}/questions`) | Phản hồi người dùng 19/11 |
+| M19 | §4, §8 | Không có chức năng xóa | **v1.2:** `DELETE /api/runs/{id}/candidates/{cid}` (xóa một CV và mọi dữ liệu suy ra) và `DELETE /api/jobs/{id}` (xóa cả vị trí). Chỉ HR, có audit. Migration 0010: trigger vẫn chặn UPDATE rubric đã khóa; DELETE chỉ được phép trong giao dịch bật `recruit.purge` (chỉ dịch vụ xóa vị trí dùng) | Phản hồi người dùng 19/11; Luật 91/2025/QH15 |
 | — | §5, §9 | — | Bổ sung: Evidence Validator 2 lớp, Interview Copilot + Output Guardrail, Radar Chart, PostgreSQL checkpointer, Langfuse chỉ gửi siêu dữ liệu | Proposal §6, Tracker F16–F28, F31 |
 
 ------------------------------------------------------------------------
@@ -53,7 +55,7 @@ RE:CRUIT hỗ trợ HR sàng lọc CV theo **từng tiêu chí** của một rub
 - Đánh giá từng tiêu chí với 4 trạng thái, có trích dẫn đã qua kiểm chứng 2 lớp.
 - Python tính điểm; cờ Must-have hiển thị riêng.
 - Shortlist tham khảo, bảng so sánh, Radar Chart (tối đa 3 ứng viên mỗi biểu đồ).
-- Câu hỏi phỏng vấn cho tiêu chí thiếu hoặc chưa rõ bằng chứng, qua Output Guardrail.
+- Câu hỏi phỏng vấn cho mọi ứng viên ("Xác minh" tiêu chí thiếu bằng chứng, "Đào sâu" tiêu chí đã có bằng chứng), qua Output Guardrail.
 - RAG trên 3 nguồn tri thức.
 - Langfuse trace (chỉ siêu dữ liệu), bộ test, script eval.
 
@@ -63,8 +65,8 @@ RE:CRUIT hỗ trợ HR sàng lọc CV theo **từng tiêu chí** của một rub
 
 | Vai trò | Trách nhiệm | Thao tác backend chỉ cho phép vai trò này |
 |---|---|---|
-| HR / Recruiter | Vận hành hệ thống, rà soát rubric và kết quả | Tải JD, phân tích JD, sửa rubric, đánh dấu HR đã rà soát, tạo phiên bản rubric mới, tải CV, xem bảng danh tính |
-| Hiring Manager | Xác nhận yêu cầu chuyên môn, quyết định shortlist (ngoài hệ thống) | Phê duyệt và khóa rubric |
+| HR / Recruiter | Vận hành hệ thống, rà soát rubric và kết quả | Tải JD, phân tích JD, sửa rubric, đánh dấu HR đã rà soát, tạo phiên bản rubric mới, tải CV, chấm lại CV lỗi, tạo lại câu hỏi, sửa/ẩn/xóa vị trí, xóa CV, xem email và số điện thoại |
+| Hiring Manager | Xác nhận yêu cầu chuyên môn, quyết định shortlist (ghi quyết định trong hệ thống, cùng HR) | Phê duyệt và khóa rubric |
 
 Vai trò được chọn trên UI và gửi qua header `X-Role`. Đây là **mô phỏng cho demo, không phải bảo mật**.
 
@@ -105,7 +107,7 @@ flowchart TB
 | LLM | Gemini qua `google-genai`, Structured Output (Pydantic `response_schema`) | `app/services/llm.py` |
 | Retrieval | pgvector, `gemini-embedding-001` (768 chiều) | `backend/app/rag` |
 | Persistence | PostgreSQL 16, SQLAlchemy 2, Alembic (kèm trigger) | `app/db`, `migrations` |
-| Observability | Langfuse v3 (tùy chọn) | `app/core/tracing.py` |
+| Observability | Langfuse v3 (bật trên bản web; tùy chọn khi chạy local) | `app/core/tracing.py` |
 | Đóng gói | Docker Compose (pgvector/pgvector:pg16, backend, frontend) | `docker-compose.yml` |
 
 ### 2.3. Luồng dữ liệu
@@ -132,7 +134,7 @@ flowchart TB
 | Frontend | Next.js 15 (App Router), TypeScript, Tailwind, Recharts |
 | Database | PostgreSQL 16 + pgvector 0.8, SQLAlchemy 2, Alembic, psycopg 3 |
 | Đọc tài liệu | PyMuPDF, python-docx |
-| Observability | Langfuse Cloud (tùy chọn) |
+| Observability | Langfuse Cloud (bật trên bản web; `/api/health` báo `langfuse_auth`) |
 | Test | pytest (LLM giả, DB `recruit_test`) |
 | Đóng gói | Docker Compose |
 
@@ -159,7 +161,9 @@ Không dùng Redis/Celery. Lượt sàng lọc chạy bằng FastAPI `Background
 | `candidate_scores` | Điểm do Python tính | `total_score`, `group_scores`, `must_have_flags`, `scoring_version` |
 | `interview_questions` | Câu hỏi phỏng vấn | `criterion_id`, `question`, `purpose`, `question_bank_ref`, `guardrail_passed`, `guardrail_reason` |
 | `knowledge_items` | Tri thức RAG | `source` (skill_dictionary / competency_framework / question_bank), `key`, `content`, `metadata`, `embedding` vector(768) |
-| `audit_events` | Audit tối giản | `actor_role`, `action`, `entity_type`, `entity_id` |
+| `audit_events` | Audit tối giản (rubric, truy cập PII, quyết định, xóa CV/vị trí) | `actor_role`, `action`, `entity_type`, `entity_id` |
+| `candidate_decisions` | Quyết định do con người ghi | `candidate_id`, `status` (considering / interview / not_suitable), `note`, `decided_by_role`, `decided_at` |
+| `feedback` | Góp ý thu thập giai đoạn thử nghiệm (giao diện đã gỡ ở bản hoàn thiện) | `page`, `role`, `rating`, `message` |
 | `checkpoint*` | Trạng thái LangGraph | do `PostgresSaver.setup()` tạo lúc khởi động |
 
 ### 4.2. Ràng buộc ở tầng DB
@@ -224,11 +228,11 @@ flowchart TD
 
 ### 5.6. Output Guardrail cho câu hỏi phỏng vấn
 
-Chặn câu hỏi về tuổi, hôn nhân, con cái/mang thai, tôn giáo, quê quán/dân tộc, giới tính/ngoại hình/sức khỏe, chính trị, danh tiếng trường; chặn câu chứa token PII (`[NAME]`…) và câu nhắm vào tiêu chí đã `supported`. Câu bị chặn được lưu với `guardrail_passed=false` và lý do, không hiển thị cho người dùng.
+Chặn câu hỏi về tuổi, hôn nhân, con cái/mang thai, tôn giáo, quê quán/dân tộc, giới tính/ngoại hình/sức khỏe, chính trị, danh tiếng trường; chặn câu chứa token PII (`[NAME]`…) và câu không gắn với tiêu chí đã được chọn cho ứng viên đó (danh sách "Xác minh" + "Đào sâu", xem M18). Câu bị chặn được lưu với `guardrail_passed=false` và lý do, không hiển thị cho người dùng.
 
 ### 5.7. Prompt
 
-Mỗi prompt là một file có phiên bản trong `backend/app/agents/prompts/`: `job_analysis_v1`, `propose_rubric_v1`, `structure_cv_v1`, `screen_cv_v1`, `verify_support_v1`, `interview_questions_v1`. Phiên bản prompt được lưu cùng kết quả.
+Mỗi prompt là một file có phiên bản trong `backend/app/agents/prompts/`: `job_analysis_v1`, `propose_rubric_v1`, `structure_cv_v1`, `screen_cv_v1`, `verify_support_v1`, `interview_questions_v1`; bản đang dùng: `propose_rubric_v3`, `interview_questions_v3`. Phiên bản prompt được lưu cùng kết quả.
 
 ------------------------------------------------------------------------
 
@@ -333,7 +337,8 @@ Nhãn do **người** gán theo `data/benchmark/LABELING_GUIDE.md`; đầu ra AI
 - Kiểm tra định dạng thực của file (không chỉ phần mở rộng), dung lượng và số trang.
 - Secret chỉ để trong `.env` (gitignored); repo chỉ có `.env.example`.
 - Tên ứng viên hiển thị cho HR và Hiring Manager (quyết định 19/11/2026); email và điện thoại chỉ HR. Mỗi lần đọc bảng danh tính được ghi vào `audit_events`. LLM vẫn chỉ nhận văn bản đã ẩn danh.
-- **Ngoài phạm vi:** đăng nhập, HTTPS, sao lưu, chính sách lưu trữ/xóa CV.
+- Xóa CV hoặc cả vị trí: chỉ HR, có hộp xác nhận, ghi `audit_events` (chỉ mã và số lượng).
+- **Ngoài phạm vi:** đăng nhập thật, sao lưu, chính sách tự động xóa CV theo thời hạn lưu trữ.
 
 ### 10.3. Rủi ro
 

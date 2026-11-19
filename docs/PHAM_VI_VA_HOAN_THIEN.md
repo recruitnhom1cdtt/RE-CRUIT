@@ -33,10 +33,10 @@
 
 | Yêu cầu | Trạng thái | Bằng chứng trong repo |
 |---|---|---|
-| Working MVP | ✅ | Next.js và FastAPI chạy local; giao diện Astryx; 140 test đạt |
+| Working MVP | ✅ | Next.js và FastAPI chạy local và trên web (Vercel + Render + Neon); giao diện Astryx; 190 test đạt |
 | Model | ✅ | Gemini (`gemini-3.5-flash`; benchmark dùng `gemini-3.5-flash-lite` vì bản chuẩn bị quá tải) |
 | Workflow agent | ✅ | LangGraph, 4 agent, có điểm dừng chờ người duyệt (HITL), trạng thái lưu trong PostgreSQL |
-| RAG | ✅ | pgvector, 51 mục tri thức đã được nhóm duyệt; câu hỏi phỏng vấn tham chiếu ngân hàng câu hỏi |
+| RAG | ✅ | pgvector, 66 mục tri thức đã được nhóm duyệt; câu hỏi phỏng vấn tham chiếu ngân hàng câu hỏi |
 | Guardrails | ✅ | Tách PII trước khi gọi AI; kiểm chứng trích dẫn 2 lớp; chặn tiêu chí phân biệt đối xử; lọc câu hỏi phỏng vấn; phát hiện câu lệnh chèn vào CV |
 | Evals | ✅ | 21 ca benchmark: khớp nhãn 79,1%, 97,6% trích dẫn có thật trong CV; độ ổn định khi chạy lặp 90% (`evals/reports/TONG_HOP_benchmark_20261118.md`); kiểm tra rò rỉ PII (`evals/pii_audit.py`) |
 | Observability | ✅ | Langfuse Cloud đã bật trên bản web (19/11): mỗi lượt gọi AI có trace gồm tên prompt, phiên bản, model, số token, độ trễ, mã lỗi; không gửi nội dung CV/JD. `/api/health` báo `langfuse_auth` để kiểm tra khóa |
@@ -45,11 +45,11 @@
 
 | Yêu cầu | Trạng thái | Việc cần làm |
 |---|---|---|
-| GitHub link | 🔴 | Thư mục làm việc được giải nén từ ZIP, **chưa gắn git**. Mọi thay đổi gần đây chưa có trên repo: giao diện, sửa lỗi che tên, benchmark, nhãn, eval |
+| GitHub link | ✅ | https://github.com/recruitnhom1cdtt/RE-CRUIT, nhánh `main` (bản hoàn thiện 19/11) |
 | Slides | ❌ | Chưa có |
 | Trình bày kỹ thuật (kiến trúc, luồng xử lý, quyết định chính) | ❌ | Gộp vào slides |
 | Video giới thiệu và demo | ❌ | Nhóm quay; cần kịch bản |
-| README cập nhật | ✅ | Cập nhật ngày 18/11 |
+| README cập nhật | ✅ | Cập nhật bản hoàn thiện ngày 19/11 |
 
 ## 3. Kế hoạch hoàn thiện (theo thứ tự)
 

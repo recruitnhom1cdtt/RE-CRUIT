@@ -39,3 +39,6 @@ Thumbs.db
 
 # Office lock files
 ~$*
+
+# Real CVs added by the team for local testing only: never commit (personal data)
+data/Dữ liệu mới bổ sung/
