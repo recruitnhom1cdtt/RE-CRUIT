@@ -14,6 +14,8 @@ from app.services.llm import DocumentBlock, LLMCallMeta, StructuredLLM
 from app.services.pii import RedactionResult, injection_suspected, redact_segments
 
 STRUCTURE_PROMPT = ("structure_cv", "v1")
+# Shortest real sample CV is ~600 characters; below this the CV is unusually thin.
+LOW_CONTENT_CHARS = 400
 
 
 @dataclass
@@ -53,6 +55,10 @@ def process_cv(llm: StructuredLLM | None, filename: str, data: bytes) -> CVParse
     injection = injection_suspected(redaction.segments)
     if injection:
         warnings.append(ParseWarning.injection_suspected)
+    # Very short CVs (or layouts that extract poorly) still get screened, but HR is told to check them:
+    # "missing" on a thin CV may just mean the text was not extracted.
+    if sum(len(s.text) for s in parse.segments) < LOW_CONTENT_CHARS:
+        warnings += [w for w in (ParseWarning.low_content, ParseWarning.needs_review) if w not in warnings]
 
     outcome = CVParseOutcome(parse=parse, redaction=redaction, injection=injection, warnings=warnings)
     if llm is not None:

@@ -81,6 +81,8 @@ export type JobSummary = {
   created_at: string;
   latest_rubric: RubricRef | null;
   archived?: boolean;
+  custom_title?: string | null;
+  department?: string | null;
   run_count?: number;
   cv_count?: number;
   scored_count?: number;
@@ -112,6 +114,7 @@ export const WARNING_LABEL: Record<string, string> = {
   needs_review: "Cần HR kiểm tra",
   pii_redaction_uncertain: "Ẩn danh có thể chưa đầy đủ",
   injection_suspected: "Nghi ngờ có câu lệnh chèn vào CV",
+  low_content: "CV rất ít nội dung",
 };
 
 export const PARSE_ERROR_LABEL: Record<string, string> = {
@@ -253,6 +256,20 @@ export type RunResults = {
   group_scores: Record<string, Record<string, number>>;
   notice: string;
 };
+/** Human decision on a candidate (HR / Hiring Manager). Never set by the AI. */
+export type DecisionStatus = "considering" | "interview" | "not_suitable";
+export type Decision = { status: DecisionStatus; note: string | null; decided_by_role: string; decided_at: string };
+export const DECISION_LABEL: Record<DecisionStatus, string> = {
+  considering: "Cần cân nhắc",
+  interview: "Mời phỏng vấn",
+  not_suitable: "Không phù hợp",
+};
+export const DECISION_BADGE: Record<DecisionStatus, "info" | "success" | "neutral"> = {
+  considering: "info",
+  interview: "success",
+  not_suitable: "neutral",
+};
+
 export type InterviewQuestion = {
   criterion_id: string;
   question: string;

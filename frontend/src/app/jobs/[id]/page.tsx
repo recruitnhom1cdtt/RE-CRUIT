@@ -10,7 +10,17 @@ import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, Stat
 import { ApiError, api } from "@/lib/api";
 import { cleanFilename } from "@/lib/identity";
 import { useRole } from "@/lib/role";
-import { PARSE_STATUS_LABEL, type JobDetail, type ParseStatus, type Rubric, type RubricRef } from "@/lib/types";
+import { DecisionBadge } from "@/components/DecisionPanel";
+import {
+  DECISION_LABEL,
+  PARSE_STATUS_LABEL,
+  type Decision,
+  type DecisionStatus,
+  type JobDetail,
+  type ParseStatus,
+  type Rubric,
+  type RubricRef,
+} from "@/lib/types";
 
 type JobCandidate = {
   candidate_id: string;
@@ -25,6 +35,7 @@ type JobCandidate = {
   must_have_flags: string[];
   full_name: string | null;
   original_filename: string | null;
+  decision: Decision | null;
 };
 
 const TABS = [
@@ -48,6 +59,20 @@ export default function PositionPage() {
   const [query, setQuery] = useState("");
   const [sortByScore, setSortByScore] = useState(true);
   const [groupSame, setGroupSame] = useState(true);
+  const [decisionFilter, setDecisionFilter] = useState<DecisionStatus | "all" | "undecided">("all");
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ title: "", department: "" });
+
+  const savePosition = async () => {
+    setError(null);
+    try {
+      await api(`/api/jobs/${id}`, role, { method: "PATCH", body: JSON.stringify(form) });
+      setEditing(false);
+      load();
+    } catch (e) {
+      setError((e as ApiError).message);
+    }
+  };
 
   const load = useCallback(() => {
     if (!/^\d+$/.test(id)) return;
@@ -96,8 +121,10 @@ export default function PositionPage() {
       const seen = new Set<string>();
       list = list.filter((c) => (seen.has(c.file_sha256) ? false : (seen.add(c.file_sha256), true))); // keep the newest screening
     }
+    if (decisionFilter === "undecided") list = list.filter((c) => !c.decision);
+    else if (decisionFilter !== "all") list = list.filter((c) => c.decision?.status === decisionFilter);
     return sortByScore ? [...list].sort((a, b) => (b.total_score ?? -1) - (a.total_score ?? -1)) : list;
-  }, [cands, query, sortByScore, groupSame]);
+  }, [cands, query, sortByScore, groupSame, decisionFilter]);
 
   const analyze = async () => {
     setBusy(true);
@@ -144,8 +171,55 @@ export default function PositionPage() {
         back={{ href: "/jobs", label: "Vị trí tuyển dụng" }}
         title={job.display_title || job.title}
         badge={latest ? <StatusBadge status={latest.status} /> : <Badge variant="neutral" label="Chưa có rubric" />}
-        subtitle={`${job.source_filename ?? ""} · ${uniqueCvs} ứng viên (${cands?.length ?? 0} lượt chấm) · điểm cao nhất ${top !== null ? top.toFixed(1) : "–"}`}
+        subtitle={
+          <>
+            {job.department ? <b>{job.department} · </b> : null}
+            {`${job.source_filename ?? ""} · ${uniqueCvs} ứng viên (${cands?.length ?? 0} lượt chấm) · điểm cao nhất ${top !== null ? top.toFixed(1) : "–"}`}
+            {role === "hr" && !editing ? (
+              <button
+                type="button"
+                className="ml-3 text-accent hover:underline"
+                onClick={() => {
+                  setForm({ title: job.custom_title ?? job.display_title ?? "", department: job.department ?? "" });
+                  setEditing(true);
+                }}
+              >
+                Sửa tên vị trí, phòng ban
+              </button>
+            ) : null}
+          </>
+        }
       />
+
+      {editing ? (
+        <Card title="Thông tin vị trí tuyển dụng">
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className="text-sm">
+              Tên vị trí
+              <input className={inputClass} value={form.title} maxLength={300} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            </label>
+            <label className="text-sm">
+              Phòng ban
+              <input
+                className={inputClass}
+                value={form.department}
+                maxLength={200}
+                placeholder="Ví dụ: Phòng Phân tích nghiệp vụ"
+                onChange={(e) => setForm({ ...form, department: e.target.value })}
+              />
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={savePosition}>
+              Lưu
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              Hủy
+            </Button>
+          </div>
+          <Hint>Để trống tên vị trí thì hệ thống dùng tên do AI đọc từ JD.</Hint>
+        </Card>
+      ) : null}
 
       <ErrorText message={error} />
 
@@ -191,6 +265,22 @@ export default function PositionPage() {
                   <input type="checkbox" checked={groupSame} onChange={(e) => setGroupSame(e.target.checked)} />
                   Gộp CV được chấm nhiều lần (chỉ hiện lần mới nhất)
                 </label>
+                <label className="flex items-center gap-1.5 text-sm">
+                  Quyết định:
+                  <select
+                    className={`${inputClass} w-auto`}
+                    value={decisionFilter}
+                    onChange={(e) => setDecisionFilter(e.target.value as typeof decisionFilter)}
+                  >
+                    <option value="all">Tất cả</option>
+                    <option value="undecided">Chưa quyết định</option>
+                    {(Object.keys(DECISION_LABEL) as DecisionStatus[]).map((s) => (
+                      <option key={s} value={s}>
+                        {DECISION_LABEL[s]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -199,6 +289,7 @@ export default function PositionPage() {
                       <th className="py-2 pr-3">Ứng viên</th>
                       <th className="py-2 pr-3 text-right">Điểm</th>
                       <th className="py-2 pr-3">Cờ Must-have</th>
+                      <th className="py-2 pr-3">Quyết định</th>
                       <th className="py-2 pr-3">Rubric</th>
                       <th className="py-2 pr-3">Lượt sàng lọc</th>
                       <th className="py-2">Ngày</th>
@@ -234,6 +325,9 @@ export default function PositionPage() {
                           ) : (
                             <Badge variant="neutral" label="Không" />
                           )}
+                        </td>
+                        <td className="py-2 pr-3" title={c.decision?.note ?? undefined}>
+                          <DecisionBadge decision={c.decision} />
                         </td>
                         <td className="py-2 pr-3">
                           <Link href={`/rubrics/${c.rubric_id}`} className="hover:underline">

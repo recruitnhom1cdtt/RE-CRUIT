@@ -55,6 +55,9 @@ class Job(TimestampMixin, Base):
     # Hidden from the JD list (wrong upload, duplicate). Nothing is deleted: locked rubrics and runs
     # stay intact for audit; HR can unhide.
     archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Position info set by HR (the title extracted from the file/AI is only a fallback).
+    custom_title: Mapped[str | None] = mapped_column(String(300))
+    department: Mapped[str | None] = mapped_column(String(200))
     raw_text: Mapped[str] = mapped_column(Text)
     language: Mapped[str | None] = mapped_column(String(10))
 
@@ -241,6 +244,18 @@ class KnowledgeItem(TimestampMixin, Base):
     content: Mapped[str] = mapped_column(Text)
     item_metadata: Mapped[dict] = mapped_column("metadata", JSONB, default=dict)
     embedding: Mapped[list[float] | None] = mapped_column(Vector(get_settings().embedding_dim))
+
+
+class CandidateDecision(Base):
+    """The human decision on a candidate (HR / Hiring Manager). The AI never writes this table and
+    nothing is decided automatically; scores only inform the decision."""
+
+    __tablename__ = "candidate_decisions"
+    candidate_id: Mapped[str] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(30))
+    note: Mapped[str | None] = mapped_column(Text)
+    decided_by_role: Mapped[str] = mapped_column(String(50))
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Feedback(TimestampMixin, Base):

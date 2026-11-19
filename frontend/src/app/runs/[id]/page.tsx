@@ -3,7 +3,7 @@
 // Trial page for the Astryx design system (Meta, beta). Logic is unchanged; only presentation moved
 // to Astryx components. Backup of the previous version: D:\RE-CRUIT-backup\frontend_truoc_astryx_20261117.
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -14,7 +14,8 @@ import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } f
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Comparison } from "@/components/Comparison";
-import { ErrorText, Loading } from "@/components/ui";
+import { DecisionBadge } from "@/components/DecisionPanel";
+import { Button as UiButton, ErrorText, Loading } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { candidateLabel, cleanFilename, useIdentities } from "@/lib/identity";
 import { useRole } from "@/lib/role";
@@ -23,6 +24,7 @@ import {
   PARSE_STATUS_LABEL,
   RUN_STATUS_LABEL,
   WARNING_LABEL,
+  type Decision,
   type ParseStatus,
   type QuestionsResponse,
   type Run,
@@ -61,6 +63,25 @@ export default function RunPage() {
     const t = setInterval(load, 2000);
     return () => clearInterval(t);
   }, [run, load]);
+  const router = useRouter();
+  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    api<Record<string, Decision>>(`/api/runs/${id}/decisions`, role).then(setDecisions).catch(() => setDecisions({}));
+  }, [id, role]);
+
+  const retryFailed = async () => {
+    setRetrying(true);
+    setError(null);
+    try {
+      const r = await api<Run>(`/api/runs/${id}/retry-failed`, role, { method: "POST" });
+      router.push(`/runs/${r.id}`);
+    } catch (e) {
+      setError((e as ApiError).message);
+      setRetrying(false);
+    }
+  };
+
   // Names (HR and Hiring Manager). Refetched as candidates appear while the run is processing.
   const ids = useIdentities(id, run ? `${run.candidates.length}:${run.status}` : "");
 
@@ -87,6 +108,7 @@ export default function RunPage() {
   const busy = run.status === "pending" || run.status === "running";
   const parsed = run.candidates.filter((c) => c.parse_status === "parsed").length;
   const errorMessage = error ?? run.error_message;
+  const unscored = run.candidates.filter((c) => c.parse_status === "parsed" && c.total_score === null).length;
 
   return (
     <VStack gap={6}>
@@ -107,6 +129,21 @@ export default function RunPage() {
       </VStack>
 
       <ErrorText message={errorMessage} />
+      {!busy && unscored > 0 ? (
+        <Banner
+          status="warning"
+          title={`${unscored} CV đọc được nhưng chưa chấm được`}
+          description="Thường do Gemini quá tải hoặc hết lượt trong ngày. Có thể chấm lại riêng các CV này (tạo một lượt mới, cùng rubric, không cần tải lại file)."
+          endContent={
+            role === "hr" ? (
+              <UiButton size="sm" onClick={retryFailed} loading={retrying}>
+                {`Chấm lại ${unscored} CV bị lỗi`}
+              </UiButton>
+            ) : undefined
+          }
+          collapsible={false}
+        />
+      ) : null}
       {busy ? (
         <Banner
           status="info"
@@ -134,6 +171,7 @@ export default function RunPage() {
                     </TableHeaderCell>
                     <TableHeaderCell>Cờ Must-have</TableHeaderCell>
                     <TableHeaderCell>Câu hỏi PV</TableHeaderCell>
+                    <TableHeaderCell>Quyết định</TableHeaderCell>
                     <TableHeaderCell>Trạng thái đọc CV</TableHeaderCell>
                     <TableHeaderCell>Cảnh báo</TableHeaderCell>
                     <TableHeaderCell>Số trang</TableHeaderCell>
@@ -191,6 +229,9 @@ export default function RunPage() {
                             {qCounts[c.candidate_id] ? `${qCounts[c.candidate_id]} câu →` : "Không cần"}
                           </Link>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <DecisionBadge decision={decisions[c.candidate_id]} />
                       </TableCell>
                       <TableCell>
                         <VStack gap={0.5} hAlign="start">

@@ -29,7 +29,7 @@ v1.1 cập nhật Spec cho khớp Proposal, PROJECT_CONTEXT và Tracker, theo qu
 | M12 | §3 | PyMuPDF/pdfplumber | PyMuPDF + python-docx | Proposal, Context |
 | M13 | §3, §12 | `LLM_PROVIDER/LLM_MODEL/LLM_API_KEY` | Chỉ Gemini; `GEMINI_API_KEY`, `GEMINI_MODEL` | Context §8 |
 | M14 | §4.1, §6.3 | Audit log mọi thao tác | `audit_events` tối giản: rubric và truy cập PII | Context §3 |
-| M15 | §1.2, §4.1, §8 | HM ghi quyết định shortlist trong hệ thống | **Không xây** (CXN-10); hệ thống chỉ đưa **shortlist tham khảo** | Proposal, Tracker |
+| M15 | §1.2, §4.1, §8 | HM ghi quyết định shortlist trong hệ thống | Ban đầu không xây (CXN-10). **Cập nhật 19/11/2026:** thêm bảng `candidate_decisions` để HR/HM tự ghi quyết định (Cần cân nhắc / Mời phỏng vấn / Không phù hợp); AI không bao giờ ghi hay đề xuất quyết định | Proposal, Tracker |
 | M16 | §11 | Repo `recruitment-ai-agent/`, Spec trong `docs/` | Giữ cấu trúc hiện tại (§11) | — |
 | M17 | §10.2 | HTTPS, sao lưu, chính sách xóa CV | Ngoài phạm vi MVP; ghi trong "Giới hạn đã biết" | Context §5.2 |
 | — | §5, §9 | — | Bổ sung: Evidence Validator 2 lớp, Interview Copilot + Output Guardrail, Radar Chart, PostgreSQL checkpointer, Langfuse chỉ gửi siêu dữ liệu | Proposal §6, Tracker F16–F28, F31 |
@@ -57,7 +57,7 @@ RE:CRUIT hỗ trợ HR sàng lọc CV theo **từng tiêu chí** của một rub
 - RAG trên 3 nguồn tri thức.
 - Langfuse trace (chỉ siêu dữ liệu), bộ test, script eval.
 
-**Ngoài phạm vi:** đăng tin, tạo requisition, gửi email, lịch phỏng vấn, ghi quyết định shortlist, đăng nhập/RBAC production, OCR, HTTPS/sao lưu/chính sách lưu trữ, tích hợp ATS/HRIS, MCP.
+**Ngoài phạm vi:** đăng tin, tạo requisition, gửi email, lịch phỏng vấn, đăng nhập/RBAC production, OCR, HTTPS/sao lưu/chính sách lưu trữ, tích hợp ATS/HRIS, MCP.
 
 ### 1.3. Vai trò
 
@@ -430,5 +430,5 @@ Danh sách đầy đủ: **IMPLEMENTATION_PLAN.md §11 và §14**. Các quyết 
 4. Tách PII bằng luật cố định, không dùng LLM.
 5. Lớp 2 kiểm chứng bằng luật cộng một lượt LLM kiểm chứng độc lập.
 6. Demo dùng JD_001; benchmark dùng JD_002 và JD_003 (B01–B06), nhãn do người gán.
-7. Không xây chức năng ghi quyết định shortlist; không có đăng nhập.
+7. Con người ghi quyết định cho từng ứng viên (thêm 19/11/2026); hệ thống không tự quyết định. Không có đăng nhập thật.
 8. Langfuse Cloud, chỉ gửi siêu dữ liệu.

@@ -2,7 +2,7 @@ import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.core.roles import Role, current_role, require_role
 from app.db.models import (
     AuditEvent,
     Candidate,
+    CandidateDecision,
     CandidateIdentity,
     CandidateScoreRecord,
     JDAnalysisRecord,
@@ -21,6 +22,7 @@ from app.db.models import (
 from app.db.session import get_db
 from app.schemas.common import ParseStatus
 from app.services import rubrics, workflow
+from app.services.decisions import decision_view
 from app.services.documents import parse_document, segments_to_text
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -29,8 +31,10 @@ DB = Annotated[Session, Depends(get_db)]
 
 
 def _display_title(db: Session, job: Job) -> str:
-    """Human-friendly JD name: the role title extracted by Agent 1 if available, else the file's first line.
-    The first line is often a company header ("Company Description", "TUYỂN DỤNG:"), so it is only a fallback."""
+    """Human-friendly JD name: the title HR typed, else the role title extracted by Agent 1, else the file's
+    first line. The first line is often a company header ("Company Description", "TUYỂN DỤNG:")."""
+    if job.custom_title:
+        return job.custom_title
     analysis = db.execute(
         select(JDAnalysisRecord.analysis).where(JDAnalysisRecord.job_id == job.id).order_by(JDAnalysisRecord.id.desc()).limit(1)
     ).scalar_one_or_none()
@@ -61,6 +65,8 @@ def _job_summary(db: Session, job: Job) -> dict:
         "id": job.id,
         "title": job.title,
         "display_title": _display_title(db, job),
+        "custom_title": job.custom_title,
+        "department": job.department,
         "source_filename": job.source_filename,
         "language": job.language,
         "created_at": job.created_at,
@@ -123,12 +129,13 @@ def list_job_candidates(job_id: int, db: DB, role: Annotated[Role, Depends(curre
     if db.get(Job, job_id) is None:
         raise AppError("job_not_found", "Không tìm thấy JD.", 404)
     rows = db.execute(
-        select(Candidate, ScreeningRun, Rubric, CandidateScoreRecord, CandidateIdentity)
+        select(Candidate, ScreeningRun, Rubric, CandidateScoreRecord, CandidateIdentity, CandidateDecision)
         .join(ScreeningRun, ScreeningRun.id == Candidate.run_id)
         .join(Rubric, Rubric.id == ScreeningRun.rubric_id)
         .outerjoin(CandidateScoreRecord, (CandidateScoreRecord.run_id == Candidate.run_id)
                    & (CandidateScoreRecord.candidate_id == Candidate.id))
         .outerjoin(CandidateIdentity, CandidateIdentity.candidate_id == Candidate.id)
+        .outerjoin(CandidateDecision, CandidateDecision.candidate_id == Candidate.id)
         .where(ScreeningRun.job_id == job_id)
         .order_by(Candidate.created_at.desc(), Candidate.id.desc())
     ).all()
@@ -142,7 +149,26 @@ def list_job_candidates(job_id: int, db: DB, role: Annotated[Role, Depends(curre
         "must_have_flags": list(score.must_have_flags) if score else [],
         "full_name": ident.full_name if ident else None,
         "original_filename": ident.original_filename if ident else None,
-    } for c, run, rub, score, ident in rows]
+        "decision": decision_view(dec),
+    } for c, run, rub, score, ident, dec in rows]
+
+
+class PositionIn(BaseModel):
+    title: str | None = Field(default=None, max_length=300)
+    department: str | None = Field(default=None, max_length=200)
+
+
+@router.patch("/{job_id}")
+def update_position(job_id: int, body: PositionIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """HR sets the position name and department (the extracted title stays as a fallback)."""
+    job = db.get(Job, job_id)
+    if job is None:
+        raise AppError("job_not_found", "Không tìm thấy JD.", 404)
+    job.custom_title = (body.title or "").strip() or None
+    job.department = (body.department or "").strip() or None
+    db.add(AuditEvent(actor_role=role.value, action="position_updated", entity_type="job", entity_id=str(job_id)))
+    db.commit()
+    return _job_summary(db, job)
 
 
 class ArchiveIn(BaseModel):

@@ -82,6 +82,12 @@ export default function RubricPage() {
   const qualityWarnings = useMemo(() => {
     const out: string[] = [];
     const label = (i: number) => `C${String(i + 1).padStart(2, "0")}`;
+    if (criteria.length < 5)
+      out.push(
+        `Rubric chỉ có ${criteria.length} tiêu chí. JD có thể chưa nêu rõ yêu cầu ứng viên. HR nên bổ sung JD (kỹ năng, kinh nghiệm, học vấn cần có) rồi phân tích lại, hoặc tự thêm tiêu chí trước khi khóa.`,
+      );
+    if (!criteria.some((c) => c.priority === "must_have"))
+      out.push("Rubric chưa có tiêu chí Bắt buộc nào, nên sẽ không có cờ Must-have. Kiểm tra lại JD hoặc mức ưu tiên.");
     const must = criteria.map((c, i) => ({ c, i })).filter(({ c }) => c.priority === "must_have");
     const minMust = must.length ? Math.min(...must.map(({ c }) => Number(c.weight_raw) || 0)) : 0;
     criteria.forEach((c, i) => {

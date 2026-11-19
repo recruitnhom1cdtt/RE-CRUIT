@@ -8,7 +8,7 @@
 |---|---|---|
 | **Vị trí** | Business Analyst, AI Business Analyst, tư vấn triển khai ERP; cấp thực tập hoặc mới tốt nghiệp | Vị trí cấp cao, khối kinh doanh, sản xuất… Hệ thống vẫn chạy được nhưng không được đánh giá |
 | **Đầu vào** | JD đã thống nhất; CV dạng PDF/DOCX có chữ, tối đa 10 trang, tối đa 10 CV mỗi lượt | CV scan (cần OCR), hồ sơ trên mạng xã hội, portfolio |
-| **Đầu ra** | Rubric có HR rà soát và Hiring Manager khóa; trạng thái từng tiêu chí kèm trích dẫn; điểm tính bằng Python; cờ Must-have; shortlist tham khảo; câu hỏi phỏng vấn gợi ý | Quyết định tuyển hay loại (con người quyết định); đăng tin, đặt lịch, gửi email; tích hợp phần mềm tuyển dụng khác |
+| **Đầu ra** | Rubric có HR rà soát và Hiring Manager khóa; trạng thái từng tiêu chí kèm trích dẫn; điểm tính bằng Python; cờ Must-have; shortlist tham khảo; Skill Gap; quyết định do HR/Hiring Manager tự ghi; câu hỏi phỏng vấn gợi ý | Quyết định tuyển hay loại (con người quyết định); đăng tin, đặt lịch, gửi email; tích hợp phần mềm tuyển dụng khác |
 | **Người dùng** | HR vận hành; Hiring Manager phê duyệt rubric và quyết định shortlist | Ứng viên |
 
 **Vì sao chọn phạm vi này:**

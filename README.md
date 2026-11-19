@@ -17,6 +17,7 @@ Sàng lọc CV cho vị trí **thực tập sinh và mới tốt nghiệp** kh�
 | Agent 2 – Đọc CV PDF/DOCX, ẩn danh PII, gán `CAND-xxx` | ✅ Đã chạy thật trên 26 CV. Đã sửa lỗi bỏ sót tên viết HOA (17/11) |
 | Agent 3 – Đánh giá theo tiêu chí, Evidence Validator 2 lớp, đánh giá lại tối đa 2 lần, Python scoring, cờ Must-have | ✅ Đã chạy thật trên 21 CV benchmark |
 | Agent 4 – Shortlist tham khảo, biểu đồ radar, bảng so sánh, câu hỏi phỏng vấn và Output Guardrail | ✅ Câu hỏi tham chiếu ngân hàng câu hỏi (RAG). Từ prompt v2, mỗi câu hỏi kèm **"dấu hiệu câu trả lời tốt"** |
+| Quyết định của con người, Skill Gap, chấm lại CV lỗi | ✅ HR/HM ghi quyết định từng ứng viên (AI không tự quyết); Skill Gap tổng hợp từ trạng thái tiêu chí; nút chấm lại CV bị lỗi do Gemini (dùng file đã lưu); cảnh báo CV ít nội dung và JD mơ hồ (rubric ít tiêu chí) |
 | LangGraph – 1 workflow có state chung, conditional edges, điểm dừng chờ duyệt (HITL), PostgreSQL checkpointer | ✅ |
 | RAG – từ điển kỹ năng, khung năng lực, ngân hàng câu hỏi phỏng vấn (pgvector) | ✅ Nhóm đã duyệt và đã nạp 51 mục |
 | Benchmark và eval | ✅ 21 ca, 5 JD: khớp nhãn **79,1%**, trích dẫn có thật trong CV **97,6%**. Xem [evals/reports/TONG_HOP_benchmark_20261118.md](evals/reports/TONG_HOP_benchmark_20261118.md) |
@@ -121,7 +122,7 @@ Mở http://localhost:3000 và kiểm tra http://localhost:8000/api/health.
 3. Đổi sang **Hiring Manager** và bấm **Phê duyệt và khóa rubric**.
 4. Quay về **HR**: ở trang JD, phần **Sàng lọc CV**, tải 5 file `data/cv_samples/JD_001/CV_00*.pdf`.
 5. Xem lượt sàng lọc: trạng thái đọc CV, điểm, cờ Must-have, số câu hỏi phỏng vấn, shortlist tham khảo, biểu đồ radar, bảng so sánh, nút xuất CSV. Bấm từng mã ứng viên để xem bằng chứng theo tiêu chí và câu hỏi phỏng vấn kèm dấu hiệu câu trả lời tốt.
-6. Mở tab **Ứng viên** của vị trí để xem mọi ứng viên qua các lượt sàng lọc (tên, điểm, cờ Must-have), tìm theo tên và sắp xếp theo điểm.
+6. Mở tab **Ứng viên** của vị trí để xem mọi ứng viên qua các lượt sàng lọc (tên, điểm, cờ Must-have), tìm theo tên, sắp xếp theo điểm, lọc theo quyết định. Ở trang từng ứng viên có **Skill Gap** (điểm mạnh / cần xác minh / chưa thấy trong CV) và khung **Quyết định của con người** (Cần cân nhắc / Mời phỏng vấn / Không phù hợp, kèm ghi chú). Hệ thống không tự quyết định.
 
 ## Kiểm thử và đánh giá
 

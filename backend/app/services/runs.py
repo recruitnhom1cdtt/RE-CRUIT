@@ -76,6 +76,30 @@ def create_run(db: Session, rubric_id: int, files: list[tuple[str, bytes]]) -> t
     return run, cv_inputs
 
 
+def create_retry_run(db: Session, run: ScreeningRun) -> tuple[ScreeningRun, list[dict]]:
+    """New run (same locked rubric) for the CVs of `run` that were parsed but not scored. Uses the files
+    saved for the original run; if the server lost them (e.g. hosting restart), HR must upload again."""
+    failed = db.execute(
+        select(Candidate, CandidateIdentity)
+        .outerjoin(CandidateIdentity, CandidateIdentity.candidate_id == Candidate.id)
+        .outerjoin(CandidateScoreRecord, (CandidateScoreRecord.run_id == Candidate.run_id)
+                   & (CandidateScoreRecord.candidate_id == Candidate.id))
+        .where(Candidate.run_id == run.id, CandidateScoreRecord.candidate_id.is_(None))
+    ).all()
+    failed = [(c, i) for c, i in failed if c.parse_status.value == "parsed"]
+    if not failed:
+        raise AppError("nothing_to_retry", "Lượt này không có CV nào cần chấm lại.", 400)
+    run_dir = Path(get_settings().upload_dir) / f"run_{run.id}"
+    files = []
+    for cand, ident in failed:
+        matches = sorted(run_dir.glob(f"*_{cand.file_sha256[:12]}.*")) if run_dir.exists() else []
+        if not matches:
+            raise AppError("files_gone", "Máy chủ không còn giữ file CV của lượt này (máy chủ đã khởi động lại). "
+                           "Hãy tải lại các CV bị lỗi ở tab “Sàng lọc CV”.", 409)
+        files.append(((ident.original_filename if ident else None) or matches[0].name, matches[0].read_bytes()))
+    return create_run(db, run.rubric_id, files)
+
+
 def _persist_candidate(db: Session, run_id: int, cv: dict, data: bytes, outcome) -> str:
     cid = db.execute(text("SELECT next_candidate_id()")).scalar_one()
     parse = outcome.parse

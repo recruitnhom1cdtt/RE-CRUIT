@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { VStack } from "@astryxdesign/core/VStack";
 import { EvidenceBreakdown, ScoreSummary } from "@/components/EvidenceBreakdown";
+import { DecisionPanel } from "@/components/DecisionPanel";
 import { InterviewQuestions, QUESTIONS_ANCHOR } from "@/components/InterviewQuestions";
+import { SkillGap } from "@/components/SkillGap";
 import { Card, ErrorText, Hint, Loading, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { candidateLabel, cleanFilename, useIdentities } from "@/lib/identity";
@@ -97,7 +99,9 @@ export default function CandidatePage() {
           >
             <ScoreSummary score={c.score} groups={c.competency_groups ?? []} assessments={c.assessments} />
           </Card>
+          <SkillGap assessments={c.assessments} score={c.score} />
           <InterviewQuestions runId={id} candidateId={cid} assessments={c.assessments} />
+          <DecisionPanel runId={id} candidateId={cid} />
           <Card title="Đánh giá theo từng tiêu chí">
             <EvidenceBreakdown assessments={c.assessments} />
           </Card>
@@ -109,7 +113,10 @@ export default function CandidatePage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Thông tin trích xuất từ CV">
           {!s ? (
-            <Hint>Chưa trích xuất được thông tin có cấu trúc.</Hint>
+            <Hint>
+              Chưa có thông tin có cấu trúc. Bước này có thể đang tắt để tiết kiệm lượt AI (cài đặt STRUCTURE_CV_ENABLED); điểm số không phụ thuộc vào
+              bước này.
+            </Hint>
           ) : (
             <div className="space-y-4 text-sm">
               {s.education.length ? (
