@@ -145,7 +145,7 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
-- **196 test**, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
+- **197 test**, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
 - Các nhóm test: schema; đọc PDF/DOCX và edge case; ẩn danh PII; vòng đời rubric và phân quyền vai trò; ràng buộc DB; Evidence Validator; scoring (tính xác định); vòng đánh giá lại và hạ trạng thái; chống prompt injection; Output Guardrail và câu hỏi "Đào sâu"; so sánh và Radar; RAG; checkpointer; Langfuse (chỉ gửi trường cho phép); quyết định, chấm lại CV lỗi; xóa CV và xóa vị trí (rubric đã khóa vẫn không sửa được); thống kê vị trí; AI vòng phỏng vấn (trích dẫn bịa bị hạ, điểm gợi ý do Python tính, ghi chú được che PII, câu hỏi phân biệt đối xử bị chặn).
 - Eval trên benchmark: xem [data/benchmark/LABELING_GUIDE.md](data/benchmark/LABELING_GUIDE.md), rồi chạy `python evals/run_eval.py --run-id <id>`. Nhãn của 21 ca do Claude gợi ý trước và 2 thành viên duyệt mỗi ca; người duyệt đổi 5/220 trạng thái. Báo cáo eval ghi rõ nguồn nhãn này.
 - Chấm benchmark không cần giao diện: `python scripts/run_screening.py --rubric-id <id> --no-structure --cv <file>...`.
