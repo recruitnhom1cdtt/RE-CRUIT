@@ -4,7 +4,7 @@
 
 > **Phiên bản:** 1.3 (20/11/2026, bản hoàn thiện; v1.2 ngày 19/11, v1.1 ngày 15/11/2026)\
 > **Trạng thái:** Khớp với mã nguồn trên nhánh `main`\
-> **Bản trước:** [docs/history/TECHNICAL_SPEC_v1.0.md](docs/history/TECHNICAL_SPEC_v1.0.md) (giữ nguyên, không sửa)\
+> **Bản trước:** [docs/history/TECHNICAL_SPEC_v1.0.md](history/TECHNICAL_SPEC_v1.0.md) (giữ nguyên, không sửa)\
 > **Thứ tự ưu tiên khi tài liệu mâu thuẫn** (PROJECT_CONTEXT §0): Context §7 → Proposal → Tracker → Spec.
 
 ------------------------------------------------------------------------
@@ -371,18 +371,21 @@ Nhãn do **người** gán theo `data/benchmark/LABELING_GUIDE.md`; đầu ra AI
 │   │   ├── db/          models.py, session.py
 │   │   ├── rag/         knowledge.py
 │   │   ├── schemas/     common, jd, rubric, cv, evidence, scoring
-│   │   ├── services/    documents, normalization, pii, validator, scoring, rubrics, runs,
-│   │   │                results, comparison, question_guardrail, workflow, llm, pii_audit
+│   │   ├── services/    documents, normalization, pii, validator, scoring, rubrics, runs, results,
+│   │   │                comparison, question_guardrail, workflow, llm, pii_audit, decisions,
+│   │   │                deletion, analytics, interview_ai
 │   │   └── tools/       tool registry
-│   ├── migrations/      Alembic 0001–0005
+│   ├── migrations/      Alembic 0001–0011
 │   └── tests/
 ├── frontend/src/        app/, components/, lib/
 ├── data/                jd_samples/, cv_samples/, edge_cases/, knowledge_base/, benchmark/, manifest.yaml
 ├── evals/               run_eval.py, self_consistency.py, pii_audit.py, reports/
-├── scripts/             start-db.ps1, make_*.py, ingest_knowledge.py
-├── docs/history/        các phiên bản Spec trước
-├── docker-compose.yml
-├── IMPLEMENTATION_PLAN.md, TECHNICAL_SPEC.md, README.md
+├── scripts/             setup-windows.ps1, start-db.ps1, run_screening.py, ingest_knowledge.py,
+│                        label_sheet.py, holdout_eval.py, make_*.py
+├── docs/                TECHNICAL_SPEC.md, IMPLEMENTATION_PLAN.md, PHAM_VI_VA_DE_BAI.md,
+│                        TRIEN_KHAI_WEB.md, HUONG_DAN_CAI_DAT_RE-CRUIT.docx, history/
+├── docker-compose.yml, render.yaml
+├── README.md, CLAUDE.md
 └── (proposal, PROJECT_CONTEXT, task_tracker: tài liệu gốc, không sửa)
 ```
 

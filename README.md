@@ -10,7 +10,7 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 
 ## Phạm vi bài toán
 
-Hệ thống chạy được với JD và CV của bất kỳ vị trí nào. Phạm vi **được nhóm kiểm định chất lượng** (benchmark có nhãn người) là vị trí **thực tập sinh và mới tốt nghiệp** khối **phân tích nghiệp vụ và công nghệ**: Business Analyst, AI Business Analyst, tư vấn triển khai ERP. Chi tiết phạm vi, lý do chọn và bảng đối chiếu đề bài: [docs/PHAM_VI_VA_HOAN_THIEN.md](docs/PHAM_VI_VA_HOAN_THIEN.md).
+Hệ thống chạy được với JD và CV của bất kỳ vị trí nào. Phạm vi **được nhóm kiểm định chất lượng** (benchmark có nhãn người) là vị trí **thực tập sinh và mới tốt nghiệp** khối **phân tích nghiệp vụ và công nghệ**: Business Analyst, AI Business Analyst, tư vấn triển khai ERP. Chi tiết phạm vi, lý do chọn và bảng đối chiếu đề bài: [docs/PHAM_VI_VA_DE_BAI.md](docs/PHAM_VI_VA_DE_BAI.md).
 
 ## Trạng thái (bản hoàn thiện, 19/11/2026)
 
@@ -31,7 +31,7 @@ Hệ thống chạy được với JD và CV của bất kỳ vị trí nào. Ph
 | Triển khai trực tuyến | ✅ Vercel (frontend) + Render (backend) + Neon (PostgreSQL + pgvector). Xem [docs/TRIEN_KHAI_WEB.md](docs/TRIEN_KHAI_WEB.md) |
 | Docker Compose | ⚠️ Đã viết `docker-compose.yml` nhưng **chưa chạy thử** (máy dev chưa bật ảo hóa / WSL2) |
 
-Kế hoạch, các quyết định đã chốt và rủi ro: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Đặc tả kỹ thuật khớp với code: [TECHNICAL_SPEC.md](TECHNICAL_SPEC.md).
+Kế hoạch, các quyết định đã chốt và rủi ro: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). Đặc tả kỹ thuật khớp với code: [docs/TECHNICAL_SPEC.md](docs/TECHNICAL_SPEC.md).
 
 ## Kiến trúc
 
@@ -82,19 +82,20 @@ data/
   benchmark/                 JD/CV benchmark (jds/, cvs/), rubric khóa (rubrics/), nhãn (labels/),
                              gợi ý nhãn của Claude (prelabels_claude.json), hướng dẫn gán nhãn, file Excel gán nhãn
   manifest.yaml              phân chia demo / benchmark / edge case, phạm vi bài toán
-docs/                        phạm vi bài toán, triển khai web
+docs/                        đặc tả kỹ thuật, kế hoạch, phạm vi & đối chiếu đề bài, triển khai web,
+                             hướng dẫn cài đặt (Word), history/
 evals/run_eval.py            so kết quả với nhãn người
 evals/self_consistency.py    đo độ ổn định khi chạy lặp
 evals/pii_audit.py           kiểm tra PII rò rỉ ngoài bảng danh tính
 evals/reports/               báo cáo eval (có bản tổng hợp benchmark)
 scripts/                     setup-windows.ps1, start-db.ps1, run_screening.py, ingest_knowledge.py,
-                             label_sheet.py, make_demo_cvs.py, make_edge_cases.py
+                             label_sheet.py, holdout_eval.py, make_demo_cvs.py, make_edge_cases.py, make_label_templates.py
 render.yaml                  cấu hình backend trên Render
 ```
 
 ## Chạy local trên Windows (không dùng Docker)
 
-Cách nhanh nhất: chạy `powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1` (tự cài Python, Node.js, PostgreSQL + pgvector, tạo `.env`, chạy migration). Hướng dẫn cho người không chuyên: `HUONG_DAN_CAI_DAT_RE-CRUIT.docx` và [CLAUDE.md](CLAUDE.md).
+Cách nhanh nhất: chạy `powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1` (tự cài Python, Node.js, PostgreSQL + pgvector, tạo `.env`, chạy migration). Hướng dẫn cho người không chuyên: `docs/HUONG_DAN_CAI_DAT_RE-CRUIT.docx` và [CLAUDE.md](CLAUDE.md).
 
 Cài thủ công: cần Python 3.11, Node.js LTS, PostgreSQL 16 có `pgvector`, và Gemini API key.
 
