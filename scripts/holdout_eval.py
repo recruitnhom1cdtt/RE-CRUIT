@@ -121,13 +121,14 @@ def export(d: Path) -> None:
 
 
 # ---------------------------------------------------------------- import
-def import_labels(d: Path, labeler: str) -> None:
+def import_labels(d: Path, labeler: str, xlsx: Path | None = None) -> None:
+    from app.services.normalization import normalize_for_match
     from app.services.validator import check_quote_existence
 
     ws_cfg = load_ws(d)
     crit = {jd: rubric_criteria(rid) for jd, rid in ws_cfg["rubrics"].items()}
-    wb = load_workbook(d / f"GAN_NHAN_{labeler}.xlsx")
-    errors, out = [], {}
+    wb = load_workbook(xlsx or d / f"GAN_NHAN_{labeler}.xlsx", data_only=True)
+    errors, warnings, out = [], [], {}
     for case in ws_cfg["cases"]:
         sh = wb[case["case_id"]]
         segs = cv_segments(d, case["cv"])
@@ -141,9 +142,15 @@ def import_labels(d: Path, labeler: str) -> None:
                 errors.append(f"{case['case_id']} {c['criterion_id']}: chưa chọn trạng thái hợp lệ")
                 continue
             st = STATUS_VI[status_vi]
-            if quote and not check_quote_existence(quote, segs).exists:
-                errors.append(f"{case['case_id']} {c['criterion_id']}: trích dẫn không tìm thấy trong CV")
+            verified = None
+            if quote:
+                # Human quotes often span several PDF lines; accept a match across the whole CV text.
+                verified = check_quote_existence(quote, segs).exists or normalize_for_match(
+                    quote.replace("|", " ")) in normalize_for_match(" ".join(x.text for x in segs).replace("|", " "))
+                if not verified:
+                    warnings.append(f"{case['case_id']} {c['criterion_id']}: trích dẫn không khớp văn bản máy đọc được")
             labels.append({"criterion_id": c["criterion_id"], "expected_status": st, "quote": quote or None,
+                           "quote_verified": verified,
                            "notes": (r[8].value or "") if r else ""})
         out[case["case_id"]] = labels
     if errors:
@@ -155,7 +162,9 @@ def import_labels(d: Path, labeler: str) -> None:
         (target / f"{cid}.json").write_text(json.dumps({"case_id": cid, "labeler": labeler,
                                                         "label_source": "human_independent", "criteria": labels},
                                                        ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"đã nhập {len(out)} ca cho người {labeler}")
+    print(f"đã nhập {len(out)} ca cho người {labeler}; {len(warnings)} trích dẫn không khớp văn bản máy đọc (chỉ cảnh báo)")
+    for w in warnings:
+        print("  cảnh báo:", w)
 
 
 # ---------------------------------------------------------------- eval
@@ -245,13 +254,14 @@ def main() -> None:
         p.add_argument("--dir", type=Path, required=True)
         if name == "import":
             p.add_argument("--labeler", required=True)
+            p.add_argument("--xlsx", type=Path, help="file Excel đã điền (mặc định GAN_NHAN_<L>.xlsx trong --dir)")
         if name == "eval":
             p.add_argument("--run", action="append", default=[], help="JD_01=<run_id> (lặp lại được)")
     a = ap.parse_args()
     if a.cmd == "export":
         export(a.dir)
     elif a.cmd == "import":
-        import_labels(a.dir, a.labeler)
+        import_labels(a.dir, a.labeler, a.xlsx)
     else:
         runs: dict[str, list[int]] = {}
         for k, v in (x.split("=") for x in a.run):

@@ -26,6 +26,7 @@ Hệ thống chạy được với JD và CV của bất kỳ vị trí nào. Ph
 | LangGraph – 1 workflow có state chung, conditional edges, điểm dừng chờ duyệt (HITL), PostgreSQL checkpointer | ✅ |
 | RAG – từ điển kỹ năng, khung năng lực, ngân hàng câu hỏi phỏng vấn (pgvector) | ✅ 66 mục nhóm đã duyệt (24 + 7 + 35) |
 | Benchmark và eval | ✅ 21 ca, 5 JD: khớp nhãn **79,1%**, trích dẫn có thật trong CV **97,6%**, bằng chứng được chấp nhận đúng **97,4%**, ổn định khi chạy lặp **90%**. Xem [evals/reports/TONG_HOP_benchmark_20261118.md](evals/reports/TONG_HOP_benchmark_20261118.md) |
+| Kiểm định bổ sung trên CV thật | ✅ 10 CV thật, 2 vị trí mới; nhãn do 2 thành viên gán **độc lập, không có gợi ý AI**: hai người khớp nhau 71,9% (kappa 0,55), hệ thống khớp từng người 64,0–73,7% và **78,0%** ở chỗ hai người cùng đồng ý; 94,0% trích dẫn có thật. CV thật không nằm trong repo; công cụ: `scripts/holdout_eval.py` |
 | Observability – Langfuse Cloud | ✅ Đang bật trên bản web. Mỗi lượt là một trace, mỗi lời gọi Gemini là một generation; **chỉ gửi siêu dữ liệu, không gửi văn bản CV hay PII**. `/api/health` có mục `langfuse_auth` cho biết khóa có hợp lệ |
 | Giao diện | ✅ Next.js + Astryx, tông navy – cam, tiếng Việt; hộp xác nhận cho thao tác không hoàn tác; xuất CSV |
 | Triển khai trực tuyến | ✅ Vercel (frontend) + Render (backend) + Neon (PostgreSQL + pgvector). Xem [docs/TRIEN_KHAI_WEB.md](docs/TRIEN_KHAI_WEB.md) |
