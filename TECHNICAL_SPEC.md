@@ -2,7 +2,7 @@
 
 ## RE:CRUIT — AI Agent sàng lọc CV dựa trên bằng chứng (MVP)
 
-> **Phiên bản:** 1.2 (19/11/2026, bản hoàn thiện; v1.1 ngày 15/11/2026)\
+> **Phiên bản:** 1.3 (20/11/2026, bản hoàn thiện; v1.2 ngày 19/11, v1.1 ngày 15/11/2026)\
 > **Trạng thái:** Khớp với mã nguồn trên nhánh `main`\
 > **Bản trước:** [docs/history/TECHNICAL_SPEC_v1.0.md](docs/history/TECHNICAL_SPEC_v1.0.md) (giữ nguyên, không sửa)\
 > **Thứ tự ưu tiên khi tài liệu mâu thuẫn** (PROJECT_CONTEXT §0): Context §7 → Proposal → Tracker → Spec.
@@ -33,6 +33,8 @@ v1.1 cập nhật Spec cho khớp Proposal, PROJECT_CONTEXT và Tracker, theo qu
 | M16 | §11 | Repo `recruitment-ai-agent/`, Spec trong `docs/` | Giữ cấu trúc hiện tại (§11) | — |
 | M17 | §10.2 | HTTPS, sao lưu, chính sách xóa CV | Sao lưu và chính sách **tự động** xóa theo thời hạn vẫn ngoài phạm vi. **Cập nhật 19/11/2026:** HR xóa thủ công được từng CV hoặc cả vị trí (M19); bản web chạy HTTPS (Vercel/Render) | Context §5.2 |
 | M18 | §5.6 | Câu hỏi chỉ cho tiêu chí chưa đủ bằng chứng | **v1.2:** mỗi ứng viên tối thiểu 4 câu. Tiêu chí thiếu bằng chứng được ưu tiên ("Xác minh", tối đa 6); nếu ít hơn 4, thêm tiêu chí `supported` quan trọng nhất ("Đào sâu") để kiểm chứng điều CV nêu. Guardrail nhận danh sách tiêu chí được chọn cho từng ứng viên. Prompt `interview_questions_v3`; HR tạo lại câu hỏi cho cả lượt (`POST /api/runs/{id}/questions`) | Phản hồi người dùng 19/11 |
+| M20 | §5, §9 | Không có thống kê vị trí; Radar theo từng lượt | **v1.3:** `GET /api/jobs/{id}/analytics` thống kê mọi ứng viên của một phiên bản rubric (CV chấm nhiều lần tính một lần): phân bố điểm, tỷ lệ đáp ứng từng tiêu chí, trung bình nhóm năng lực; Radar chọn tự do tối đa 3 ứng viên so với trung bình | Phản hồi người dùng 20/11 |
+| M21 | §5.6, §10 | AI chỉ gợi ý câu hỏi | **v1.3:** (a) `cv_clarifications_v1`: AI rà CV đã ẩn danh tìm tối đa 5 điểm cần làm rõ; mỗi điểm phải có trích dẫn qua `check_quote_existence`, câu hỏi qua Output Guardrail. (b) `answer_evaluation_v1`: ghi chú phỏng vấn được che PII; dấu hiệu do Python tách từ `look_for`; AI nhận định từng dấu hiệu kèm trích dẫn từ ghi chú (không khớp → chưa đạt); điểm gợi ý = 1 + round(4 × đạt/tổng) do Python tính; điểm cuối do người chấm. Bảng `cv_clarifications`, `interview_answers` (migration 0011) | Phản hồi người dùng 20/11 |
 | M19 | §4, §8 | Không có chức năng xóa | **v1.2:** `DELETE /api/runs/{id}/candidates/{cid}` (xóa một CV và mọi dữ liệu suy ra) và `DELETE /api/jobs/{id}` (xóa cả vị trí). Chỉ HR, có audit. Migration 0010: trigger vẫn chặn UPDATE rubric đã khóa; DELETE chỉ được phép trong giao dịch bật `recruit.purge` (chỉ dịch vụ xóa vị trí dùng) | Phản hồi người dùng 19/11; Luật 91/2025/QH15 |
 | — | §5, §9 | — | Bổ sung: Evidence Validator 2 lớp, Interview Copilot + Output Guardrail, Radar Chart, PostgreSQL checkpointer, Langfuse chỉ gửi siêu dữ liệu | Proposal §6, Tracker F16–F28, F31 |
 
@@ -164,6 +166,8 @@ Không dùng Redis/Celery. Lượt sàng lọc chạy bằng FastAPI `Background
 | `audit_events` | Audit tối giản (rubric, truy cập PII, quyết định, xóa CV/vị trí) | `actor_role`, `action`, `entity_type`, `entity_id` |
 | `candidate_decisions` | Quyết định do con người ghi | `candidate_id`, `status` (considering / interview / not_suitable), `note`, `decided_by_role`, `decided_at` |
 | `feedback` | Góp ý thu thập giai đoạn thử nghiệm (giao diện đã gỡ ở bản hoàn thiện) | `page`, `role`, `rating`, `message` |
+| `cv_clarifications` | Điểm cần làm rõ trong CV do AI tìm (đã kiểm chứng trích dẫn) | `issue_type`, `description`, `quotes`, `question`, `look_for`, `guardrail_passed` |
+| `interview_answers` | Ghi chú phỏng vấn (đã che PII) và đánh giá của AI | `target_type`, `target_id`, `notes`, `signals`, `follow_up`, `suggested_rating`, `human_rating` |
 | `checkpoint*` | Trạng thái LangGraph | do `PostgresSaver.setup()` tạo lúc khởi động |
 
 ### 4.2. Ràng buộc ở tầng DB
