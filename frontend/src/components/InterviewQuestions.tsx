@@ -1,14 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnswerBox } from "@/components/AnswerBox";
 import { Button, Card, ErrorText, Hint } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
-import type { Assessment, QuestionsResponse } from "@/lib/types";
+import type { Assessment, InterviewAnswer, QuestionsResponse } from "@/lib/types";
 
 export const QUESTIONS_ANCHOR = "cau-hoi-phong-van";
 
-export function InterviewQuestions({ runId, candidateId, assessments }: { runId: string; candidateId: string; assessments: Assessment[] }) {
+export function InterviewQuestions({
+  runId,
+  candidateId,
+  assessments,
+  answers,
+  onAnswer,
+  summary,
+}: {
+  runId: string;
+  candidateId: string;
+  assessments: Assessment[];
+  answers: Record<string, InterviewAnswer>;
+  onAnswer: (a: InterviewAnswer) => void;
+  summary: { rated: number; average: number | null };
+}) {
   const { role } = useRole();
   const [data, setData] = useState<QuestionsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,11 +80,18 @@ export function InterviewQuestions({ runId, candidateId, assessments }: { runId:
       <Card
         title={data ? `Câu hỏi phỏng vấn gợi ý (${data.questions.length})` : "Câu hỏi phỏng vấn gợi ý"}
         actions={
-          data && data.questions.length ? (
-            <Button variant="secondary" size="sm" onClick={copyAll}>
-              {copied ? "Đã sao chép" : "Sao chép tất cả câu hỏi"}
-            </Button>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-3">
+            {summary.rated ? (
+              <span className="rounded-full bg-navy px-3 py-1 text-sm font-semibold text-white">
+                Điểm phỏng vấn {summary.average?.toFixed(1)}/5 · {summary.rated} câu
+              </span>
+            ) : null}
+            {data && data.questions.length ? (
+              <Button variant="secondary" size="sm" onClick={copyAll}>
+                {copied ? "Đã sao chép" : "Sao chép tất cả câu hỏi"}
+              </Button>
+            ) : null}
+          </div>
         }
       >
         <ErrorText message={error} />
@@ -108,6 +130,14 @@ export function InterviewQuestions({ runId, candidateId, assessments }: { runId:
                     <b>Câu trả lời tốt:</b> {q.look_for}
                   </p>
                 ) : null}
+                <AnswerBox
+                  runId={runId}
+                  candidateId={candidateId}
+                  targetType="question"
+                  targetId={q.id}
+                  answer={answers[`question:${q.id}`]}
+                  onChange={onAnswer}
+                />
               </li>
             ))}
           </ol>

@@ -133,3 +133,64 @@ def delete_candidate(run_id: int, candidate_id: str, db: DB, role: Annotated[Rol
 
     deletion.delete_candidate(db, run_id, candidate_id, role)
     return {"deleted": candidate_id}
+
+
+# ---------------------------------------------------------------- interview stage (AI, verified)
+class AnswerIn(BaseModel):
+    target_type: str = Field(pattern="^(question|clarification)$")
+    target_id: int
+    notes: str = Field(min_length=1, max_length=4000)
+
+
+class RatingIn(BaseModel):
+    rating: int | None = Field(default=None, ge=1, le=5)
+
+
+def _llm():
+    from app.services.llm import get_llm
+    return execution_overrides.get("llm") or get_llm()
+
+
+def _llm_call(fn, db):
+    from app.services.llm import LLMError
+    try:
+        return fn()
+    except LLMError as exc:
+        db.rollback()
+        raise AppError(exc.code, str(exc), 502) from exc
+
+
+@router.get("/{run_id}/candidates/{candidate_id}/clarifications")
+def get_clarifications(run_id: int, candidate_id: str, db: DB, _: Annotated[Role, Depends(current_role)]):
+    from app.services import interview_ai
+    return interview_ai.clarifications_view(db, run_id, candidate_id)
+
+
+@router.post("/{run_id}/candidates/{candidate_id}/clarifications")
+def make_clarifications(run_id: int, candidate_id: str, db: DB, role: Annotated[Role, Depends(current_role)]):
+    """AI lists points to clarify in the redacted CV (one LLM call); quotes are validated against the CV."""
+    from app.services import interview_ai
+    return _llm_call(lambda: interview_ai.generate_clarifications(db, _llm(), run_id, candidate_id, role), db)
+
+
+@router.get("/{run_id}/candidates/{candidate_id}/answers")
+def get_answers(run_id: int, candidate_id: str, db: DB, _: Annotated[Role, Depends(current_role)]):
+    from app.services import interview_ai
+    return interview_ai.answers_view(db, run_id, candidate_id)
+
+
+@router.post("/{run_id}/candidates/{candidate_id}/answers")
+def evaluate_answer(run_id: int, candidate_id: str, body: AnswerIn, db: DB, role: Annotated[Role, Depends(current_role)]):
+    """Interviewer notes -> redacted -> AI judges each answer signal with a quote (validated) ->
+    Python suggests a 1-5 rating. One LLM call."""
+    from app.services import interview_ai
+    return _llm_call(lambda: interview_ai.evaluate_answer(db, _llm(), run_id, candidate_id, body.target_type,
+                                                          body.target_id, body.notes, role), db)
+
+
+@router.put("/{run_id}/candidates/{candidate_id}/answers/{answer_id}/rating")
+def rate_answer(run_id: int, candidate_id: str, answer_id: int, body: RatingIn, db: DB,
+                role: Annotated[Role, Depends(current_role)]):
+    """Final 1-5 rating set by the interviewer (human); null clears it."""
+    from app.services import interview_ai
+    return interview_ai.set_rating(db, run_id, candidate_id, answer_id, body.rating, role)

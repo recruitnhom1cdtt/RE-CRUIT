@@ -42,6 +42,15 @@ def check_question(question: str, criterion_id: str, candidate_statuses: dict[st
             return False, "Câu hỏi không gắn với tiêu chí được chọn cho ứng viên này."
     elif status not in ALLOWED_TARGET:
         return False, "Tiêu chí đã có bằng chứng đầy đủ; câu hỏi phải tập trung vào tiêu chí chưa được chứng minh."
+    return check_text_safety(q)
+
+
+def check_text_safety(text: str) -> tuple[bool, str | None]:
+    """Topic + PII-token checks only (no criterion rule). Used for AI follow-up questions and
+    pre-interview clarification questions, which are not tied to a rubric criterion status."""
+    q = text.strip()
+    if not 10 <= len(q) <= 600:
+        return False, "Độ dài câu hỏi không hợp lệ."
     for topic, pattern in _BLOCKED:
         if pattern.search(q):
             return False, f"Chủ đề không liên quan công việc / có nguy cơ phân biệt đối xử: {topic}."

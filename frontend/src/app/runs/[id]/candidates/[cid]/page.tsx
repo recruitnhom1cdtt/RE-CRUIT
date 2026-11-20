@@ -7,7 +7,9 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { VStack } from "@astryxdesign/core/VStack";
 import { EvidenceBreakdown, ScoreSummary } from "@/components/EvidenceBreakdown";
 import { DecisionPanel } from "@/components/DecisionPanel";
+import { Clarifications } from "@/components/Clarifications";
 import { InterviewQuestions, QUESTIONS_ANCHOR } from "@/components/InterviewQuestions";
+import { useAnswers } from "@/lib/answers";
 import { SkillGap } from "@/components/SkillGap";
 import { Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
@@ -21,6 +23,7 @@ export default function CandidatePage() {
   const [c, setC] = useState<CandidateDetail | null>(null);
   const [siblings, setSiblings] = useState<string[]>([]);
   const ids = useIdentities(id);
+  const answers = useAnswers(id, cid);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -111,7 +114,8 @@ export default function CandidatePage() {
             <ScoreSummary score={c.score} groups={c.competency_groups ?? []} assessments={c.assessments} />
           </Card>
           <SkillGap assessments={c.assessments} score={c.score} />
-          <InterviewQuestions runId={id} candidateId={cid} assessments={c.assessments} />
+          <InterviewQuestions runId={id} candidateId={cid} assessments={c.assessments} answers={answers.byKey} onAnswer={answers.update} summary={answers.summary} />
+          <Clarifications runId={id} candidateId={cid} answers={answers.byKey} onAnswer={answers.update} />
           <DecisionPanel runId={id} candidateId={cid} />
           <Card title="Đánh giá theo từng tiêu chí">
             <EvidenceBreakdown assessments={c.assessments} />

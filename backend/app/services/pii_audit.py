@@ -18,7 +18,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
-    Candidate, CandidateIdentity, CriterionAssessmentRecord, CVDocument, InterviewQuestionRecord, ScreeningRun,
+    Candidate, CandidateIdentity, CriterionAssessmentRecord, CVClarification, CVDocument, InterviewAnswer,
+    InterviewQuestionRecord, ScreeningRun,
 )
 from app.services.normalization import normalize_for_match
 
@@ -107,12 +108,22 @@ def _texts_for_candidate(db: Session, run_id: int, cand: Candidate) -> list[tupl
         texts.append(("interview_questions.question" + ("" if q.guardrail_passed else "[blocked]"), q.question))
         if q.purpose:
             texts.append(("interview_questions.purpose", q.purpose))
+    for c in db.execute(select(CVClarification).where(
+            CVClarification.run_id == run_id, CVClarification.candidate_id == cand.id)).scalars():
+        texts.append(("cv_clarifications.description", c.description))
+        texts.append(("cv_clarifications.question" + ("" if c.guardrail_passed else "[blocked]"), c.question))
+    for ans in db.execute(select(InterviewAnswer).where(
+            InterviewAnswer.run_id == run_id, InterviewAnswer.candidate_id == cand.id)).scalars():
+        texts.append(("interview_answers.notes", ans.notes))
+        if ans.follow_up:
+            texts.append(("interview_answers.follow_up", ans.follow_up))
     return texts
 
 
 # Model-written columns checked for fairness wording (CV quotes are the candidate's own words).
 _MODEL_WRITTEN = ("criterion_assessments.rationale", "criterion_assessments.downgrade_reason",
-                  "evidence.support_reason", "interview_questions.question", "interview_questions.purpose")
+                  "evidence.support_reason", "interview_questions.question", "interview_questions.purpose",
+                  "cv_clarifications.description", "cv_clarifications.question", "interview_answers.follow_up")
 
 
 def _excerpt(text: str, m: re.Match) -> str:

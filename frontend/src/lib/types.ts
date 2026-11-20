@@ -271,6 +271,7 @@ export const DECISION_BADGE: Record<DecisionStatus, "info" | "success" | "neutra
 };
 
 export type InterviewQuestion = {
+  id: number;
   criterion_id: string;
   question: string;
   purpose: string | null;
@@ -279,3 +280,37 @@ export type InterviewQuestion = {
   guardrail_reason: string | null;
 };
 export type QuestionsResponse = { questions: InterviewQuestion[]; rejected: InterviewQuestion[] };
+
+export type AnswerSignal = { signal: string; met: boolean; quote: string | null; reason: string; verified: boolean };
+export type InterviewAnswer = {
+  id: number;
+  target_type: "question" | "clarification";
+  target_id: number;
+  notes: string;
+  signals: AnswerSignal[];
+  follow_up: string | null;
+  suggested_rating: number | null;
+  human_rating: number | null;
+  rated_by_role: string | null;
+  evaluated_at: string | null;
+};
+export type AnswersResponse = { answers: InterviewAnswer[]; summary: { rated: number; average: number | null } };
+export type ClarificationQuote = { quote: string; segment_id: string | null; page: number | null; match_type: string };
+export type Clarification = {
+  id: number;
+  issue_type: "timeline" | "unsupported_claim" | "vague_result" | "role_unclear" | "inconsistency";
+  description: string;
+  quotes: ClarificationQuote[];
+  question: string;
+  look_for: string | null;
+  signals: string[];
+  guardrail_reason: string | null;
+};
+export type ClarificationsResponse = { generated: boolean; items: Clarification[]; rejected: Clarification[] };
+export const ISSUE_LABEL: Record<Clarification["issue_type"], string> = {
+  timeline: "Mốc thời gian",
+  unsupported_claim: "Tự nhận chưa có ví dụ",
+  vague_result: "Kết quả chưa rõ",
+  role_unclear: "Vai trò chưa rõ",
+  inconsistency: "Chưa nhất quán",
+};

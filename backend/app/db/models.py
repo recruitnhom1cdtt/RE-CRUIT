@@ -279,3 +279,44 @@ class AuditEvent(TimestampMixin, Base):
     action: Mapped[str] = mapped_column(String(100))
     entity_type: Mapped[str] = mapped_column(String(50))
     entity_id: Mapped[str] = mapped_column(String(50))
+
+
+class CVClarification(TimestampMixin, Base):
+    """Pre-interview "points to clarify" found by the AI in the REDACTED CV (timeline, unsupported claim,
+    vague result, unclear personal role, inconsistency). Each item must carry at least one quote that
+    passed the same quote-existence check as screening evidence; the question passes the Output Guardrail."""
+
+    __tablename__ = "cv_clarifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("screening_runs.id", ondelete="CASCADE"))
+    candidate_id: Mapped[str] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"))
+    issue_type: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(Text)
+    quotes: Mapped[list] = mapped_column(JSONB, default=list)
+    question: Mapped[str] = mapped_column(Text)
+    look_for: Mapped[str | None] = mapped_column(Text)
+    guardrail_passed: Mapped[bool] = mapped_column(Boolean)
+    guardrail_reason: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str] = mapped_column(String(50))
+
+
+class InterviewAnswer(TimestampMixin, Base):
+    """Interviewer notes on one question (suggested question or clarification) and the AI evaluation.
+    Notes are stored REDACTED. The AI only judges each answer signal with a verbatim quote from the notes
+    (validated); the suggested rating is computed by Python; the final rating is the human's."""
+
+    __tablename__ = "interview_answers"
+    __table_args__ = (UniqueConstraint("candidate_id", "target_type", "target_id", name="uq_interview_answer_target"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("screening_runs.id", ondelete="CASCADE"))
+    candidate_id: Mapped[str] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"))
+    target_type: Mapped[str] = mapped_column(String(20))  # "question" | "clarification"
+    target_id: Mapped[int] = mapped_column(Integer)
+    notes: Mapped[str] = mapped_column(Text)
+    signals: Mapped[list] = mapped_column(JSONB, default=list)
+    follow_up: Mapped[str | None] = mapped_column(Text)
+    suggested_rating: Mapped[int | None] = mapped_column(Integer)
+    human_rating: Mapped[int | None] = mapped_column(Integer)
+    rated_by_role: Mapped[str | None] = mapped_column(String(50))
+    prompt_version: Mapped[str | None] = mapped_column(String(50))
+    evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

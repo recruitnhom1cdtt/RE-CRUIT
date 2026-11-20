@@ -92,7 +92,7 @@ def questions_view(db: Session, run_id: int, candidate_id: str) -> dict:
         InterviewQuestionRecord.run_id == run_id, InterviewQuestionRecord.candidate_id == candidate_id
     ).order_by(InterviewQuestionRecord.id)).scalars().all()
     def item(r):
-        return {"criterion_id": r.criterion_id, "question": r.question, "purpose": r.purpose, "look_for": r.look_for,
+        return {"id": r.id, "criterion_id": r.criterion_id, "question": r.question, "purpose": r.purpose, "look_for": r.look_for,
                 "question_bank_ref": r.question_bank_ref, "guardrail_reason": r.guardrail_reason}
     return {"questions": [item(r) for r in rows if r.guardrail_passed],
             "rejected": [item(r) for r in rows if not r.guardrail_passed]}
