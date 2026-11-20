@@ -68,3 +68,11 @@ def test_normalization_nfc_whitespace_hyphen_bullets():
     assert normalize_text("Use-\nCase") == "Use-Case"
     assert normalize_text("ꞏ Draw.io") == "• Draw.io"
     assert normalize_for_match("SQL  (JOIN – GROUP BY)") == normalize_for_match("sql (join - group by)")
+
+
+def test_pdf_with_leading_bytes_before_header_is_accepted():
+    """Real-world exporters sometimes write a newline before %PDF- (PDF spec: header within 1024 bytes)."""
+    from app.services.documents import parse_document
+    pdf = (DATA / "cv_samples" / "JD_001" / "CV_001.pdf").read_bytes()
+    res = parse_document("cv.pdf", b"\n" + pdf)
+    assert res.status.value == "parsed" and res.segments

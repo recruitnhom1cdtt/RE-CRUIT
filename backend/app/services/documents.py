@@ -24,7 +24,8 @@ MIN_TEXT_CHARS = 30  # below this a document is treated as having no usable text
 def detect_file_type(filename: str, data: bytes) -> str | None:
     """Return 'pdf' | 'docx' only if extension AND magic bytes agree."""
     ext = Path(filename).suffix.lower().lstrip(".")
-    if ext == "pdf" and data[:5] == b"%PDF-":
+    # PDF readers accept the header anywhere in the first 1024 bytes (some exporters add a leading newline).
+    if ext == "pdf" and b"%PDF-" in data[:1024]:
         return "pdf"
     if ext == "docx" and data[:2] == b"PK":
         try:

@@ -169,7 +169,7 @@ def kappa(a: list[str], b: list[str]) -> float | None:
     return None if pe == 1 else (po - pe) / (1 - pe)
 
 
-def evaluate(d: Path, runs: dict[str, int]) -> None:
+def evaluate(d: Path, runs: dict[str, list[int]]) -> None:
     from sqlalchemy import select
 
     from app.db.models import Candidate, CandidateScoreRecord, CriterionAssessmentRecord, EvidenceRecord
@@ -184,10 +184,14 @@ def evaluate(d: Path, runs: dict[str, int]) -> None:
     missing_cases = []
     with SessionLocal() as db:
         for case in ws_cfg["cases"]:
-            run_id = runs.get(case["jd"])
             sha = hashlib.sha256((d / case["cv"]).resolve().read_bytes()).hexdigest()
-            cand = db.execute(select(Candidate).where(Candidate.run_id == run_id, Candidate.file_sha256 == sha)).scalars().first()
-            if cand is None or db.get(CandidateScoreRecord, (run_id, cand.id)) is None:
+            cand = run_id = None
+            for rid in sorted(runs.get(case["jd"], []), reverse=True):  # newest scored screening of this CV
+                c = db.execute(select(Candidate).where(Candidate.run_id == rid, Candidate.file_sha256 == sha)).scalars().first()
+                if c is not None and db.get(CandidateScoreRecord, (rid, c.id)) is not None:
+                    cand, run_id = c, rid
+                    break
+            if cand is None:
                 missing_cases.append(case["case_id"])
                 continue
             sysst = {a.criterion_id: a.status.value for a in db.execute(select(CriterionAssessmentRecord).where(
@@ -242,14 +246,17 @@ def main() -> None:
         if name == "import":
             p.add_argument("--labeler", required=True)
         if name == "eval":
-            p.add_argument("--run", action="append", default=[], help="JD_01=<run_id>")
+            p.add_argument("--run", action="append", default=[], help="JD_01=<run_id> (lặp lại được)")
     a = ap.parse_args()
     if a.cmd == "export":
         export(a.dir)
     elif a.cmd == "import":
         import_labels(a.dir, a.labeler)
     else:
-        evaluate(a.dir, {k: int(v) for k, v in (x.split("=") for x in a.run)})
+        runs: dict[str, list[int]] = {}
+        for k, v in (x.split("=") for x in a.run):
+            runs.setdefault(k, []).append(int(v))
+        evaluate(a.dir, runs)
 
 
 if __name__ == "__main__":
