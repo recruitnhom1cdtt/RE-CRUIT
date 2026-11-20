@@ -25,7 +25,7 @@ Hệ thống chạy được với JD và CV của bất kỳ vị trí nào. Ph
 | Quản lý vị trí và CV | ✅ Trang vị trí có tab Ứng viên kèm **thống kê** (phân bố điểm, tỷ lệ đáp ứng từng tiêu chí) và **Radar chọn tự do tối đa 3 ứng viên** so với trung bình vị trí, Rubric, Sàng lọc CV, Nội dung JD; sửa tên vị trí và phòng ban; ẩn vị trí; **xóa vị trí** và **xóa từng CV** (chỉ HR, có xác nhận, có ghi nhật ký); chấm lại CV bị lỗi do Gemini |
 | LangGraph – 1 workflow có state chung, conditional edges, điểm dừng chờ duyệt (HITL), PostgreSQL checkpointer | ✅ |
 | RAG – từ điển kỹ năng, khung năng lực, ngân hàng câu hỏi phỏng vấn (pgvector) | ✅ 66 mục nhóm đã duyệt (24 + 7 + 35) |
-| Benchmark và eval | ✅ 21 ca, 5 JD: khớp nhãn **79,1%**, trích dẫn có thật trong CV **97,6%**, bằng chứng được chấp nhận đúng **97,4%**, ổn định khi chạy lặp **90%**. Thêm 10 CV thật, nhãn 2 thành viên gán độc lập (không gợi ý AI): hệ thống khớp **78,0%** ở chỗ hai người cùng đồng ý (hai người khớp nhau 71,9%). Công cụ: `scripts/holdout_eval.py`. Xem [evals/reports/TONG_HOP_benchmark_20261118.md](evals/reports/TONG_HOP_benchmark_20261118.md) |
+| Benchmark và eval | ✅ 21 ca, 5 JD: khớp nhãn **79,1%**, trích dẫn có thật trong CV **97,6%**, bằng chứng được chấp nhận đúng **97,4%**, ổn định khi chạy lặp **90%**. Thêm bộ bổ sung 10 ca (2 JD), nhãn 2 thành viên gán độc lập (không gợi ý AI): hệ thống khớp **78,0%** ở chỗ hai người cùng đồng ý (hai người khớp nhau 71,9%). Công cụ: `scripts/holdout_eval.py`. Xem [evals/reports/TONG_HOP_benchmark_20261118.md](evals/reports/TONG_HOP_benchmark_20261118.md) |
 | Observability – Langfuse Cloud | ✅ Đang bật trên bản web. Mỗi lượt là một trace, mỗi lời gọi Gemini là một generation; **chỉ gửi siêu dữ liệu, không gửi văn bản CV hay PII**. `/api/health` có mục `langfuse_auth` cho biết khóa có hợp lệ |
 | Giao diện | ✅ Next.js + Astryx, tông navy – cam, tiếng Việt; hộp xác nhận cho thao tác không hoàn tác; xuất CSV |
 | Triển khai trực tuyến | ✅ Vercel (frontend) + Render (backend) + Neon (PostgreSQL + pgvector). Xem [docs/TRIEN_KHAI_WEB.md](docs/TRIEN_KHAI_WEB.md) |
@@ -170,4 +170,4 @@ MVP **không có đăng nhập**. Vai trò (HR / Hiring Manager) được chọn
 - Mỗi JD được hiểu là một vị trí; JD gộp nhiều vị trí cần tách trước hoặc rà soát rubric kỹ.
 - Chưa có đăng nhập thật, sao lưu và chính sách tự động xóa dữ liệu theo thời hạn. Nút chấm lại CV lỗi cần file gốc còn trên máy chủ; bản web gói miễn phí có thể mất file khi Render khởi động lại.
 - PostgreSQL local chạy bằng tay; nếu DB tắt, chạy lại `scripts/start-db.ps1`.
-- Dữ liệu mẫu trong repo dùng PII giả (CV_004, CV_005 của JD_001 do AI sinh). Không đưa CV thật lên GitHub.
+- Dữ liệu mẫu trong repo dùng PII giả (CV_004, CV_005 của JD_001 do AI sinh). Không đưa CV có thông tin cá nhân lên GitHub.

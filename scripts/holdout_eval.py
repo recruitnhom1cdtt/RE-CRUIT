@@ -1,6 +1,6 @@
-"""Hold-out check on real CVs, labelled independently by people (no AI pre-labels).
+"""Supplementary hold-out check, labelled independently by people (no AI pre-labels).
 
-The workspace folder (e.g. data/Dữ liệu mới bổ sung/kiem_dinh, gitignored because the CVs are real)
+The workspace folder (e.g. data/Dữ liệu mới bổ sung/kiem_dinh, gitignored because the CVs contain personal data)
 holds `cases.yaml`:
 
     rubrics: {JD_01: 47, JD_03: 48}          # LOCKED rubric ids
