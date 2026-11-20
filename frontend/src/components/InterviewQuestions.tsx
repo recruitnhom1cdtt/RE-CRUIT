@@ -113,8 +113,7 @@ export function InterviewQuestions({ runId, candidateId, assessments }: { runId:
           </ol>
         ) : null}
         <p className="text-xs text-muted">
-          “Xác minh”: tiêu chí CV chưa thể hiện đủ. “Đào sâu”: tiêu chí CV đã có bằng chứng, hỏi để kiểm chứng vai trò, mức độ và kết quả thật của ứng
-          viên. Mọi câu hỏi đều qua bộ lọc an toàn: không hỏi về tuổi, giới tính, quê quán, hôn nhân hay thông tin cá nhân khác.
+          “Xác minh”: tiêu chí CV chưa thể hiện đủ. “Đào sâu”: kiểm chứng điều CV đã nêu.
         </p>
         {data && data.rejected.length ? (
           <div>

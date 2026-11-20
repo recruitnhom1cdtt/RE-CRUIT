@@ -126,10 +126,7 @@ export default function CandidatePage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Thông tin trích xuất từ CV">
           {!s ? (
-            <Hint>
-              Chưa có thông tin có cấu trúc. Bước này có thể đang tắt để tiết kiệm lượt AI (cài đặt STRUCTURE_CV_ENABLED); điểm số không phụ thuộc vào
-              bước này.
-            </Hint>
+            <Hint>Chưa có thông tin có cấu trúc cho CV này.</Hint>
           ) : (
             <div className="space-y-4 text-sm">
               {s.education.length ? (

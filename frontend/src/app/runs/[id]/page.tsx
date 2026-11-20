@@ -287,10 +287,6 @@ export default function RunPage() {
               </Table>
           )}
 
-          <Text type="supporting" size="xsm" as="p">
-            Điểm do hệ thống tính theo công thức cố định và rubric đã khóa. Bấm mã ứng viên để xem bằng chứng từng tiêu chí, hoặc bấm cột “Câu hỏi PV” để xem câu hỏi phỏng vấn gợi ý. Cờ Must-have
-            hiển thị riêng, không tự động loại ứng viên. AI không tự tuyển hay loại ai; Hiring Manager quyết định.
-          </Text>
         </VStack>
       </Card>
 

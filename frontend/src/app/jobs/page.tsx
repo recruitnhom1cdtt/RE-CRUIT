@@ -101,7 +101,7 @@ export default function JobsPage() {
       {role === "hr" ? (
         <div id="tai-jd-moi" className="scroll-mt-4">
           <Card title="Tải JD mới">
-            <Hint>Dùng JD đã thống nhất với Hiring Manager. Hỗ trợ file PDF hoặc DOCX, tối đa 10 MB. CV thì tải ở phần “Sàng lọc CV” trong trang của từng JD.</Hint>
+            <Hint>File PDF hoặc DOCX, tối đa 10 MB.</Hint>
             <div className="flex flex-wrap items-center gap-3">
               <input
                 type="file"
@@ -130,7 +130,7 @@ export default function JobsPage() {
           </Card>
         </div>
       ) : (
-        <Hint>Chỉ HR tải JD lên. Hiring Manager mở JD để xem và phê duyệt rubric.</Hint>
+        <Hint>Chỉ HR tải JD lên.</Hint>
       )}
 
       <ErrorText message={error} />

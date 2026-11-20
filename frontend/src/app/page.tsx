@@ -76,27 +76,13 @@ function EvidencePreview() {
   );
 }
 
-function StatusPill({ label, ok, optional }: { label: string; ok: boolean; optional?: boolean }) {
-  const cls = ok ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : optional ? "bg-slate-50 text-muted ring-border" : "bg-amber-50 text-amber-800 ring-amber-200";
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ${cls}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${ok ? "bg-emerald-500" : optional ? "bg-slate-400" : "bg-amber-500"}`} />
-      {label}
-    </span>
-  );
-}
-
 export default function Home() {
   const { role } = useRole();
-  const [health, setHealth] = useState<Health | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api<Health>("/api/health", role)
-      .then((h) => {
-        setHealth(h);
-        setError(null);
-      })
+      .then(() => setError(null))
       .catch(() => setError("Không kết nối được máy chủ (backend). Hãy bật lại backend và cơ sở dữ liệu rồi tải lại trang."));
   }, [role]);
 
@@ -194,24 +180,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* SYSTEM STATUS */}
-      <section className="flex flex-wrap items-center gap-2 rounded-xl bg-surface px-5 py-4 shadow-sm ring-1 ring-border">
-        <span className="mr-2 text-sm font-bold text-navy">Trạng thái hệ thống</span>
-        {health ? (
-          <>
-            <StatusPill label="Cơ sở dữ liệu" ok={health.database} />
-            <StatusPill label={`pgvector ${health.pgvector ?? ""}`.trim()} ok={!!health.pgvector} />
-            <StatusPill label={`Gemini${health.gemini_model ? ` · ${health.gemini_model}` : ""}`} ok={health.gemini_configured} />
-            <StatusPill
-              label={health.langfuse_auth === "ok" ? "Langfuse đang ghi trace" : health.langfuse_configured ? "Langfuse: khóa chưa hợp lệ" : "Langfuse không bật"}
-              ok={health.langfuse_auth === "ok"}
-              optional={!health.langfuse_configured}
-            />
-          </>
-        ) : !error ? (
-          <span className="text-sm text-muted">Đang kiểm tra…</span>
-        ) : null}
-      </section>
     </div>
   );
 }

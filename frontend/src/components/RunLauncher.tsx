@@ -65,7 +65,7 @@ export function RunLauncher({ jobId, rubrics }: { jobId: number; rubrics: Rubric
           Cần một rubric <b>đã được Hiring Manager phê duyệt và khóa</b> trước khi sàng lọc CV.
         </Hint>
       ) : role !== "hr" ? (
-        <Hint>Chỉ HR tải CV và bắt đầu sàng lọc. Hiring Manager xem kết quả ở danh sách lượt bên dưới.</Hint>
+        <Hint>Chỉ HR tải CV và bắt đầu sàng lọc.</Hint>
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-3 text-sm">

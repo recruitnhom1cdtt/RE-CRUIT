@@ -57,10 +57,6 @@ export function DecisionPanel({ runId, candidateId }: { runId: string; candidate
 
   return (
     <Card title="Quyết định của con người">
-      <Hint>
-        HR và Hiring Manager tự quyết định. Hệ thống không tự đưa ứng viên vào hay loại khỏi danh sách; điểm số và cờ Must-have chỉ là thông
-        tin tham khảo.
-      </Hint>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted">Hiện tại:</span>
         <DecisionBadge decision={decision} />

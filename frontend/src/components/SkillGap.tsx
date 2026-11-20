@@ -52,10 +52,7 @@ export function SkillGap({ assessments, score }: { assessments: Assessment[]; sc
             ? "các tiêu chí bắt buộc đều có bằng chứng; dùng câu hỏi phỏng vấn để làm rõ các mục “cần xác minh”."
             : "CV có bằng chứng cho mọi tiêu chí; phỏng vấn tập trung kiểm tra độ sâu và tính xác thực."}
       </div>
-      <Hint>
-        “Chưa thấy trong CV” không có nghĩa là ứng viên không có năng lực đó, chỉ là CV chưa thể hiện. Bảng này tổng hợp tự động từ kết quả
-        từng tiêu chí, không phải đánh giá mới của AI.
-      </Hint>
+      <Hint>“Chưa thấy trong CV” chỉ nghĩa là CV chưa thể hiện, không khẳng định ứng viên thiếu năng lực đó.</Hint>
     </Card>
   );
 }

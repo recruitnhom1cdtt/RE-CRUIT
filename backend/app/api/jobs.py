@@ -218,3 +218,16 @@ def delete_job(job_id: int, db: DB, role: Annotated[Role, Depends(require_role(R
     from app.services import deletion
 
     return deletion.delete_job(db, job_id, role)
+
+
+@router.get("/{job_id}/analytics")
+def job_analytics(job_id: int, db: DB, role: Annotated[Role, Depends(current_role)], rubric_id: int | None = None):
+    """Statistics over every scored candidate of one rubric version (score distribution, coverage per
+    criterion, competency averages) plus per-candidate data for a free-choice radar. Names are shown
+    to both roles (decision 19/11/2026); access is audited."""
+    from app.services import analytics
+
+    data = analytics.job_analytics(db, job_id, rubric_id)
+    db.add(AuditEvent(actor_role=role.value, action="pii_mapping_viewed", entity_type="job", entity_id=str(job_id)))
+    db.commit()
+    return data

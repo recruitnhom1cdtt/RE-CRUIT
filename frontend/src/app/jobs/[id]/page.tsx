@@ -5,11 +5,11 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { VStack } from "@astryxdesign/core/VStack";
-import { Comparison } from "@/components/Comparison";
+import { PositionAnalytics } from "@/components/PositionAnalytics";
 import { RunLauncher } from "@/components/RunLauncher";
 import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { cleanFilename, useIdentities } from "@/lib/identity";
+import { cleanFilename } from "@/lib/identity";
 import { useRole } from "@/lib/role";
 import { DecisionBadge } from "@/components/DecisionPanel";
 import {
@@ -292,7 +292,7 @@ export default function PositionPage() {
                 </label>
                 <label className="flex items-center gap-1.5 text-sm">
                   <input type="checkbox" checked={groupSame} onChange={(e) => setGroupSame(e.target.checked)} />
-                  Gộp CV được chấm nhiều lần (chỉ hiện lần mới nhất)
+                  Gộp CV chấm nhiều lần
                 </label>
                 <label className="flex items-center gap-1.5 text-sm">
                   Quyết định:
@@ -341,7 +341,7 @@ export default function PositionPage() {
                             {c.parse_status !== "parsed" ? ` · ${PARSE_STATUS_LABEL[c.parse_status]}` : ""}
                             {c.screening_error ? ` · chưa chấm được` : ""}
                             {groupSame && timesScreened[c.file_sha256] > 1 ? (
-                              <span className="text-amber-700 dark:text-amber-400"> · đã chấm {timesScreened[c.file_sha256]} lần (bỏ gộp để xem hết)</span>
+                              <span className="text-amber-700 dark:text-amber-400"> · chấm {timesScreened[c.file_sha256]} lần</span>
                             ) : null}
                           </div>
                         </td>
@@ -374,16 +374,12 @@ export default function PositionPage() {
                   </tbody>
                 </table>
               </div>
-              <Hint>
-                Điểm chỉ so sánh được giữa các ứng viên chấm theo <b>cùng một phiên bản rubric</b>. Shortlist và biểu đồ Radar ở ngay bên dưới; bấm “Lượt #…” để xem toàn bộ
-                lượt đó.
-              </Hint>
             </>
           )}
         </Card>
       ) : null}
 
-      {tab === "ung-vien" && cands ? <RunComparisonPicker cands={cands} /> : null}
+      {tab === "ung-vien" && cands?.length ? <PositionAnalytics jobId={job.id} /> : null}
 
       {tab === "rubric" ? (
         <Card title="Rubric (bộ tiêu chí chấm)" actions={analyzeAction}>
@@ -413,46 +409,6 @@ export default function PositionPage() {
           <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{job.raw_text}</pre>
         </Card>
       ) : null}
-    </VStack>
-  );
-}
-
-/** Radar + shortlist for one screening run of this position (latest by default), so they can be found again later. */
-function RunComparisonPicker({ cands }: { cands: JobCandidate[] }) {
-  const runIds = useMemo(
-    () => [...new Set(cands.filter((c) => c.total_score !== null).map((c) => c.run_id))].sort((a, b) => b - a),
-    [cands],
-  );
-  const [runId, setRunId] = useState<number | null>(null);
-  const current = runId ?? runIds[0] ?? null;
-  const ids = useIdentities(current);
-  if (current === null) return null;
-  return (
-    <VStack gap={4}>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="brand-dash" aria-hidden />
-        <h2 className="text-xl font-bold text-navy">So sánh ứng viên và biểu đồ Radar</h2>
-        {runIds.length > 1 ? (
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted">Lượt sàng lọc:</span>
-            <select
-              value={current}
-              onChange={(e) => setRunId(Number(e.target.value))}
-              className="rounded-md border border-border bg-surface px-2 py-1"
-              aria-label="Chọn lượt sàng lọc để so sánh"
-            >
-              {runIds.map((r) => (
-                <option key={r} value={r}>
-                  Lượt #{r}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <span className="text-sm text-muted">Lượt #{current}</span>
-        )}
-      </div>
-      <Comparison key={current} runId={current} identities={ids} />
     </VStack>
   );
 }
