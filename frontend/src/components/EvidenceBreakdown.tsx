@@ -90,7 +90,7 @@ export function ScoreSummary({ score, groups, assessments }: { score: CandidateS
           ))}
         </tbody>
       </table>
-      <p className="text-xs text-muted">Điểm do hệ thống tính theo công thức cố định và rubric đã khóa, không do AI tự chấm.</p>
+
     </div>
   );
 }

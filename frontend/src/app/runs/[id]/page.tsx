@@ -182,9 +182,7 @@ export default function RunPage() {
                     <TableHeaderCell>Cờ Must-have</TableHeaderCell>
                     <TableHeaderCell>Câu hỏi PV</TableHeaderCell>
                     <TableHeaderCell>Quyết định</TableHeaderCell>
-                    <TableHeaderCell>Trạng thái đọc CV</TableHeaderCell>
-                    <TableHeaderCell>Cảnh báo</TableHeaderCell>
-                    <TableHeaderCell>Số trang</TableHeaderCell>
+                    <TableHeaderCell>Ghi chú</TableHeaderCell>
                     {role === "hr" && !busy ? <TableHeaderCell> </TableHeaderCell> : null}
                   </TableRow>
                 </TableHeader>
@@ -200,11 +198,7 @@ export default function RunPage() {
                           ) : (
                             <span className="font-medium">{candidateLabel(ids[c.candidate_id], c.candidate_id)}</span>
                           )}
-                          <Text type="supporting" size="xsm">
-                            <span className="font-mono">{c.candidate_id}</span>
-                            {ids[c.candidate_id]?.original_filename ? ` · ${cleanFilename(ids[c.candidate_id]?.original_filename)}` : ""}
-                            {role === "hr" && ids[c.candidate_id]?.email ? ` · ${ids[c.candidate_id]?.email}` : ""}
-                          </Text>
+                          <span className="font-mono text-xs text-muted">{c.candidate_id}</span>
                         </VStack>
                       </TableCell>
                       <TableCell>
@@ -245,27 +239,17 @@ export default function RunPage() {
                         <DecisionBadge decision={decisions[c.candidate_id]} />
                       </TableCell>
                       <TableCell>
-                        <VStack gap={0.5} hAlign="start">
-                          <Badge variant={PARSE_BADGE[c.parse_status]} label={PARSE_STATUS_LABEL[c.parse_status]} />
-                          {c.parse_error && c.parse_status !== "parsed" ? (
-                            <Text type="supporting" size="xsm">{PARSE_ERROR_LABEL[c.parse_error] ?? c.parse_error}</Text>
-                          ) : null}
-                          {c.parse_status !== "parsed" ? <Text type="supporting" size="xsm">Không đưa vào chấm điểm.</Text> : null}
-                        </VStack>
-                      </TableCell>
-                      <TableCell>
-                        {c.parse_warnings.length ? (
-                          <HStack gap={1} wrap="wrap">
-                            {c.parse_warnings.map((w) => (
-                              <Badge key={w} variant="warning" label={WARNING_LABEL[w] ?? w} />
-                            ))}
-                          </HStack>
+                        {c.parse_status !== "parsed" ? (
+                          <span title={PARSE_ERROR_LABEL[c.parse_error ?? ""] ?? c.parse_error ?? ""}>
+                            <Badge variant={PARSE_BADGE[c.parse_status]} label={PARSE_STATUS_LABEL[c.parse_status]} />
+                          </span>
+                        ) : c.parse_warnings.length ? (
+                          <span title={c.parse_warnings.map((w) => WARNING_LABEL[w] ?? w).join(" · ")}>
+                            <Badge variant="warning" label="⚠ Cần xem" />
+                          </span>
                         ) : (
                           <Text type="supporting">—</Text>
                         )}
-                      </TableCell>
-                      <TableCell>
-                        <Text hasTabularNumbers>{c.page_count ?? "—"}</Text>
                       </TableCell>
                       {role === "hr" && !busy ? (
                         <TableCell>

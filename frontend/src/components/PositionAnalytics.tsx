@@ -10,7 +10,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
-  CartesianGrid,
+  Cell,
+  LabelList,
   Legend,
   PolarAngleAxis,
   PolarGrid,
@@ -23,11 +24,11 @@ import {
   YAxis,
 } from "recharts";
 import { DecisionBadge } from "@/components/DecisionPanel";
-import { Card, ErrorText, Hint, Loading, inputClass } from "@/components/ui";
+import { Card, ErrorText, Loading, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { cleanFilename } from "@/lib/identity";
 import { useRole } from "@/lib/role";
-import { REQ_STATUS_LABEL, type Decision, type RequirementStatus } from "@/lib/types";
+import type { Decision, RequirementStatus } from "@/lib/types";
 
 type AnalyticsCandidate = {
   candidate_id: string;
@@ -61,13 +62,10 @@ type Analytics = {
 };
 
 const MAX_PICK = 3;
-const SERIES = ["#2563eb", "#d97706", "#059669"];
-const STATUS_COLOR: Record<RequirementStatus, string> = {
-  supported: "#16a34a",
-  partial: "#f59e0b",
-  insufficient_information: "#94a3b8",
-  missing: "#ef4444",
-};
+const SERIES = ["#0b2a8f", "#f7941d", "#0d9488"];
+const NAVY = "#0b2a8f";
+const NAVY_LIGHT = "#9db4ec";
+const ORANGE = "#f7941d";
 const STATUS_ORDER: RequirementStatus[] = ["supported", "partial", "insufficient_information", "missing"];
 const BINS = ["0–20", "20–40", "40–60", "60–80", "80–100"];
 
@@ -76,8 +74,8 @@ const label = (c: AnalyticsCandidate) => c.full_name || cleanFilename(c.original
 function Stat({ value, caption }: { value: string; caption: string }) {
   return (
     <div className="rounded-xl bg-surface px-4 py-3 ring-1 ring-border">
-      <p className="text-2xl font-extrabold text-navy tabular-nums">{value}</p>
-      <p className="text-xs text-muted">{caption}</p>
+      <p className="text-3xl font-extrabold text-navy tabular-nums">{value}</p>
+      <p className="text-sm text-muted">{caption}</p>
     </div>
   );
 }
@@ -113,12 +111,15 @@ export function PositionAnalytics({ jobId }: { jobId: number }) {
 
   const coverage = useMemo(
     () =>
-      (data?.coverage ?? []).map((r) => {
-        const total = STATUS_ORDER.reduce((n, s) => n + (r.counts[s] ?? 0), 0) || 1;
-        const row: Record<string, string | number> = { name: `${r.criterion_id} ${r.name}` };
-        STATUS_ORDER.forEach((s) => (row[s] = Math.round(((r.counts[s] ?? 0) * 100) / total)));
-        return row;
-      }),
+      (data?.coverage ?? [])
+        .map((r) => {
+          const total = STATUS_ORDER.reduce((n, s) => n + (r.counts[s] ?? 0), 0) || 1;
+          const full = Math.round(((r.counts.supported ?? 0) * 100) / total);
+          const part = Math.round(((r.counts.partial ?? 0) * 100) / total);
+          const short = r.name.length > 26 ? r.name.slice(0, 25) + "…" : r.name;
+          return { name: short, full: r.name, "Đáp ứng": full, "Một phần": part, total: full + part };
+        })
+        .sort((a, b) => a.total - b.total),
     [data],
   );
 
@@ -172,45 +173,51 @@ export function PositionAnalytics({ jobId }: { jobId: number }) {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat value={String(s.count)} caption="ứng viên đã chấm" />
         <Stat value={s.mean?.toFixed(1) ?? "–"} caption="điểm trung bình" />
-        <Stat value={s.median?.toFixed(1) ?? "–"} caption="điểm trung vị" />
-        <Stat value={s.max?.toFixed(1) ?? "–"} caption="điểm cao nhất" />
         <Stat value={String(s.with_must_have_flags)} caption="có cờ Must-have" />
         <Stat value={String(s.decisions.interview ?? 0)} caption="đã mời phỏng vấn" />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
         <Card title="Phân bố điểm">
-          <div className="h-64">
+          <div className="h-72">
             <ResponsiveContainer>
-              <BarChart data={histogram} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="bin" tick={{ fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar dataKey="Số ứng viên" fill="#2563eb" radius={[6, 6, 0, 0]} />
+              <BarChart data={histogram} margin={{ top: 24, right: 4, left: 4, bottom: 0 }}>
+                <XAxis dataKey="bin" tickLine={false} axisLine={{ stroke: "#e3e8f2" }} tick={{ fontSize: 13, fill: "#5b6785" }} />
+                <YAxis hide allowDecimals={false} />
+                <Tooltip cursor={{ fill: "#eef2f9" }} />
+                <Bar dataKey="Số ứng viên" radius={[8, 8, 0, 0]} maxBarSize={56}>
+                  {histogram.map((h, i) => (
+                    <Cell key={h.bin} fill={i >= 3 ? NAVY : NAVY_LIGHT} />
+                  ))}
+                  <LabelList dataKey="Số ứng viên" position="top" style={{ fontSize: 14, fontWeight: 700, fill: NAVY }} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        <Card title="Mức đáp ứng theo tiêu chí (% ứng viên)">
-          <div style={{ height: Math.max(220, coverage.length * 34 + 60) }}>
+        <Card title="Tỷ lệ ứng viên đáp ứng từng tiêu chí">
+          <div style={{ height: Math.max(240, coverage.length * 30 + 40) }}>
             <ResponsiveContainer>
-              <BarChart data={coverage} layout="vertical" margin={{ top: 0, right: 8, left: 8, bottom: 0 }}>
-                <XAxis type="number" domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={170} tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(v) => `${v}%`} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                {STATUS_ORDER.map((st) => (
-                  <Bar key={st} dataKey={st} name={REQ_STATUS_LABEL[st]} stackId="a" fill={STATUS_COLOR[st]} />
-                ))}
+              <BarChart data={coverage} layout="vertical" margin={{ top: 0, right: 36, left: 0, bottom: 0 }} barCategoryGap={6}>
+                <XAxis type="number" domain={[0, 100]} hide />
+                <YAxis type="category" dataKey="name" width={190} tickLine={false} axisLine={false} tick={{ fontSize: 13, fill: "#0d1b4c" }} />
+                <Tooltip cursor={{ fill: "#eef2f9" }} formatter={(v) => `${v}%`} labelFormatter={(_, p) => p?.[0]?.payload?.full ?? ""} />
+                <Bar dataKey="Đáp ứng" stackId="a" fill={NAVY} />
+                <Bar dataKey="Một phần" stackId="a" fill={ORANGE} radius={[0, 6, 6, 0]}>
+                  <LabelList dataKey="total" position="right" formatter={(v) => `${v}%`} style={{ fontSize: 12, fontWeight: 700, fill: "#5b6785" }} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <Hint>Tiêu chí có nhiều ô đỏ, xám là điểm yếu chung của nguồn ứng viên, nên hỏi kỹ khi phỏng vấn.</Hint>
+          <div className="flex gap-4 text-sm text-muted">
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: NAVY }} />Đáp ứng</span>
+            <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: ORANGE }} />Một phần</span>
+            <span>Tiêu chí yếu nhất ở trên cùng</span>
+          </div>
         </Card>
       </div>
 
@@ -229,7 +236,7 @@ export function PositionAnalytics({ jobId }: { jobId: number }) {
                 const on = picked.includes(c.candidate_id);
                 const idx = picked.indexOf(c.candidate_id);
                 return (
-                  <li key={c.candidate_id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <li key={c.candidate_id} className="flex items-center gap-2 px-3 py-2.5 text-[15px]">
                     <input
                       type="checkbox"
                       checked={on}
@@ -254,11 +261,11 @@ export function PositionAnalytics({ jobId }: { jobId: number }) {
               <ResponsiveContainer>
                 <RadarChart data={radar} outerRadius="62%">
                   <PolarGrid />
-                  <PolarAngleAxis dataKey="axis" tick={{ fontSize: 11 }} />
-                  <PolarRadiusAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
-                  <Radar name="Trung bình vị trí" dataKey="avg" stroke="#64748b" strokeDasharray="4 4" fill="#64748b" fillOpacity={0.08} />
+                  <PolarAngleAxis dataKey="axis" tick={{ fontSize: 12, fill: "#0d1b4c" }} />
+                  <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+                  <Radar name="Trung bình vị trí" dataKey="avg" stroke="#94a3b8" strokeWidth={2} strokeDasharray="5 4" fill="none" />
                   {picked.map((id, i) => (
-                    <Radar key={id} name={byId[id] ? label(byId[id]) : id} dataKey={id} stroke={SERIES[i]} fill={SERIES[i]} fillOpacity={0.15} />
+                    <Radar key={id} name={byId[id] ? label(byId[id]) : id} dataKey={id} stroke={SERIES[i]} strokeWidth={2.5} fill={SERIES[i]} fillOpacity={0.12} />
                   ))}
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Tooltip />
@@ -266,7 +273,7 @@ export function PositionAnalytics({ jobId }: { jobId: number }) {
               </ResponsiveContainer>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="w-full text-sm">
                 <thead className="text-left text-muted">
                   <tr>
                     <th className="py-1 pr-2">Nhóm năng lực</th>

@@ -67,8 +67,6 @@ export default function CandidatePage() {
               {ids[cid]?.original_filename ? ` · ${cleanFilename(ids[cid]?.original_filename)}` : ""}
               {ids[cid]?.email ? ` · ${ids[cid]?.email}` : ""}
               {ids[cid]?.phone ? ` · ${ids[cid]?.phone}` : ""}
-              <br />
-              Phần “Văn bản CV” bên dưới là bản đã ẩn danh, đúng như dữ liệu AI được phép thấy khi đánh giá.
             </>
           }
         />

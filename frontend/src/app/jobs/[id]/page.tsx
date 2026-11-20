@@ -312,16 +312,14 @@ export default function PositionPage() {
                 </label>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-[15px]">
                   <thead className="text-left text-muted">
                     <tr>
                       <th className="py-2 pr-3">Ứng viên</th>
                       <th className="py-2 pr-3 text-right">Điểm</th>
                       <th className="py-2 pr-3">Cờ Must-have</th>
                       <th className="py-2 pr-3">Quyết định</th>
-                      <th className="py-2 pr-3">Rubric</th>
                       <th className="py-2 pr-3">Lượt sàng lọc</th>
-                      <th className="py-2">Ngày</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -337,7 +335,6 @@ export default function PositionPage() {
                           )}
                           <div className="text-xs text-muted">
                             <span className="font-mono">{c.candidate_id}</span>
-                            {c.original_filename ? ` · ${cleanFilename(c.original_filename)}` : ""}
                             {c.parse_status !== "parsed" ? ` · ${PARSE_STATUS_LABEL[c.parse_status]}` : ""}
                             {c.screening_error ? ` · chưa chấm được` : ""}
                             {groupSame && timesScreened[c.file_sha256] > 1 ? (
@@ -359,16 +356,10 @@ export default function PositionPage() {
                           <DecisionBadge decision={c.decision} />
                         </td>
                         <td className="py-2 pr-3">
-                          <Link href={`/rubrics/${c.rubric_id}`} className="hover:underline">
-                            Phiên bản {c.rubric_version}
-                          </Link>
-                        </td>
-                        <td className="py-2 pr-3">
                           <Link href={`/runs/${c.run_id}`} className="text-accent hover:underline">
                             Lượt #{c.run_id}
                           </Link>
                         </td>
-                        <td className="py-2 text-muted">{new Date(c.created_at).toLocaleDateString("vi-VN")}</td>
                       </tr>
                     ))}
                   </tbody>

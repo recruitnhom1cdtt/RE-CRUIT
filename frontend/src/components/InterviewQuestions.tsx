@@ -85,36 +85,33 @@ export function InterviewQuestions({ runId, candidateId, assessments }: { runId:
           </div>
         ) : null}
         {data && data.questions.length ? (
-          <ol className="list-decimal space-y-3 pl-5 text-sm">
+          <ol className="space-y-3">
             {data.questions.map((q, i) => (
-              <li key={i}>
-                <p>
+              <li key={i} className="rounded-xl bg-surface p-4 ring-1 ring-border">
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-navy text-sm font-bold text-white">{i + 1}</span>
                   <span
-                    className={`mr-2 inline-block rounded px-1.5 py-0.5 align-middle text-[11px] font-semibold ${
-                      isDeepen(q.criterion_id) ? "bg-navy/10 text-navy" : "bg-orange/15 text-orange"
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      isDeepen(q.criterion_id) ? "bg-navy/10 text-navy" : "bg-orange/15 text-[#b45f06]"
                     }`}
+                    title={isDeepen(q.criterion_id) ? "Kiểm chứng điều CV đã nêu" : "Tiêu chí CV chưa thể hiện đủ"}
                   >
                     {isDeepen(q.criterion_id) ? "Đào sâu" : "Xác minh"}
                   </span>
-                  {q.question}
-                </p>
+                  <span className="text-muted" title={q.purpose || undefined}>
+                    {q.criterion_id} · {names[q.criterion_id] ?? ""}
+                  </span>
+                </div>
+                <p className="text-base font-medium leading-relaxed text-foreground">{q.question}</p>
                 {q.look_for ? (
-                  <p className="mt-1 rounded-md bg-green-50 px-2 py-1 text-xs text-green-900 dark:bg-green-950/40 dark:text-green-200">
-                    <b>Dấu hiệu câu trả lời tốt:</b> {q.look_for}
+                  <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm leading-relaxed text-emerald-900">
+                    <b>Câu trả lời tốt:</b> {q.look_for}
                   </p>
                 ) : null}
-                <p className="mt-1 text-xs text-muted">
-                  {isDeepen(q.criterion_id) ? "Đào sâu" : "Để xác minh"} {q.criterion_id} {names[q.criterion_id] ?? ""}
-                  {q.purpose ? `. Mục đích: ${q.purpose}` : ""}
-                  {q.question_bank_ref ? ` · Tham chiếu ngân hàng câu hỏi: ${q.question_bank_ref}` : ""}
-                </p>
               </li>
             ))}
           </ol>
         ) : null}
-        <p className="text-xs text-muted">
-          “Xác minh”: tiêu chí CV chưa thể hiện đủ. “Đào sâu”: kiểm chứng điều CV đã nêu.
-        </p>
         {data && data.rejected.length ? (
           <div>
             <button type="button" className="text-xs text-accent hover:underline" onClick={() => setShowRejected(!showRejected)}>

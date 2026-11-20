@@ -122,11 +122,10 @@ export default function Home() {
               <p className="text-2xl font-extrabold text-navy sm:text-3xl">
                 {s.value}
               </p>
-              <p className="mt-0.5 text-xs leading-snug text-muted">{s.label}</p>
+              <p className="mt-1 text-sm leading-snug text-muted">{s.label}</p>
             </div>
           ))}
         </div>
-        <p className="mt-2 text-center text-[11px] text-muted">Số liệu trên bộ benchmark 21 ca của nhóm (mô hình gemini-3.5-flash-lite).</p>
       </section>
 
       <ErrorText message={error} />
