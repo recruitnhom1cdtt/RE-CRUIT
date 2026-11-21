@@ -12,7 +12,7 @@
     "generated_at": "2026-11-18 08:22",
     "label_provenance": {
       "B06": {
-        "source": "claude_prelabel_human_reviewed",
+        "source": "ai_prelabel_human_reviewed",
         "changes": {
           "criteria": 11,
           "status_changed": 0,
@@ -20,7 +20,7 @@
         }
       },
       "B04": {
-        "source": "claude_prelabel_human_reviewed",
+        "source": "ai_prelabel_human_reviewed",
         "changes": {
           "criteria": 11,
           "status_changed": 0,
@@ -28,7 +28,7 @@
         }
       },
       "B05": {
-        "source": "claude_prelabel_human_reviewed",
+        "source": "ai_prelabel_human_reviewed",
         "changes": {
           "criteria": 11,
           "status_changed": 1,

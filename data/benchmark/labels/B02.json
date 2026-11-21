@@ -80,7 +80,7 @@
       "notes": ""
     }
   ],
-  "label_source": "claude_prelabel_human_reviewed",
+  "label_source": "ai_prelabel_human_reviewed",
   "second_reviewer": "Bách",
   "prelabel_changes": {
     "criteria": 9,

@@ -8,9 +8,9 @@
   - Để toàn bộ 21 ca dùng cùng một mô hình, cả 21 ca đều được chấm lại bằng bản nhẹ.
 - **Các lượt chạy:** #8 (JD_002), #9 (JD_003), #10 (JD_004), #11 (JD_005), #12 (JD_006). Báo cáo chi tiết từng lượt nằm ở `20261118-0822_run8.md` … `run12.md`.
 - **Nhãn:**
-  - Claude gợi ý trước. Mỗi ca có 2 thành viên duyệt và sửa.
+  - Một mô hình AI khác (không phải Gemini) gợi ý trước. Mỗi ca có 2 thành viên duyệt và sửa.
   - Người duyệt đã đổi 5/220 trạng thái (2,3%) so với gợi ý.
-  - Mô hình gợi ý nhãn (Claude) khác mô hình chấm CV (Gemini).
+  - Mô hình gợi ý nhãn khác mô hình chấm CV (Gemini).
 
 ## Kết quả chính
 
@@ -107,7 +107,7 @@ Thứ tự xếp hạng đúng với cảm nhận của người làm tuyển d�
 ## Giới hạn (phải nói khi trình bày)
 
 1. **Mẫu nhỏ:** 21 ca, 5 JD. Đây là số liệu để phân tích lỗi, không phải độ chính xác tổng quát.
-2. **Nhãn không hoàn toàn độc lập:** Claude gợi ý trước, người duyệt chỉ đổi 2,3% trạng thái. Mức đồng thuận có thể cao hơn so với khi người gán nhãn độc lập từ đầu.
+2. **Nhãn không hoàn toàn độc lập:** Một mô hình AI khác (không phải Gemini) gợi ý trước, người duyệt chỉ đổi 2,3% trạng thái. Mức đồng thuận có thể cao hơn so với khi người gán nhãn độc lập từ đầu.
 3. **Mô hình bản nhẹ:** dùng `gemini-3.5-flash-lite` vì bản chuẩn bị quá tải. Kết quả với bản chuẩn có thể khác.
 4. **Lần chạy thử với bản chuẩn trước đó (lượt #3, #4):**
    - Trên B01 và B02, bản chuẩn khớp nhãn 16/18 tiêu chí.

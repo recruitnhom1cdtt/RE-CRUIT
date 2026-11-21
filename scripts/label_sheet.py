@@ -2,11 +2,11 @@
 
   export  – build an Excel workbook from the empty templates in data/benchmark/labels/ (made by
             make_label_templates.py from LOCKED rubrics) so non-technical reviewers can label in Excel.
-            With --prefill, cells are pre-filled from a Claude pre-label file (team decision 16/11/2026)
+            With --prefill, cells are pre-filled from an AI pre-label file (team decision 16/11/2026)
             for humans to review/correct; every pre-filled quote is checked against the CV first.
   import  – read the filled workbook, validate it, and write labels/Bxx.json (or Bxx.reviewer2.json).
             Nothing is written for a case that has errors. For a pre-filled workbook each label records
-            label_source = "claude_prelabel_human_reviewed" and how many cells the reviewer changed,
+            label_source = "ai_prelabel_human_reviewed" and how many cells the reviewer changed,
             and the case must be ticked as reviewed.
 
 Usage:
@@ -133,7 +133,7 @@ def export(out: Path, prefill: Path | None = None) -> None:
         ("   • Trích dẫn 1–3: COPY NGUYÊN VĂN từ sheet 'Văn bản CV' (không gõ lại, không sửa chữ). Để trống nếu missing.", False),
         ("   • Ghi chú: lý do ngắn, nhất là khi phân vân.", False),
         ("4. Phải điền HẾT các tiêu chí của một ca. Ca điền dở sẽ bị báo lỗi khi nhập.", False),
-        ("5. Lưu file, gửi cho người phụ trách. Claude sẽ kiểm tra (trích dẫn có thật trong CV không, có ô trống không) rồi nhập vào hệ thống.", False),
+        ("5. Lưu file, gửi cho người phụ trách. Người phụ trách sẽ kiểm tra (trích dẫn có thật trong CV không, có ô trống không) rồi nhập vào hệ thống.", False),
         ("", False),
         ("ĐỊNH NGHĨA TRẠNG THÁI", True),
         ("supported – Có bằng chứng cụ thể cho thấy ứng viên ĐÃ làm/đã có, đáp ứng đầy đủ mô tả 'supported'.", False),
@@ -149,9 +149,9 @@ def export(out: Path, prefill: Path | None = None) -> None:
     ]
     if pre:
         guide[1:3] = [
-            ("FILE NÀY ĐÃ ĐƯỢC CLAUDE ĐIỀN GỢI Ý SẴN (quyết định của nhóm 16/11/2026). Việc của bạn là KIỂM TRA và SỬA.", True),
-            ("Đọc CV gốc, đối chiếu từng dòng; sai thì sửa thẳng vào ô vàng. Ô có ghi chú 'Cân nhắc…' là chỗ Claude phân vân – xem kỹ.", False),
-            ("Không đồng ý dễ dãi: báo cáo eval sẽ ghi rõ nhãn là 'Claude gợi ý, người duyệt' và đếm số ô bạn đã sửa.", False),
+            ("FILE NÀY ĐÃ ĐƯỢC AI ĐIỀN GỢI Ý SẴN (quyết định của nhóm 16/11/2026). Việc của bạn là KIỂM TRA và SỬA.", True),
+            ("Đọc CV gốc, đối chiếu từng dòng; sai thì sửa thẳng vào ô vàng. Ô có ghi chú 'Cân nhắc…' là chỗ AI phân vân – xem kỹ.", False),
+            ("Không đồng ý dễ dãi: báo cáo eval sẽ ghi rõ nhãn là 'AI gợi ý, người duyệt' và đếm số ô bạn đã sửa.", False),
             ("Duyệt xong một ca thì đánh 'x' vào cột 'Đã duyệt xong' ở sheet 'Phân công' (bắt buộc).", False),
         ]
     for i, (text, bold) in enumerate(guide, 1):
@@ -228,7 +228,7 @@ def export(out: Path, prefill: Path | None = None) -> None:
     wb.active = 0
     out.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out)
-    extra = " (đã điền sẵn gợi ý của Claude, mọi trích dẫn đã kiểm tra khớp CV)" if pre else ""
+    extra = " (đã điền sẵn gợi ý của AI, mọi trích dẫn đã kiểm tra khớp CV)" if pre else ""
     print(f"Đã tạo {out}:{len(templates)} ca, {r - 2} dòng tiêu chí{extra}.")
 
 
@@ -245,7 +245,7 @@ def import_(xlsx: Path, reviewer2: bool, dry_run: bool, prelabels: Path | None =
     # Re-saving the file in another app (e.g. Google Sheets) can drop the marker; --prelabels restores it.
     if prelabels:
         pre = json.loads(prelabels.read_text(encoding="utf-8"))["cases"]
-        print("File có gợi ý sẵn của Claude: nhãn sẽ được ghi nguồn 'claude_prelabel_human_reviewed'.\n")
+        print("File có gợi ý sẵn của AI: nhãn sẽ được ghi nguồn 'ai_prelabel_human_reviewed'.\n")
     who = {}
     for row in wb["Phân công"].iter_rows(min_row=2, values_only=True):
         if row and row[0]:
@@ -314,7 +314,7 @@ def import_(xlsx: Path, reviewer2: bool, dry_run: bool, prelabels: Path | None =
         if pre and case_id in pre:
             st = sum(c["expected_status"] != pre[case_id][c["criterion_id"]][0] for c in out_criteria)
             qt = sum(c["expected_quotes"] != pre[case_id][c["criterion_id"]][1] for c in out_criteria)
-            label["label_source"] = "claude_prelabel_human_reviewed"
+            label["label_source"] = "ai_prelabel_human_reviewed"
             if not reviewer2 and who.get(case_id, {}).get("r2"):
                 label["second_reviewer"] = who[case_id]["r2"]  # reviewed together on the same sheet, not independent
             label["prelabel_changes"] = {"criteria": len(out_criteria), "status_changed": st, "quotes_changed": qt}
@@ -333,12 +333,12 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("export")
     e.add_argument("--out", type=Path, default=BENCH / "GAN_NHAN_BENCHMARK.xlsx")
-    e.add_argument("--prefill", type=Path, help="file gợi ý của Claude, vd data/benchmark/prelabels_claude.json")
+    e.add_argument("--prefill", type=Path, help="file gợi ý của AI, vd data/benchmark/prelabels_ai.json")
     i = sub.add_parser("import")
     i.add_argument("--xlsx", type=Path, required=True)
     i.add_argument("--reviewer2", action="store_true", help="ghi Bxx.reviewer2.json (người gán thứ hai)")
     i.add_argument("--dry-run", action="store_true")
-    i.add_argument("--prelabels", type=Path, help="file gợi ý của Claude, khi file Excel bị mất dấu 'đã điền sẵn'")
+    i.add_argument("--prelabels", type=Path, help="file gợi ý của AI, khi file Excel bị mất dấu 'đã điền sẵn'")
     a = ap.parse_args()
     if a.cmd == "export":
         export(a.out, a.prefill)

@@ -95,7 +95,7 @@
       "notes": "Chỉ là định hướng, không có khóa học."
     }
   ],
-  "label_source": "claude_prelabel_human_reviewed",
+  "label_source": "ai_prelabel_human_reviewed",
   "second_reviewer": "Minh Anh",
   "prelabel_changes": {
     "criteria": 10,

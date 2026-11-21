@@ -34,9 +34,7 @@ CV của nhóm đã được đổi tên theo mã ca (`benchmark/cvs/JD_00x/Bxx.
 ## 3. Thêm ca mới
 
 1. Đặt file vào `data/benchmark/cvs/<JD>/`. JD mới thì đặt vào `data/benchmark/jds/`.
-2. Gửi Claude câu này:
-
-   > Nhóm vừa thêm CV/JD benchmark mới. Kiểm tra (đọc được, PII giả, che tên đúng), đổi tên theo mã ca và thêm vào data/manifest.yaml.
+2. Kiểm tra file (đọc được, PII giả, che tên đúng), đổi tên theo mã ca và thêm vào `data/manifest.yaml`.
 
 **Không** đặt file vào `data/cv_samples/` hay `data/jd_samples/`: đó là dữ liệu gốc, không sửa.
 

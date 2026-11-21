@@ -12,7 +12,7 @@
     "generated_at": "2026-11-18 08:22",
     "label_provenance": {
       "B19": {
-        "source": "claude_prelabel_human_reviewed",
+        "source": "ai_prelabel_human_reviewed",
         "changes": {
           "criteria": 12,
           "status_changed": 0,
@@ -20,7 +20,7 @@
         }
       },
       "B17": {
-        "source": "claude_prelabel_human_reviewed",
+        "source": "ai_prelabel_human_reviewed",
         "changes": {
           "criteria": 12,
           "status_changed": 0,
@@ -28,7 +28,7 @@
         }
       },
       "B18": {
-        "source": "claude_prelabel_human_reviewed",
+        "source": "ai_prelabel_human_reviewed",
         "changes": {
           "criteria": 12,
           "status_changed": 0,
@@ -36,7 +36,7 @@
         }
       },
       "B20": {
-        "source": "claude_prelabel_human_reviewed",
+        "source": "ai_prelabel_human_reviewed",
         "changes": {
           "criteria": 12,
           "status_changed": 0,
@@ -44,7 +44,7 @@
         }
       },
       "B21": {
-        "source": "claude_prelabel_human_reviewed",
+        "source": "ai_prelabel_human_reviewed",
         "changes": {
           "criteria": 12,
           "status_changed": 0,

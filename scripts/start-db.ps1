@@ -11,7 +11,7 @@ if ($LASTEXITCODE -eq 0) { Write-Output "PostgreSQL is already running."; exit 0
 
 # Launch through WMI (Win32_Process.Create) instead of Start-Process: the server then does not belong
 # to the calling terminal's process tree, so it keeps running when that terminal (or the tool that ran
-# this script, e.g. Claude Code) closes. With Start-Process it was killed together with its parent.
+# this script, e.g. an IDE terminal) closes. With Start-Process it was killed together with its parent.
 $cmd = "`"$bin\pg_ctl.exe`" -D `"$data`" -l `"$log`" -o `"-p 5432 -c listen_addresses=localhost`" start"
 # ShowWindow = 0 keeps its console hidden: closing that console window would kill the server.
 $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }

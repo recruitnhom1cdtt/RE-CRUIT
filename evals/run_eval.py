@@ -119,7 +119,7 @@ def render_markdown(report: dict, meta: dict) -> str:
     if pre:
         n_crit = sum((v["changes"] or {}).get("criteria", 0) for v in pre.values())
         n_st = sum((v["changes"] or {}).get("status_changed", 0) for v in pre.values())
-        lines.append(f"- ⚠️ **Nguồn nhãn**: {len(pre)}/{len(prov)} ca có nhãn do Claude gợi ý trước, người duyệt sửa lại "
+        lines.append(f"- ⚠️ **Nguồn nhãn**: {len(pre)}/{len(prov)} ca có nhãn do một mô hình AI khác gợi ý trước, người duyệt sửa lại "
                      f"(quyết định của nhóm 16/11/2026). Người duyệt đã đổi {_pct(n_st, n_crit)} trạng thái so với gợi ý. "
                      "Người duyệt dễ đồng ý với gợi ý có sẵn, nên mức đồng thuận có thể cao hơn so với nhãn người gán độc lập.")
     lines += [
@@ -143,7 +143,7 @@ def render_markdown(report: dict, meta: dict) -> str:
         lines += [f"- {d['criterion_id']}: người `{d['expected']}` · hệ thống `{d['predicted']}`" for d in c["disagreements"]] or ["- Không có bất đồng."]
     lines += ["", "## Giới hạn", f"- Benchmark nhỏ ({report['n_cases']} ca). Không dùng benchmark để chỉnh prompt."]
     if pre:
-        lines.append("- Nhãn không hoàn toàn độc lập: Claude gợi ý trước, người duyệt sửa. Mô hình sàng lọc là Gemini, "
+        lines.append("- Nhãn không hoàn toàn độc lập: một mô hình AI khác (không phải Gemini) gợi ý trước, người duyệt sửa. Mô hình sàng lọc là Gemini, "
                      "khác với mô hình gợi ý nhãn.")
     return "\n".join(lines) + "\n"
 

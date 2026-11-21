@@ -21,7 +21,7 @@ Hướng dẫn dành cho **người rà soát** của nhóm. Nhãn trong thư m�
    Lệnh tạo `labels/B01.json` … cho các ca của JD đó. Nếu file đã tồn tại, lệnh không ghi đè.
 4. Rubric dùng để gán nhãn được cố định: file `rubrics/<JD>_rubric<ID>.json` sinh kèm. Nếu rubric thay đổi, **phải gán nhãn lại**.
 
-> **Quyết định của nhóm (16/11/2026):** để tiết kiệm thời gian, Claude (Claude Code, **không phải** Gemini – mô hình sàng lọc) điền gợi ý nhãn sẵn cho 21 ca trong `GAN_NHAN_BENCHMARK_GOI_Y.xlsx`. Gợi ý gốc được lưu ở `prelabels_claude.json`. Thành viên **kiểm tra và sửa**: đọc CV gốc, sửa mọi ô sai, rồi đánh dấu "Đã duyệt xong". Mỗi nhãn được ghi `label_source: claude_prelabel_human_reviewed` kèm số ô người duyệt đã sửa. Báo cáo eval tự ghi rõ điều này. Khi trình bày con số, **phải nói rõ** nhãn là "Claude gợi ý, người duyệt", không phải người gán độc lập.
+> **Quyết định của nhóm (16/11/2026):** để tiết kiệm thời gian, một mô hình AI khác (**không phải** Gemini – mô hình sàng lọc) điền gợi ý nhãn sẵn cho 21 ca. Gợi ý gốc được lưu ở `prelabels_ai.json`. Thành viên **kiểm tra và sửa**: đọc CV gốc, sửa mọi ô sai, rồi đánh dấu "Đã duyệt xong". Mỗi nhãn được ghi `label_source: ai_prelabel_human_reviewed` kèm số ô người duyệt đã sửa. Báo cáo eval tự ghi rõ điều này. Khi trình bày con số, **phải nói rõ** nhãn là "AI gợi ý, người duyệt", không phải người gán độc lập.
 
 ### Cách dễ nhất: gán nhãn bằng Excel
 

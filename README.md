@@ -80,10 +80,10 @@ data/
   edge_cases/                file lỗi/scan/2 cột/prompt injection để kiểm thử
   knowledge_base/            3 nguồn tri thức RAG (nhóm đã duyệt)
   benchmark/                 JD/CV benchmark (jds/, cvs/), rubric khóa (rubrics/), nhãn (labels/),
-                             gợi ý nhãn của Claude (prelabels_claude.json), hướng dẫn gán nhãn, file Excel gán nhãn
+                             gợi ý nhãn của AI (prelabels_ai.json), hướng dẫn gán nhãn
   manifest.yaml              phân chia demo / benchmark / edge case, phạm vi bài toán
 docs/                        đặc tả kỹ thuật, kế hoạch, phạm vi & đối chiếu đề bài, triển khai web,
-                             hướng dẫn cài đặt (Word), history/
+                             sơ đồ UML/BPMN dạng draw.io (diagrams/), history/
 evals/run_eval.py            so kết quả với nhãn người
 evals/self_consistency.py    đo độ ổn định khi chạy lặp
 evals/pii_audit.py           kiểm tra PII rò rỉ ngoài bảng danh tính
@@ -95,7 +95,7 @@ render.yaml                  cấu hình backend trên Render
 
 ## Chạy local trên Windows (không dùng Docker)
 
-Cách nhanh nhất: chạy `powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1` (tự cài Python, Node.js, PostgreSQL + pgvector, tạo `.env`, chạy migration). Hướng dẫn cho người không chuyên: `docs/HUONG_DAN_CAI_DAT_RE-CRUIT.docx` và [CLAUDE.md](CLAUDE.md).
+Cách nhanh nhất: chạy `powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1` (tự cài Python, Node.js, PostgreSQL + pgvector, tạo `.env`, chạy migration).
 
 Cài thủ công: cần Python 3.11, Node.js LTS, PostgreSQL 16 có `pgvector`, và Gemini API key.
 
@@ -147,7 +147,7 @@ cd backend
 
 - **197 test**, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini.
 - Các nhóm test: schema; đọc PDF/DOCX và edge case; ẩn danh PII; vòng đời rubric và phân quyền vai trò; ràng buộc DB; Evidence Validator; scoring (tính xác định); vòng đánh giá lại và hạ trạng thái; chống prompt injection; Output Guardrail và câu hỏi "Đào sâu"; so sánh và Radar; RAG; checkpointer; Langfuse (chỉ gửi trường cho phép); quyết định, chấm lại CV lỗi; xóa CV và xóa vị trí (rubric đã khóa vẫn không sửa được); thống kê vị trí; AI vòng phỏng vấn (trích dẫn bịa bị hạ, điểm gợi ý do Python tính, ghi chú được che PII, câu hỏi phân biệt đối xử bị chặn).
-- Eval trên benchmark: xem [data/benchmark/LABELING_GUIDE.md](data/benchmark/LABELING_GUIDE.md), rồi chạy `python evals/run_eval.py --run-id <id>`. Nhãn của 21 ca do Claude gợi ý trước và 2 thành viên duyệt mỗi ca; người duyệt đổi 5/220 trạng thái. Báo cáo eval ghi rõ nguồn nhãn này.
+- Eval trên benchmark: xem [data/benchmark/LABELING_GUIDE.md](data/benchmark/LABELING_GUIDE.md), rồi chạy `python evals/run_eval.py --run-id <id>`. Nhãn của 21 ca do một mô hình AI khác (không phải Gemini) gợi ý trước và 2 thành viên duyệt mỗi ca; người duyệt đổi 5/220 trạng thái. Báo cáo eval ghi rõ nguồn nhãn này.
 - Chấm benchmark không cần giao diện: `python scripts/run_screening.py --rubric-id <id> --no-structure --cv <file>...`.
 - Self-consistency (độ ổn định, không phải độ chính xác): `python evals/self_consistency.py --run-ids 12 13 14`, hoặc chạy lặp bằng `--execute` (tốn quota).
 - Kiểm tra PII và công bằng trên kết quả đã lưu (không gọi LLM): `python evals/pii_audit.py`. Lệnh trả mã lỗi 1 nếu có rò rỉ.
@@ -167,7 +167,7 @@ MVP **không có đăng nhập**. Vai trò (HR / Hiring Manager) được chọn
 - **Gói Gemini miễn phí giới hạn số lượt mỗi phút và mỗi ngày** (khoảng 20 lượt/model/ngày). Một CV cần khoảng 2–6 lượt gọi. Khi chạm giới hạn theo phút, hệ thống tự chờ rồi gọi lại; khi hết quota ngày, CV bị ghi lỗi và có thể **chấm lại** sau.
 - Không có OCR: CV dạng ảnh được gắn `needs_ocr` hoặc cảnh báo "CV quá ít nội dung".
 - Phát hiện bố cục nhiều cột và tên không có nhãn dùng heuristic; khi không chắc chắn, hệ thống gắn cờ `needs_review`.
-- Benchmark nhỏ (21 ca, 5 JD), nhãn không hoàn toàn độc lập (Claude gợi ý trước), chấm bằng `gemini-3.5-flash-lite`. Kết quả là phân tích lỗi, không phải độ chính xác tổng quát.
+- Benchmark nhỏ (21 ca, 5 JD), nhãn không hoàn toàn độc lập (AI gợi ý trước, người duyệt), chấm bằng `gemini-3.5-flash-lite`. Kết quả là phân tích lỗi, không phải độ chính xác tổng quát.
 - Mỗi JD được hiểu là một vị trí; JD gộp nhiều vị trí cần tách trước hoặc rà soát rubric kỹ.
 - Chưa có đăng nhập thật, sao lưu và chính sách tự động xóa dữ liệu theo thời hạn. Nút chấm lại CV lỗi cần file gốc còn trên máy chủ; bản web gói miễn phí có thể mất file khi Render khởi động lại.
 - PostgreSQL local chạy bằng tay; nếu DB tắt, chạy lại `scripts/start-db.ps1`.

@@ -24,14 +24,14 @@ Render và Vercel lấy code từ **GitHub**, nên code phải được đưa l�
 ## Các bước
 
 ### Bước 1 – Đưa code lên GitHub (trưởng nhóm)
-Claude hướng dẫn và chạy lệnh. Người có quyền ghi vào repo chỉ cần đăng nhập GitHub khi trình duyệt hiện ra. File `backend\.env` không bao giờ được đưa lên (đã có trong `.gitignore`).
+Người có quyền ghi vào repo đẩy code lên GitHub. File `backend\.env` không bao giờ được đưa lên (đã có trong `.gitignore`).
 
 ### Bước 2 – Tạo database trên Neon
 1. Vào https://neon.tech, bấm **Sign up**, chọn đăng nhập bằng Google hoặc GitHub.
 2. Tạo project: đặt tên `recruit`, chọn **Region: Asia Pacific (Singapore)**, PostgreSQL bản mới nhất, rồi bấm **Create**.
 3. Ở màn hình **Connection string**, bấm **Copy**. Chuỗi có dạng `postgresql://...neon.tech/neondb?sslmode=require`.
-4. Mở file `backend\.env.neon` mà Claude tạo sẵn bằng Notepad, dán chuỗi đó sau `DATABASE_URL=`, rồi lưu. File này không được đưa lên GitHub.
-5. Báo Claude. Claude sẽ tạo bảng (migration) và nạp tri thức RAG vào database này.
+4. Tạo file `backend\.env.neon` bằng Notepad, dán chuỗi đó sau `DATABASE_URL=`, rồi lưu. File này không được đưa lên GitHub.
+5. Chạy migration (`alembic upgrade head`) và nạp tri thức RAG (`scripts/ingest_knowledge.py`) vào database này.
 
 ### Bước 3 – Tạo backend trên Render
 1. Vào https://render.com, bấm **Get Started**, đăng nhập bằng **GitHub**, cho phép Render đọc repo của nhóm.
@@ -39,7 +39,7 @@ Claude hướng dẫn và chạy lệnh. Người có quyền ghi vào repo ch�
 3. Render hỏi các giá trị bí mật. Điền:
    - `DATABASE_URL`: chuỗi Neon ở Bước 2.
    - `GEMINI_API_KEY`: khóa Gemini dùng cho bản web.
-   - `ACCESS_PASSWORD`: mật khẩu dùng thử nhóm tự đặt, ví dụ ba từ ngẫu nhiên nối nhau.
+   - `ACCESS_PASSWORD`: mật khẩu dùng thử nhóm tự đặt (hiện tại: `nhom1cdtt`).
    - `CORS_ORIGINS`: tạm để `["http://localhost:3000"]`, Bước 5 sẽ sửa.
    - `LANGFUSE_*`: để trống nếu chưa có.
 4. Bấm **Apply**. Chờ build xong (5–10 phút). Copy địa chỉ dạng `https://recruit-backend-xxxx.onrender.com`.

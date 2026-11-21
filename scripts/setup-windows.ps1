@@ -138,4 +138,4 @@ $code = $LASTEXITCODE
 Pop-Location
 if ($code -ne 0) { throw "npm install loi." }
 
-Say "XONG. Viec con lai: dan GEMINI_API_KEY vao backend\.env, roi chay backend va frontend (xem CLAUDE.md)."
+Say "XONG. Viec con lai: dan GEMINI_API_KEY vao backend\.env, roi chay backend va frontend (xem README.md)."

@@ -116,7 +116,7 @@
       "notes": "Ghi chú: ứng viên quá cao cấp so với vị trí thực tập (lương 40–45 triệu)."
     }
   ],
-  "label_source": "claude_prelabel_human_reviewed",
+  "label_source": "ai_prelabel_human_reviewed",
   "second_reviewer": "Dương",
   "prelabel_changes": {
     "criteria": 12,

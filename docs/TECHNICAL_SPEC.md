@@ -383,9 +383,9 @@ Nhãn do **người** gán theo `data/benchmark/LABELING_GUIDE.md`; đầu ra AI
 ├── scripts/             setup-windows.ps1, start-db.ps1, run_screening.py, ingest_knowledge.py,
 │                        label_sheet.py, holdout_eval.py, make_*.py
 ├── docs/                TECHNICAL_SPEC.md, IMPLEMENTATION_PLAN.md, PHAM_VI_VA_DE_BAI.md,
-│                        TRIEN_KHAI_WEB.md, HUONG_DAN_CAI_DAT_RE-CRUIT.docx, history/
+│                        TRIEN_KHAI_WEB.md, diagrams/ (draw.io), history/
 ├── docker-compose.yml, render.yaml
-├── README.md, CLAUDE.md
+├── README.md
 └── (proposal, PROJECT_CONTEXT, task_tracker: tài liệu gốc, không sửa)
 ```
 
