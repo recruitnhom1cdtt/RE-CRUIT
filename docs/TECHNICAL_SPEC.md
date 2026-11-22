@@ -4,7 +4,7 @@
 
 > **Phiên bản:** 1.3 (20/11/2026, bản hoàn thiện; v1.2 ngày 19/11, v1.1 ngày 15/11/2026)\
 > **Trạng thái:** Khớp với mã nguồn trên nhánh `main`\
-> **Bản trước:** [docs/history/TECHNICAL_SPEC_v1.0.md](history/TECHNICAL_SPEC_v1.0.md) (giữ nguyên, không sửa)\
+> **Bản trước:** v1.0 (15/11/2026), xem trong lịch sử git của repo\
 > **Thứ tự ưu tiên khi tài liệu mâu thuẫn** (PROJECT_CONTEXT §0): Context §7 → Proposal → Tracker → Spec.
 
 ------------------------------------------------------------------------
@@ -383,7 +383,7 @@ Nhãn do **người** gán theo `data/benchmark/LABELING_GUIDE.md`; đầu ra AI
 ├── scripts/             setup-windows.ps1, start-db.ps1, run_screening.py, ingest_knowledge.py,
 │                        label_sheet.py, holdout_eval.py, make_*.py
 ├── docs/                TECHNICAL_SPEC.md, IMPLEMENTATION_PLAN.md, PHAM_VI_VA_DE_BAI.md,
-│                        TRIEN_KHAI_WEB.md, diagrams/ (draw.io), history/
+│                        TRIEN_KHAI_WEB.md, diagrams/ (draw.io)
 ├── docker-compose.yml, render.yaml
 ├── README.md
 └── (proposal, PROJECT_CONTEXT, task_tracker: tài liệu gốc, không sửa)

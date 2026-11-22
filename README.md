@@ -83,7 +83,7 @@ data/
                              gợi ý nhãn của AI (prelabels_ai.json), hướng dẫn gán nhãn
   manifest.yaml              phân chia demo / benchmark / edge case, phạm vi bài toán
 docs/                        đặc tả kỹ thuật, kế hoạch, phạm vi & đối chiếu đề bài, triển khai web,
-                             sơ đồ UML/BPMN dạng draw.io (diagrams/), history/
+                             sơ đồ UML/BPMN dạng draw.io (diagrams/)
 evals/run_eval.py            so kết quả với nhãn người
 evals/self_consistency.py    đo độ ổn định khi chạy lặp
 evals/pii_audit.py           kiểm tra PII rò rỉ ngoài bảng danh tính
