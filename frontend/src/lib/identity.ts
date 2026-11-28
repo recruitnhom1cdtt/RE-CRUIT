@@ -11,9 +11,24 @@ export function cleanFilename(name: string | null | undefined): string {
   return name.replace(/^browser-download-[^-]*(-[^-]*)*?-\d+-/i, "").replace(/\.(pdf|docx)$/i, "");
 }
 
+/** "LƯỜNG NGỌC BÁCH" / "Phạm ngọc quỳnh" -> "Lường Ngọc Bách" / "Phạm Ngọc Quỳnh" (CVs print names in any case). */
+export function formatName(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((w) => {
+      const lower = w.toLocaleLowerCase("vi");
+      return lower.charAt(0).toLocaleUpperCase("vi") + lower.slice(1);
+    })
+    .join(" ");
+}
+
 /** Human label for a candidate: name found in the CV, else the cleaned file name, else the code. */
 export function candidateLabel(id: Identity | undefined, candidateId: string): string {
-  return id?.full_name?.trim() || cleanFilename(id?.original_filename) || candidateId;
+  const name = id?.full_name?.trim();
+  if (name) return formatName(name);
+  const file = cleanFilename(id?.original_filename);
+  return file ? `Tệp: ${file}` : candidateId;
 }
 
 /**

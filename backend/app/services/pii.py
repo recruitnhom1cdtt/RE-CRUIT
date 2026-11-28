@@ -127,6 +127,59 @@ def _sweep_patterns(text: str, identity: dict) -> tuple[str, int]:
     return text, count
 
 
+# "@Tra Lam Thanh Ha" / "@tralamthanhha" at the end of a contact line: a social handle printed without its URL.
+# Emails are already tokenised when this runs, so any remaining "@" starts a handle.
+_HANDLE = re.compile(r"(?<![\w.])@[A-Za-zÀ-ỹ][\wÀ-ỹ.\- ]{1,40}?(?=[ \t]*$)", re.M)
+_LEADING_JUNK = re.compile(r"^[^A-Za-zÀ-ỹ]+")
+
+
+def _strip_accents(text: str) -> str:
+    import unicodedata
+
+    text = text.replace("đ", "d").replace("Đ", "D")
+    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
+
+
+def _fold(text: str) -> str:
+    """'Trà Lâm Thanh Hà' / 'tralamthanhha22' -> 'tralamthanhha' (letters only, no accents, lower case)."""
+    return re.sub(r"[^a-z]", "", _strip_accents(text).lower())
+
+
+def _name_candidates(segments: list[CVSegment], handles: list[str]) -> list[str]:
+    seen, out = set(), []
+    lines = [_LEADING_JUNK.sub("", ln).strip() for seg in segments for ln in seg.text.split("\n")]
+    for cand in lines + [h.lstrip("@").strip() for h in handles]:
+        if cand and cand not in seen and _looks_like_name(cand):
+            seen.add(cand)
+            out.append(cand)
+    return out
+
+
+_QUOTED = re.compile(r"[\"“”'‘’(\[][^\"“”'‘’)\]]*[\"“”'‘’)\]]")
+_PLAIN_WORD = re.compile(r"^[A-Za-zÀ-ỹ]+$")
+
+
+def _name_from_hints(segments: list[CVSegment], handles: list[str], hints: list[str]) -> tuple[str, str] | None:
+    """A line whose letters also appear in the file name, the email address or a social handle
+    ('Nguyen Nhat Ha' <-> nguyennhatha303@…, CV_NguyenNhatHa.pdf). Because the match itself is strong
+    evidence, the shape test is looser than the header heuristic: any letter case ('Phạm ngọc quỳnh') and
+    a nickname in quotes ('Thao Nguyen “Natalie” Mai') are accepted. Returns (name, line as printed)."""
+    folded = [_fold(h) for h in hints if h]
+    best: tuple[str, str] | None = None
+    raw_lines = [_LEADING_JUNK.sub("", ln).strip() for seg in segments for ln in seg.text.split("\n")]
+    for raw in raw_lines + [h.lstrip("@").strip() for h in handles]:
+        clean = " ".join(_QUOTED.sub(" ", raw).split())
+        words = clean.split()
+        if not 2 <= len(words) <= 5 or len(clean) > 40 or not all(_PLAIN_WORD.match(w) for w in words):
+            continue
+        if any(w.lower() in _HEADER_STOPWORDS for w in words):
+            continue
+        f = _fold(clean)
+        if len(f) >= 6 and any(f in h for h in folded) and (best is None or len(f) > len(_fold(best[0]))):
+            best = (clean, raw)
+    return best
+
+
 def _name_near_contact(segments: list[CVSegment]) -> str | None:
     for seg in segments:
         lines = seg.text.split("\n")
@@ -138,38 +191,63 @@ def _name_near_contact(segments: list[CVSegment]) -> str | None:
     return None
 
 
-def redact_segments(segments: list[CVSegment]) -> RedactionResult:
+def redact_segments(segments: list[CVSegment], hints: list[str] | None = None) -> RedactionResult:
+    """`hints`: other places the candidate's name may be spelled (the uploaded file name). Used only to
+    recognise the name in the CV text; the hints themselves are never sent to the LLM."""
     identity: dict = {}
     warnings: list[ParseWarning] = []
     total = 0
     out: list[CVSegment] = []
+    handles: list[str] = []
     for seg in segments:
         text, n1 = _redact_labelled(seg.text, identity)
         text, n2 = _sweep_patterns(text, identity)
-        total += n1 + n2
+
+        def _handle(m: re.Match) -> str:
+            handles.append(m.group(0).strip())
+            return "[SOCIAL]"
+
+        text, n3 = _HANDLE.subn(_handle, text)
+        total += n1 + n2 + n3
         out.append(seg.model_copy(update={"text": text}))
+    if handles:
+        identity.setdefault("social_links", []).extend(handles)
 
     name = identity.get("full_name")
+    candidates = _name_candidates(out, handles)
+    printed: set[str] = set()
     if not name:
-        # Header heuristic: first lines of the first segments.
-        for seg in out[:3]:
-            for line in seg.text.split("\n")[:3]:
-                if _looks_like_name(line.strip()):
-                    name = line.strip()
-                    identity["full_name"] = name
-                    break
-            if name:
-                break
+        # 1) A name line that matches the file name / email / handle is the strongest signal.
+        email = identity.get("email", "")
+        hit = _name_from_hints(out, handles, [*(hints or []), email.split("@")[0], *handles])
+        if hit:
+            name = hit[0]
+            printed.add(hit[1])
+        # 2) Header heuristic: first lines of the first segments.
         if not name:
-            # Contact-block heuristic: the name usually sits just above (or below) the email/phone
-            # line, wherever that block is (e.g. a sidebar that the parser emits at the end).
+            for seg in out[:3]:
+                for line in seg.text.split("\n")[:3]:
+                    if _looks_like_name(line.strip()):
+                        name = line.strip()
+                        break
+                if name:
+                    break
+        # 3) Contact-block heuristic: the name usually sits just above (or below) the email/phone
+        #    line, wherever that block is (e.g. a sidebar that the parser emits at the end).
+        if not name:
             name = _name_near_contact(out)
-            if name:
-                identity["full_name"] = name
+        if name:
+            identity["full_name"] = name
         warnings += [ParseWarning.pii_redaction_uncertain, ParseWarning.needs_review]
 
     if name:
-        name_re = re.compile(re.escape(name), re.I)
+        # Also remove the unaccented spelling ("Tra Lam Thanh Ha") and shorter forms made only of the
+        # name's own words ("Ha Tra" in a header): over-redacting a word is safer than leaking a name.
+        words = {_fold(w) for w in name.split()}
+        forms = {name, _strip_accents(name), *printed}
+        forms |= {c for c in candidates if c != name and {_fold(w) for w in c.split()} <= words}
+        forms |= {_strip_accents(f) for f in list(forms)}
+        name_re = re.compile("|".join(re.escape(f) for f in sorted(forms, key=len, reverse=True)), re.I)
         final = []
         for seg in out:
             new, n = name_re.subn("[NAME]", seg.text)

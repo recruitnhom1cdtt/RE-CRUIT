@@ -50,7 +50,7 @@ def process_cv(llm: StructuredLLM | None, filename: str, data: bytes) -> CVParse
     if parse.status != ParseStatus.parsed:
         return CVParseOutcome(parse=parse, warnings=list(parse.warnings))
 
-    redaction = redact_segments(parse.segments)
+    redaction = redact_segments(parse.segments, hints=[filename])
     warnings = list(dict.fromkeys([*parse.warnings, *redaction.warnings]))
     injection = injection_suspected(redaction.segments)
     if injection:
