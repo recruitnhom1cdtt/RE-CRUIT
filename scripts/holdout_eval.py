@@ -4,18 +4,22 @@ The workspace folder (e.g. data/Dữ liệu mới bổ sung/kiem_dinh, gitignore
 holds `cases.yaml`:
 
     rubrics: {JD_01: 47, JD_03: 48}          # LOCKED rubric ids
-    labelers: [A, B]
+    labelers: [A, B]                          # everyone who labels
+    runs: {JD_01: [16, 18], JD_03: [17]}     # screening runs holding the system results (optional, else --run)
     cases:
       - {case_id: R01, jd: JD_01, cv: ../CV/BA_va_Data/BA-intern_X.pdf}
+      - {case_id: N01, jd: JD_06, cv: ..., labelers: [C, D]}   # optional: only these two label this case
 
 Commands (run from the repo root, backend venv):
-  export  --dir D            one empty Excel per labeler (GAN_NHAN_<L>.xlsx); no AI suggestion anywhere
-  import  --dir D --labeler A  validate the filled Excel and write labels/<L>/<case>.json
-                               (all 4-status cells filled; every quote must exist in the CV text)
-  eval    --dir D --run JD_01=<run_id> --run JD_03=<run_id>
+  export  --dir D [--tag dot1] [--prefix N]  one empty Excel per labeler (GAN_NHAN_<L>[_<tag>].xlsx) holding only that labeler's
+                               cases whose rubric is already locked and that are not labelled yet; never overwrites
+  import  --dir D --labeler A [--xlsx F]  validate the filled Excel and write labels/<L>/<case>.json for every
+                               case sheet in it (all 4-status cells filled; quotes checked against the CV text)
+  eval    --dir D [--run JD_01=<run_id> ...]  (runs default to `runs` in cases.yaml)
                              agreement system vs each labeler and vs the cases where both labelers agree,
                              inter-annotator agreement (% and Cohen's kappa), quote existence of system
-                             quotes. Writes BAO_CAO_KIEM_DINH.md in the workspace (aggregates only, no names).
+                             quotes, per group (case-id prefix). Writes BAO_CAO_KIEM_DINH.md and
+                             labels_consensus.json (aggregates only, no names).
 """
 
 import argparse
@@ -43,14 +47,20 @@ def load_ws(d: Path) -> dict:
     return yaml.safe_load((d / "cases.yaml").read_text(encoding="utf-8"))
 
 
-def rubric_criteria(rubric_id: int) -> list[dict]:
+def case_labelers(ws_cfg: dict, case: dict) -> list[str]:
+    return case.get("labelers") or ws_cfg["labelers"]
+
+
+def rubric_criteria(rubric_id: int | None, strict: bool = True) -> list[dict] | None:
     from app.db.models import Rubric
     from app.db.session import SessionLocal
     from app.schemas.common import RubricStatus
 
     with SessionLocal() as db:
-        r = db.get(Rubric, rubric_id)
+        r = db.get(Rubric, rubric_id) if rubric_id else None
         if r is None or r.status != RubricStatus.approved_locked:
+            if not strict:
+                return None
             raise SystemExit(f"rubric {rubric_id} must exist and be approved_locked")
         return [{"criterion_id": c.criterion_id, "name": c.name, "description": c.description,
                  "priority": c.priority.value, "supported": (c.level_descriptors or {}).get("supported", ""),
@@ -65,18 +75,30 @@ def cv_segments(d: Path, rel: str):
 
 
 # ---------------------------------------------------------------- export
-def export(d: Path) -> None:
+def export(d: Path, tag: str | None = None, prefix: str | None = None) -> None:
     ws_cfg = load_ws(d)
-    crit = {jd: rubric_criteria(rid) for jd, rid in ws_cfg["rubrics"].items()}
+    crit = {jd: rubric_criteria(rid, strict=False) for jd, rid in ws_cfg["rubrics"].items()}
+    waiting = sorted(jd for jd, c in crit.items() if c is None)
+    if waiting:
+        print("rubric chưa khóa, bỏ qua các ca của:", ", ".join(waiting))
     thin = Side(style="thin", color="C9D3E6")
     head = PatternFill("solid", fgColor="0B2A8F")
     for labeler in ws_cfg["labelers"]:
+        mine = [c for c in ws_cfg["cases"] if labeler in case_labelers(ws_cfg, c) and crit.get(c["jd"])
+                and c["case_id"].startswith(prefix or "")
+                and not (d / "labels" / labeler / f"{c['case_id']}.json").exists()]
+        if not mine:
+            continue
+        out = d / (f"GAN_NHAN_{labeler}_{tag}.xlsx" if tag else f"GAN_NHAN_{labeler}.xlsx")
+        if out.exists():
+            print(f"{out.name} đã có, không ghi đè")
+            continue
         wb = Workbook()
         g = wb.active
         g.title = "Huong dan"
         for line in [
-            f"PHIẾU GÁN NHÃN – NGƯỜI {labeler}",
-            "1. Làm một mình, không trao đổi với người gán nhãn còn lại, không xem kết quả của hệ thống.",
+            f"PHIẾU GÁN NHÃN – NGƯỜI {labeler} – {len(mine)} ca: {', '.join(c['case_id'] for c in mine)}",
+            "1. Làm một mình, không trao đổi với người gán nhãn khác, không xem kết quả của hệ thống hay nhãn cũ.",
             "2. Mỗi sheet là một ca (một CV với một JD). Mở file CV ghi ở dòng 2 để đọc.",
             "3. Với từng tiêu chí, chọn Trạng thái trong danh sách: Đáp ứng / Một phần / Không thấy trong CV / Chưa đủ thông tin.",
             "   - Đáp ứng: CV có bằng chứng cụ thể đủ mức “Đáp ứng” mô tả ở cột E.",
@@ -90,7 +112,7 @@ def export(d: Path) -> None:
         g.column_dimensions["A"].width = 120
         g["A1"].font = Font(bold=True, size=14, color="0B2A8F")
         dv_list = '"' + ",".join(STATUS_VI) + '"'
-        for case in ws_cfg["cases"]:
+        for case in mine:
             sh = wb.create_sheet(case["case_id"])
             sh.append([f"Ca {case['case_id']} – {case['jd']}"])
             sh.append([f"File CV: {case['cv']}"])
@@ -113,11 +135,8 @@ def export(d: Path) -> None:
             sh.add_data_validation(dv)
             dv.add(f"G4:G{n}")
             sh.freeze_panes = "C4"
-        out = d / f"GAN_NHAN_{labeler}.xlsx"
-        if out.exists():
-            raise SystemExit(f"{out.name} đã có, không ghi đè (xóa thủ công nếu muốn tạo lại)")
         wb.save(out)
-        print("wrote", out.name)
+        print("wrote", out.name, len(mine), "ca")
 
 
 # ---------------------------------------------------------------- import
@@ -126,10 +145,14 @@ def import_labels(d: Path, labeler: str, xlsx: Path | None = None) -> None:
     from app.services.validator import check_quote_existence
 
     ws_cfg = load_ws(d)
-    crit = {jd: rubric_criteria(rid) for jd, rid in ws_cfg["rubrics"].items()}
+    crit = {jd: rubric_criteria(rid, strict=False) for jd, rid in ws_cfg["rubrics"].items()}
     wb = load_workbook(xlsx or d / f"GAN_NHAN_{labeler}.xlsx", data_only=True)
     errors, warnings, out = [], [], {}
     for case in ws_cfg["cases"]:
+        if case["case_id"] not in wb.sheetnames or labeler not in case_labelers(ws_cfg, case):
+            continue
+        if not crit.get(case["jd"]):
+            raise SystemExit(f"rubric của {case['jd']} chưa khóa")
         sh = wb[case["case_id"]]
         segs = cv_segments(d, case["cv"])
         rows = {str(r[0].value): r for r in sh.iter_rows(min_row=4) if r[0].value}
@@ -185,14 +208,27 @@ def evaluate(d: Path, runs: dict[str, list[int]]) -> None:
     from app.db.session import SessionLocal
 
     ws_cfg = load_ws(d)
+    runs = runs or {jd: (v if isinstance(v, list) else [v]) for jd, v in (ws_cfg.get("runs") or {}).items()}
     labelers = ws_cfg["labelers"]
-    lab = {L: {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in (d / "labels" / L).glob("*.json")} for L in labelers}
-    pairs = {L: [] for L in labelers}
-    both, consensus = [], []
-    quotes_total = quotes_ok = 0
-    missing_cases = []
+    lab = {L: {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in (d / "labels" / L).glob("*.json")}
+           for L in labelers}
+    # per group (case-id prefix: B = CV written by the team, R/N = real CVs) and overall
+    stats: dict[str, dict] = {}
+
+    def grp(name: str) -> dict:
+        return stats.setdefault(name, {"sys_vs_one": [], "both": [], "consensus": [], "cases": 0,
+                                       "full": 0, "quotes": [0, 0]})
+
+    consensus_out: dict[str, dict] = {}
+    missing_cases, unlabeled = [], []
     with SessionLocal() as db:
         for case in ws_cfg["cases"]:
+            case_id = case["case_id"]
+            who = [L for L in case_labelers(ws_cfg, case) if case_id in lab.get(L, {})]
+            if len(who) < 2:
+                unlabeled.append(f"{case_id} ({len(who)}/2)")
+            if not who:
+                continue
             sha = hashlib.sha256((d / case["cv"]).resolve().read_bytes()).hexdigest()
             cand = run_id = None
             for rid in sorted(runs.get(case["jd"], []), reverse=True):  # newest scored screening of this CV
@@ -201,48 +237,68 @@ def evaluate(d: Path, runs: dict[str, list[int]]) -> None:
                     cand, run_id = c, rid
                     break
             if cand is None:
-                missing_cases.append(case["case_id"])
+                missing_cases.append(case_id)
                 continue
             sysst = {a.criterion_id: a.status.value for a in db.execute(select(CriterionAssessmentRecord).where(
                 CriterionAssessmentRecord.run_id == run_id, CriterionAssessmentRecord.candidate_id == cand.id)).scalars()}
-            for e in db.execute(select(EvidenceRecord).where(EvidenceRecord.candidate_id == cand.id)).scalars():
-                quotes_total += 1
-                quotes_ok += bool(e.quote_exists)
-            per = {L: {x["criterion_id"]: x["expected_status"] for x in lab[L].get(case["case_id"], {}).get("criteria", [])}
-                   for L in labelers}
+            ev = db.execute(select(EvidenceRecord).where(EvidenceRecord.candidate_id == cand.id)).scalars().all()
+            groups = [grp("Tất cả"), grp(case_id[0])]
+            for st in groups:
+                st["cases"] += 1
+                st["full"] += len(who) >= 2
+                st["quotes"][0] += sum(bool(e.quote_exists) for e in ev)
+                st["quotes"][1] += len(ev)
+            per = {L: {x["criterion_id"]: x["expected_status"] for x in lab[L][case_id]["criteria"]} for L in who[:2]}
+            cons = {}
             for cid, s in sysst.items():
-                for L in labelers:
-                    if cid in per[L]:
-                        pairs[L].append((per[L][cid], s))
-                if all(cid in per[L] for L in labelers):
-                    hs = [per[L][cid] for L in labelers]
-                    both.append(hs)
-                    if len(set(hs)) == 1:
-                        consensus.append((hs[0], s))
+                hs = [per[L][cid] for L in who[:2] if cid in per[L]]
+                for st in groups:
+                    st["sys_vs_one"] += [(h, s) for h in hs]
+                if len(hs) == 2:
+                    for st in groups:
+                        st["both"].append((hs[0], hs[1]))
+                    if hs[0] == hs[1]:
+                        cons[cid] = hs[0]
+                        for st in groups:
+                            st["consensus"].append((hs[0], s))
+            consensus_out[case_id] = {"jd": case["jd"], "rubric_id": ws_cfg["rubrics"][case["jd"]], "cv": case["cv"],
+                                      "run_id": run_id, "labels": len(who), "consensus": cons, "system": sysst}
 
-    def pct(xs):
-        return (sum(a == b for a, b in xs), len(xs))
+    def pct(xs) -> str:
+        ok, n = sum(a == b for a, b in xs), len(xs)
+        return f"{ok}/{n} ({ok / n * 100:.1f}%)".replace(".", ",") if n else "–"
 
-    lines = ["# Kiểm định bổ sung trên CV thật (nhãn do người gán độc lập)", "",
-             "Nhãn do các thành viên gán độc lập từ đầu, không có gợi ý của AI. Báo cáo chỉ ghi số liệu tổng hợp.", "",
-             "| Chỉ số | Kết quả |", "|---|---|"]
-    for L in labelers:
-        ok, n = pct(pairs[L])
-        lines.append(f"| Hệ thống khớp nhãn người {L} | {ok}/{n} ({ok / n * 100:.1f}%) |" if n else f"| Hệ thống khớp nhãn người {L} | – |")
-    if len(labelers) == 2 and both:
-        a, b = [x[0] for x in both], [x[1] for x in both]
-        ok = sum(x == y for x, y in zip(a, b))
-        k = kappa(a, b)
-        lines.append(f"| Hai người gán nhãn khớp nhau | {ok}/{len(both)} ({ok / len(both) * 100:.1f}%), Cohen's kappa {k:.2f} |")
-        ok, n = pct(consensus)
-        if n:
-            lines.append(f"| Hệ thống khớp ở các tiêu chí hai người đồng ý | {ok}/{n} ({ok / n * 100:.1f}%) |")
-    if quotes_total:
-        lines.append(f"| Trích dẫn của hệ thống có thật trong CV | {quotes_ok}/{quotes_total} ({quotes_ok / quotes_total * 100:.1f}%) |")
+    def iaa(xs) -> str:
+        if not xs:
+            return "–"
+        k = kappa([a for a, _ in xs], [b for _, b in xs])
+        return pct(xs) + (f", kappa {k:.2f}".replace(".", ",") if k is not None else "")
+
+    names = {"Tất cả": "Tất cả", "B": "CV do nhóm viết (B)", "R": "CV thật, đợt 1 (R)", "N": "CV thật, đợt 2 (N)"}
+    order = [k for k in names if k in stats] + sorted(k for k in stats if k not in names)
+    quotes = {k: [(1, 1)] * stats[k]["quotes"][0] + [(1, 0)] * (stats[k]["quotes"][1] - stats[k]["quotes"][0])
+              for k in order}
+    lines = ["# Bộ kiểm định do người gán nhãn độc lập", "",
+             "Mỗi ca do 2 thành viên gán nhãn độc lập từ đầu, không có gợi ý của AI và không xem kết quả của hệ thống. "
+             "Báo cáo chỉ ghi số liệu tổng hợp.", "",
+             "| Chỉ số | " + " | ".join(names.get(k, k) for k in order) + " |",
+             "|---|" + "---|" * len(order),
+             "| Số ca có kết quả (đủ 2 nhãn) | " + " | ".join(f"{stats[k]['cases']} ({stats[k]['full']})" for k in order) + " |",
+             "| Hai người gán nhãn khớp nhau | " + " | ".join(iaa(stats[k]["both"]) for k in order) + " |",
+             "| Hệ thống khớp ở tiêu chí hai người đồng ý | " + " | ".join(pct(stats[k]["consensus"]) for k in order) + " |",
+             "| Hệ thống khớp với từng người gán nhãn | " + " | ".join(pct(stats[k]["sys_vs_one"]) for k in order) + " |",
+             "| Trích dẫn của hệ thống có thật trong CV | " + " | ".join(pct(quotes[k]) for k in order) + " |"]
+    if "Tất cả" in stats and stats["Tất cả"]["consensus"]:
+        conf = Counter((h, s) for h, s in stats["Tất cả"]["consensus"] if h != s)
+        lines += ["", "## Lệch thường gặp (nhãn hai người đồng ý → hệ thống)", ""]
+        lines += [f"- {VI_STATUS[h]} → {VI_STATUS[s]}: {n} lần" for (h, s), n in conf.most_common(6)]
+    if unlabeled:
+        lines.append(f"\nCa chưa đủ 2 nhãn: {', '.join(unlabeled)}")
     if missing_cases:
         lines.append(f"\nCa chưa có kết quả chấm: {', '.join(missing_cases)}")
     report = "\n".join(lines) + "\n"
     (d / "BAO_CAO_KIEM_DINH.md").write_text(report, encoding="utf-8")
+    (d / "labels_consensus.json").write_text(json.dumps(consensus_out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(report)
 
 
@@ -252,6 +308,9 @@ def main() -> None:
     for name in ("export", "import", "eval"):
         p = sub.add_parser(name)
         p.add_argument("--dir", type=Path, required=True)
+        if name == "export":
+            p.add_argument("--tag", help="hậu tố tên file, ví dụ dot2")
+            p.add_argument("--prefix", help="chỉ xuất các ca có mã bắt đầu bằng chuỗi này, ví dụ N")
         if name == "import":
             p.add_argument("--labeler", required=True)
             p.add_argument("--xlsx", type=Path, help="file Excel đã điền (mặc định GAN_NHAN_<L>.xlsx trong --dir)")
@@ -259,7 +318,7 @@ def main() -> None:
             p.add_argument("--run", action="append", default=[], help="JD_01=<run_id> (lặp lại được)")
     a = ap.parse_args()
     if a.cmd == "export":
-        export(a.dir)
+        export(a.dir, a.tag, a.prefix)
     elif a.cmd == "import":
         import_labels(a.dir, a.labeler, a.xlsx)
     else:
