@@ -26,7 +26,7 @@ Chi tiết, quality gate và phân tích lỗi: [evals/reports/KIEM_DINH_nhan_ng
 
 ## Phạm vi bài toán
 
-Hệ thống chạy được với JD và CV của bất kỳ vị trí nào. Phạm vi **được nhóm kiểm định chất lượng** là vị trí **thực tập sinh và mới tốt nghiệp** khối **phân tích nghiệp vụ và công nghệ**: Business Analyst, AI Business Analyst, tư vấn triển khai ERP, Data, Fullstack, kỹ sư phần mềm thực tập. Chi tiết phạm vi, lý do chọn và bảng đối chiếu đề bài: [docs/PHAM_VI_VA_DE_BAI.md](docs/PHAM_VI_VA_DE_BAI.md).
+Hệ thống chạy được với JD và CV của bất kỳ vị trí nào. Phạm vi **được nhóm kiểm định chất lượng** là vị trí **thực tập sinh và mới tốt nghiệp** khối **phân tích nghiệp vụ và công nghệ**: Business Analyst, AI Business Analyst, tư vấn triển khai ERP, kiểm thử phần mềm, lập trình Fullstack, kỹ sư phần mềm thực tập. Chi tiết phạm vi, lý do chọn và bảng đối chiếu đề bài: [docs/PHAM_VI_VA_DE_BAI.md](docs/PHAM_VI_VA_DE_BAI.md).
 
 ## Kiến trúc: AI nằm trong ranh giới tin cậy
 
