@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, Hint } from "@/components/ui";
+import { EvidenceCoverage } from "@/components/EvidenceCoverage";
 import type { Assessment, CandidateScore } from "@/lib/types";
 
 /**
@@ -30,6 +31,10 @@ export function SkillGap({ assessments, score }: { assessments: Assessment[]; sc
 
   return (
     <Card title="Phân tích khoảng trống kỹ năng (Skill Gap)">
+      <div>
+        <h3 className="mb-2 text-sm font-medium">Độ phủ bằng chứng theo trọng số rubric</h3>
+        <EvidenceCoverage assessments={assessments} />
+      </div>
       <div className="grid gap-4 text-sm md:grid-cols-3">
         <div>
           <h3 className="mb-1 font-medium text-green-800 dark:text-green-300">Điểm mạnh ({strengths.length})</h3>
