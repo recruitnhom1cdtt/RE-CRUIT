@@ -22,8 +22,8 @@ const AGENTS: { name: string; text: string }[] = [
 ];
 
 const STATS: { value: string; label: string }[] = [
-  { value: "97,6%", label: "trích dẫn AI đưa ra có thật trong CV" },
-  { value: "79,1%", label: "trạng thái khớp nhãn của người chấm" },
+  { value: "97,1%", label: "trích dẫn AI đưa ra có thật trong CV" },
+  { value: "84,5%", label: "trạng thái khớp nhãn của 2 người gán độc lập" },
   { value: "90%", label: "tiêu chí giữ nguyên khi chấm lặp 3 lần" },
   { value: "4", label: "agent AI trong một quy trình có người duyệt" },
 ];
