@@ -1,5 +1,7 @@
 # Phương pháp cơ sở: lọc từ khóa – 28/11/2026
 
+> **Đã được thay thế** bởi [keyword_baseline_nhan_nguoi_20261128.md](keyword_baseline_nhan_nguoi_20261128.md) (42 ca, nhãn 2 người gán độc lập). File này giữ lại để đối chiếu với bộ nhãn cũ (21 ca, nhãn do AI gợi ý rồi người duyệt).
+
 Bộ lọc kiểu ATS: lấy từ khóa của từng tiêu chí trong rubric đã khóa (tên, mô tả, mô tả mức “đáp ứng”), đo tỷ lệ từ khóa xuất hiện trong CV rồi quy ra trạng thái; điểm tính bằng cùng công thức Python với hệ thống. Không gọi LLM.
 
 Ngưỡng được **chọn để có lợi nhất cho bộ lọc** (dò lưới, tối đa hóa độ khớp với nhãn người): đáp ứng khi phủ ≥ 7,0% từ khóa, một phần khi ≥ 6,0%. Bộ lọc từ khóa không có trạng thái “chưa đủ thông tin”.
