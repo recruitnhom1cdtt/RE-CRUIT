@@ -11,7 +11,7 @@ export function cleanFilename(name: string | null | undefined): string {
   return name.replace(/^browser-download-[^-]*(-[^-]*)*?-\d+-/i, "").replace(/\.(pdf|docx)$/i, "");
 }
 
-/** "LƯỜNG NGỌC BÁCH" / "Phạm ngọc quỳnh" -> "Lường Ngọc Bách" / "Phạm Ngọc Quỳnh" (CVs print names in any case). */
+/** "LÊ HỒNG NHUNG" / "Đỗ minh khoa" -> "Lê Hồng Nhung" / "Đỗ Minh Khoa" (CVs print names in any case). */
 export function formatName(name: string): string {
   return name
     .trim()

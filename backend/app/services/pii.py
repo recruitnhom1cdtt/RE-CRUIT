@@ -127,7 +127,7 @@ def _sweep_patterns(text: str, identity: dict) -> tuple[str, int]:
     return text, count
 
 
-# "@Tra Lam Thanh Ha" / "@tralamthanhha" at the end of a contact line: a social handle printed without its URL.
+# "@Ho Bao Ngoc Anh" / "@hobaongocanh" at the end of a contact line: a social handle printed without its URL.
 # Emails are already tokenised when this runs, so any remaining "@" starts a handle.
 _HANDLE = re.compile(r"(?<![\w.])@[A-Za-zÀ-ỹ][\wÀ-ỹ.\- ]{1,40}?(?=[ \t]*$)", re.M)
 _LEADING_JUNK = re.compile(r"^[^A-Za-zÀ-ỹ]+")
@@ -143,7 +143,7 @@ def _strip_accents(text: str) -> str:
 
 
 def _fold(text: str) -> str:
-    """'Trà Lâm Thanh Hà' / 'tralamthanhha22' -> 'tralamthanhha' (letters only, no accents, lower case)."""
+    """'Hồ Bảo Ngọc Anh' / 'hobaongocanh22' -> 'hobaongocanh' (letters only, no accents, lower case)."""
     return re.sub(r"[^a-z]", "", _strip_accents(text).lower())
 
 
@@ -179,9 +179,9 @@ _PLAIN_WORD = re.compile(r"^[A-Za-zÀ-ỹ]+$")
 
 def _name_from_hints(segments: list[CVSegment], handles: list[str], hints: list[str]) -> tuple[str, str] | None:
     """A line whose letters also appear in the file name, the email address or a social handle
-    ('Nguyen Nhat Ha' <-> nguyennhatha303@…, CV_NguyenNhatHa.pdf). Because the match itself is strong
-    evidence, the shape test is looser than the header heuristic: any letter case ('Phạm ngọc quỳnh') and
-    a nickname in quotes ('Thao Nguyen “Natalie” Mai') are accepted. Returns (name, line as printed)."""
+    ('Nguyen Van An' <-> nguyenvanan303@…, CV_NguyenVanAn.pdf). Because the match itself is strong
+    evidence, the shape test is looser than the header heuristic: any letter case ('Đỗ minh khoa') and
+    a nickname in quotes ('Linh Tran “Lily” Vo') are accepted. Returns (name, line as printed)."""
     folded = [_fold(h) for h in hints if h]
     best: tuple[str, str] | None = None
     raw_lines = [_LEADING_JUNK.sub("", ln).strip() for seg in segments for ln in seg.text.split("\n")]
@@ -260,13 +260,13 @@ def redact_segments(segments: list[CVSegment], hints: list[str] | None = None) -
         warnings += [ParseWarning.pii_redaction_uncertain, ParseWarning.needs_review]
 
     if name:
-        # Also remove the unaccented spelling ("Tra Lam Thanh Ha") and shorter forms made only of the
-        # name's own words ("Ha Tra" in a header): over-redacting a word is safer than leaking a name.
+        # Also remove the unaccented spelling ("Ho Bao Ngoc Anh") and shorter forms made only of the
+        # name's own words ("Anh Ho" in a header): over-redacting a word is safer than leaking a name.
         words = {_fold(w) for w in name.split()}
         forms = {name, _strip_accents(name), *printed}
         forms |= {c for c in candidates if c != name and {_fold(w) for w in c.split()} <= words}
         forms |= {_strip_accents(f) for f in list(forms)}
-        # Accent-insensitive: "Tra Lam Thanh Ha" found -> "Trà Lâm Thanh Hà" elsewhere is removed too.
+        # Accent-insensitive: "Ho Bao Ngoc Anh" found -> "Hồ Bảo Ngọc Anh" elsewhere is removed too.
         name_re = re.compile("|".join("".join(_accent_class(c) for c in f)
                                       for f in sorted(forms, key=len, reverse=True)), re.I)
         final = []

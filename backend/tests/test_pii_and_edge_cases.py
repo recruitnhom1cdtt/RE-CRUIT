@@ -104,20 +104,20 @@ def test_name_deep_in_cv_found_through_email_and_file_name():
 
 
 def test_lower_case_name_and_quoted_nickname_matched_by_file_name():
-    red = redact_segments([_seg("Phạm ngọc quỳnh\nTester")], hints=["Web-Tester_PhamNgocQuynh.pdf"])
-    assert red.identity["full_name"] == "Phạm ngọc quỳnh" and "quỳnh" not in red.segments[0].text
-    red = redact_segments([_seg("Thao Nguyen “Natalie” Mai\nBusiness Analyst")], hints=["BA_ThaoNguyenMai.pdf"])
-    assert red.identity["full_name"] == "Thao Nguyen Mai"
-    assert "Natalie" not in red.segments[0].text and "Thao" not in red.segments[0].text
+    red = redact_segments([_seg("Đỗ minh khoa\nTester")], hints=["Web-Tester_DoMinhKhoa.pdf"])
+    assert red.identity["full_name"] == "Đỗ minh khoa" and "khoa" not in red.segments[0].text
+    red = redact_segments([_seg("Linh Tran “Lily” Vo\nBusiness Analyst")], hints=["BA_LinhTranVo.pdf"])
+    assert red.identity["full_name"] == "Linh Tran Vo"
+    assert "Lily" not in red.segments[0].text and "Linh" not in red.segments[0].text
 
 
 def test_handle_unaccented_spelling_and_short_header_form_are_redacted():
-    segs = [_seg("Ha Tra\nH +84 0827051202\nmail@example.com\nï @Tra Lam Thanh Ha\n§ @tralamthanhha"),
-            _seg("Trà Lâm Thanh Hà – Data Analyst", "b")]
-    red = redact_segments(segs, hints=["Data_TraLamThanhHa.pdf"])
+    segs = [_seg("Anh Ho\nH +84 0901234567\nmail@example.com\nï @Ho Bao Ngoc Anh\n§ @hobaongocanh"),
+            _seg("Hồ Bảo Ngọc Anh – Data Analyst", "b")]
+    red = redact_segments(segs, hints=["Data_HoBaoNgocAnh.pdf"])
     text = "\n".join(s.text for s in red.segments)
-    assert red.identity["full_name"] == "Tra Lam Thanh Ha"
-    for leaked in ("Ha Tra", "Tra Lam", "Trà Lâm", "tralamthanhha", "@"):
+    assert red.identity["full_name"] == "Ho Bao Ngoc Anh"
+    for leaked in ("Anh Ho", "Ho Bao", "Hồ Bảo", "hobaongocanh", "@"):
         assert leaked not in text, leaked
 
 
