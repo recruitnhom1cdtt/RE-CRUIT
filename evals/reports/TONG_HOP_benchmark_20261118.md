@@ -1,5 +1,7 @@
 # Tổng hợp eval benchmark – 18/11/2026
 
+> **Đã được thay thế** bởi [KIEM_DINH_nhan_nguoi_20261128.md](KIEM_DINH_nhan_nguoi_20261128.md): 42 ca, nhãn 2 người gán độc lập, không có gợi ý AI. Báo cáo này giữ lại để đối chiếu.
+
 ## Cấu hình chạy
 
 - **Benchmark:** 21 ca, 5 JD (JD_002–JD_006), 220 cặp ca–tiêu chí. Mỗi JD có rubric đã khóa riêng (rubric 2–6).

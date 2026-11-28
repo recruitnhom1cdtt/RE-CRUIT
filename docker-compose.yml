@@ -1,5 +1,5 @@
-# RE:CRUIT demo stack (Tracker F39). NOT YET VERIFIED: Docker is not installed on the dev
-# machine (needs BIOS virtualization + WSL2). Verify on a clean machine before handover.
+# RE:CRUIT demo stack (Tracker F39). Verified in CI (.github/workflows/ci.yml, job docker-compose):
+# builds all 3 services, checks /api/health (database + pgvector) and that the frontend answers 200.
 services:
   db:
     image: pgvector/pgvector:pg16

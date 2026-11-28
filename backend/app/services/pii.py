@@ -131,6 +131,8 @@ def _sweep_patterns(text: str, identity: dict) -> tuple[str, int]:
 # Emails are already tokenised when this runs, so any remaining "@" starts a handle.
 _HANDLE = re.compile(r"(?<![\w.])@[A-Za-zÀ-ỹ][\wÀ-ỹ.\- ]{1,40}?(?=[ \t]*$)", re.M)
 _LEADING_JUNK = re.compile(r"^[^A-Za-zÀ-ỹ]+")
+# Tail of a profile URL that the PDF wrapped onto its own line ("facebook.com" + "/nguyenvana123/").
+_URL_TAIL = re.compile(r"^[ \t]*/[\w.\-]{3,}/?\??[ \t]*$", re.M)
 
 
 def _strip_accents(text: str) -> str:
@@ -143,6 +145,22 @@ def _strip_accents(text: str) -> str:
 def _fold(text: str) -> str:
     """'Trà Lâm Thanh Hà' / 'tralamthanhha22' -> 'tralamthanhha' (letters only, no accents, lower case)."""
     return re.sub(r"[^a-z]", "", _strip_accents(text).lower())
+
+
+def _accent_class(ch: str) -> str:
+    """'a' -> '[aàáạảãâầấậẩẫăằắặẳẵ...]': one letter matching every accented spelling of it."""
+    base = _strip_accents(ch).lower()
+    if len(base) != 1 or not base.isalpha():
+        return re.escape(ch)
+    return "[" + "".join(sorted(_ACCENT_VARIANTS.get(base, {base}))) + "]"
+
+
+_ACCENT_VARIANTS: dict[str, set[str]] = {}
+for _cp in [*range(0x41, 0x5B), *range(0x61, 0x7B), *range(0xC0, 0x250), *range(0x1E00, 0x1F00)]:
+    _c = chr(_cp)
+    _b = _strip_accents(_c).lower()
+    if len(_b) == 1 and _b.isascii() and _b.isalpha():
+        _ACCENT_VARIANTS.setdefault(_b, set()).update({_c.lower(), _c.upper()})
 
 
 def _name_candidates(segments: list[CVSegment], handles: list[str]) -> list[str]:
@@ -208,7 +226,8 @@ def redact_segments(segments: list[CVSegment], hints: list[str] | None = None) -
             return "[SOCIAL]"
 
         text, n3 = _HANDLE.subn(_handle, text)
-        total += n1 + n2 + n3
+        text, n4 = _URL_TAIL.subn("[SOCIAL]", text)
+        total += n1 + n2 + n3 + n4
         out.append(seg.model_copy(update={"text": text}))
     if handles:
         identity.setdefault("social_links", []).extend(handles)
@@ -247,7 +266,9 @@ def redact_segments(segments: list[CVSegment], hints: list[str] | None = None) -
         forms = {name, _strip_accents(name), *printed}
         forms |= {c for c in candidates if c != name and {_fold(w) for w in c.split()} <= words}
         forms |= {_strip_accents(f) for f in list(forms)}
-        name_re = re.compile("|".join(re.escape(f) for f in sorted(forms, key=len, reverse=True)), re.I)
+        # Accent-insensitive: "Tra Lam Thanh Ha" found -> "Trà Lâm Thanh Hà" elsewhere is removed too.
+        name_re = re.compile("|".join("".join(_accent_class(c) for c in f)
+                                      for f in sorted(forms, key=len, reverse=True)), re.I)
         final = []
         for seg in out:
             new, n = name_re.subn("[NAME]", seg.text)
