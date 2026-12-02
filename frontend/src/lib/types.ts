@@ -87,6 +87,9 @@ export type JobSummary = {
   cv_count?: number;
   scored_count?: number;
   top_score?: number | null;
+  origin?: "upload" | "jd_agent";
+  requisition?: Requisition | null;
+  jd_draft?: JDDraft | null;
 };
 
 export type JobDetail = JobSummary & { raw_text: string; analysis: Record<string, unknown> | null };
@@ -313,4 +316,93 @@ export const ISSUE_LABEL: Record<Clarification["issue_type"], string> = {
   vague_result: "Kết quả chưa rõ",
   role_unclear: "Vai trò chưa rõ",
   inconsistency: "Chưa nhất quán",
+};
+
+// ---------------------------------------------------------------- agentic layer
+export type Requisition = {
+  title: string;
+  department?: string | null;
+  level: "intern" | "fresher" | "junior" | "middle" | "senior" | "lead";
+  headcount: number;
+  employment_type?: string | null;
+  location?: string | null;
+  reason?: string | null;
+  responsibilities: string;
+  must_have: string;
+  nice_to_have?: string | null;
+  notes?: string | null;
+  language: "vi" | "en";
+};
+
+export const LEVEL_LABEL: Record<Requisition["level"], string> = {
+  intern: "Thực tập sinh",
+  fresher: "Fresher",
+  junior: "Junior",
+  middle: "Middle",
+  senior: "Senior",
+  lead: "Trưởng nhóm",
+};
+
+export type JDDraftNote = { type: string; text: string };
+export type JDDraft = {
+  rounds: number;
+  notes: JDDraftNote[];
+  requirements: { text: string; priority: "must_have" | "should_have" | "nice_to_have"; from_request: boolean }[];
+  open_questions: string[];
+};
+
+export type AgentAction = {
+  id: number;
+  actor: string;
+  is_agent: boolean;
+  action: string;
+  job_id: number | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  summary: string;
+  created_at: string;
+};
+
+export type WorkTask = { kind: string; priority: number; job_id: number | null; href: string; title: string; detail: string };
+
+export type PipelineRow = {
+  job_id: number;
+  title: string;
+  origin: string;
+  stage: string;
+  rubric_status: RubricStatus;
+  headcount: number | null;
+  cv_count: number;
+  scored: number;
+  interview: number;
+  considering: number;
+  not_suitable: number;
+};
+
+export type InboxStatus = "processing" | "screened" | "needs_review" | "talent_pool" | "duplicate" | "failed" | "dismissed";
+export type RouteMatch = {
+  job_id: number;
+  rubric_id: number;
+  title: string;
+  fit: "good" | "partial";
+  reason: string;
+  quotes: { quote: string; segment_id: string | null }[];
+};
+export type InboxItem = {
+  id: number;
+  batch_id: string;
+  original_filename: string | null;
+  status: InboxStatus;
+  status_label: string;
+  reason: string | null;
+  autonomy: "auto" | "suggest";
+  injection_suspected: boolean;
+  summary: string | null;
+  matches: RouteMatch[];
+  notes: string[];
+  ranking: { job_id: number; rubric_id: number; title: string; similarity: number }[];
+  similarity_method: string | null;
+  suggested: { job_id: number; title: string }[];
+  run_ids: number[];
+  created_at: string;
 };

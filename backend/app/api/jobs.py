@@ -72,6 +72,9 @@ def _job_summary(db: Session, job: Job) -> dict:
         "created_at": job.created_at,
         "latest_rubric": {"id": latest.id, "version": latest.version, "status": latest.status.value} if latest else None,
         "archived": bool(job.archived),
+        "origin": job.origin,
+        "requisition": job.requisition,
+        "jd_draft": job.jd_draft,
     }
 
 
@@ -110,6 +113,9 @@ async def upload_jd(db: DB, file: Annotated[UploadFile, File()], role: Annotated
     title = result.segments[0].text.splitlines()[0][:300] if result.segments else (file.filename or "JD")
     job = Job(title=title, source_filename=file.filename, raw_text=text)
     db.add(job)
+    db.flush()
+    from app.services.agent_log import log_action
+    log_action(db, role.value, "jd_uploaded", job.id, "job", str(job.id), "HR tải lên file JD")
     db.commit()
     return {**_job_summary(db, job), "raw_text": text, "warnings": [w.value for w in result.warnings]}
 
@@ -199,10 +205,35 @@ def get_job(job_id: int, db: DB, _: Annotated[Role, Depends(current_role)]):
     return {**_job_summary(db, job), "raw_text": job.raw_text, "analysis": analysis.analysis if analysis else None}
 
 
+class JDTextIn(BaseModel):
+    raw_text: str = Field(min_length=50, max_length=30000)
+
+
+@router.put("/{job_id}/text")
+def edit_jd_text(job_id: int, body: JDTextIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """HR edits the JD (e.g. adds benefits to an agent draft). Only while no rubric of the position is locked:
+    the locked rubric must keep matching the JD it was approved from. The rubric is then re-analysed."""
+    job = db.get(Job, job_id)
+    if job is None:
+        raise AppError("job_not_found", "Không tìm thấy JD.", 404)
+    locked = db.execute(select(Rubric.id).where(Rubric.job_id == job_id, Rubric.status == "approved_locked")).first()
+    if locked:
+        raise AppError("jd_locked", "Rubric của vị trí này đã khóa nên JD không sửa được nữa. Hãy mở vị trí mới nếu yêu cầu thay đổi.", 409)
+    job.raw_text = body.raw_text.strip()
+    from app.services.agent_log import log_action
+    log_action(db, role.value, "jd_edited", job.id, "job", str(job.id), "HR chỉnh sửa nội dung JD")
+    db.commit()
+    return analyze_job(job_id, db, role)
+
+
 @router.post("/{job_id}/analyze")
 def analyze_job(job_id: int, db: DB, _: Annotated[Role, Depends(require_role(Role.hr))]):
     result = workflow.run_job_analysis(db, job_id)
     rubric = rubrics.get_rubric(db, result["rubric_id"])
+    from app.services.agent_log import log_action
+    log_action(db, "jd_agent", "rubric_drafted", job_id, "rubric", str(rubric.id),
+               f"Phân tích JD và đề xuất rubric v{rubric.version}; chờ HR rà soát")
+    db.commit()
     return {"rubric": rubrics.serialize(rubric), "thread_id": result["thread_id"]}
 
 

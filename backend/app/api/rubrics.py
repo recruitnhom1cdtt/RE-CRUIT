@@ -34,10 +34,13 @@ def hr_review(rubric_id: int, db: DB, role: Annotated[Role, Depends(require_role
 
 @router.post("/{rubric_id}/approve")
 def approve(rubric_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hiring_manager))]):
+    from app.api.agent import rediscover_after_lock
+
     rubric = rubrics.approve(db, rubric_id, role)
     db.commit()
     resumed = workflow.resume_after_approval(db, rubric_id)
-    return {**rubrics.serialize(rubric), "workflow": resumed}
+    found = rediscover_after_lock(db, rubric.job_id)  # new open position: look for matching pool CVs
+    return {**rubrics.serialize(rubric), "workflow": resumed, "pool_matches": found}
 
 
 @router.post("/{rubric_id}/new-version")

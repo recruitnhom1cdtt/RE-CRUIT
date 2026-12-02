@@ -32,7 +32,11 @@ class Settings(BaseSettings):
 
     # Gemini (PROJECT_CONTEXT §8: model name only via env, never hardcoded)
     gemini_api_key: str | None = None
+    # Optional extra keys, comma-separated. When one key hits its daily quota the next one is used.
+    gemini_api_keys: str | None = None
     gemini_model: str | None = None
+    # Used when the main model answers 503 (overloaded) or keeps failing with server errors.
+    gemini_fallback_model: str | None = "gemini-3.5-flash-lite"
     gemini_embedding_model: str | None = None
     embedding_dim: int = 768
     llm_temperature: float = Field(default=0.1, ge=0.0, le=0.2)
@@ -90,8 +94,14 @@ class Settings(BaseSettings):
         return v
 
     @property
+    def gemini_keys(self) -> list[str]:
+        """GEMINI_API_KEY first, then GEMINI_API_KEYS; blanks and duplicates dropped."""
+        raw = [self.gemini_api_key or ""] + (self.gemini_api_keys or "").split(",")
+        return list(dict.fromkeys(k.strip().strip('"').strip("'") for k in raw if k and k.strip()))
+
+    @property
     def gemini_configured(self) -> bool:
-        return bool(self.gemini_api_key and self.gemini_model)
+        return bool(self.gemini_keys and self.gemini_model)
 
     @property
     def langfuse_configured(self) -> bool:

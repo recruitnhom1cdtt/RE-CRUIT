@@ -23,22 +23,33 @@ class Embedder(Protocol):
 class GeminiEmbedder:
     def __init__(self) -> None:
         s = get_settings()
-        if not (s.gemini_api_key and s.gemini_embedding_model):
+        if not (s.gemini_keys and s.gemini_embedding_model):
             raise RuntimeError("GEMINI_EMBEDDING_MODEL / GEMINI_API_KEY not configured")
         from google import genai
 
+        from app.services.llm import KeyRing
+
         self._s = s
-        self._client = genai.Client(api_key=s.gemini_api_key, http_options={"timeout": s.llm_timeout_seconds * 1000})
+        self._keys = KeyRing(s.gemini_keys, lambda k: genai.Client(
+            api_key=k, http_options={"timeout": s.llm_timeout_seconds * 1000}))
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         from google.genai import types
 
         out = []
         for i in range(0, len(texts), 100):  # API batch limit
-            r = self._client.models.embed_content(
-                model=self._s.gemini_embedding_model, contents=texts[i:i + 100],
-                config=types.EmbedContentConfig(output_dimensionality=self._s.embedding_dim),
-            )
+            while True:
+                idx, client = self._keys.current()
+                try:
+                    r = client.models.embed_content(
+                        model=self._s.gemini_embedding_model, contents=texts[i:i + 100],
+                        config=types.EmbedContentConfig(output_dimensionality=self._s.embedding_dim),
+                    )
+                    break
+                except Exception as exc:  # daily quota of this key: move on to the next key, if any
+                    if getattr(exc, "code", None) == 429 and "PerDay" in str(exc) and self._keys.mark_exhausted(idx):
+                        continue
+                    raise
             out += [e.values for e in r.embeddings]
         return out
 
@@ -123,7 +134,7 @@ def ensure_ingested() -> str:
     embeddings. Never raises: a failure only means RAG falls back to keyword search / no context."""
     try:
         s = get_settings()
-        if not (s.gemini_api_key and s.gemini_embedding_model):
+        if not (s.gemini_keys and s.gemini_embedding_model):
             return "skipped: no Gemini key"
         files = sorted(KNOWLEDGE_DIR.glob("*.json"))
         expected = 0

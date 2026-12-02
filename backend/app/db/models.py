@@ -60,6 +60,12 @@ class Job(TimestampMixin, Base):
     department: Mapped[str | None] = mapped_column(String(200))
     raw_text: Mapped[str] = mapped_column(Text)
     language: Mapped[str | None] = mapped_column(String(10))
+    # "upload" (HR uploaded a JD file) or "jd_agent" (drafted by the JD agent from a hiring request)
+    origin: Mapped[str] = mapped_column(String(20), default="upload", server_default="upload")
+    # Hiring request (yêu cầu tuyển dụng) the position was opened from: title, level, headcount, needs...
+    requisition: Mapped[dict | None] = mapped_column(JSONB)
+    # JD agent output kept for review: requirements with their source, checks, open questions for the HM
+    jd_draft: Mapped[dict | None] = mapped_column(JSONB)
 
     rubrics: Mapped[list["Rubric"]] = relationship(back_populates="job")
 
@@ -320,3 +326,44 @@ class InterviewAnswer(TimestampMixin, Base):
     rated_by_role: Mapped[str | None] = mapped_column(String(50))
     prompt_version: Mapped[str | None] = mapped_column(String(50))
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class InboxItem(TimestampMixin, Base):
+    """A CV received without a position (general application, referral, job fair, old applicant).
+    The intake agent routes it to open positions. `original_filename` is identity data (HR-only, like
+    candidate_identities); `redacted_segments` is the PII-redacted text the agent works on."""
+
+    __tablename__ = "inbox_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch_id: Mapped[str] = mapped_column(String(40))
+    file_path: Mapped[str] = mapped_column(Text)
+    file_sha256: Mapped[str] = mapped_column(String(64))
+    file_type: Mapped[str] = mapped_column(String(10))
+    original_filename: Mapped[str | None] = mapped_column(String(300))
+    # processing | screened | needs_review | talent_pool | duplicate | failed | dismissed
+    status: Mapped[str] = mapped_column(String(20), default="processing")
+    reason: Mapped[str | None] = mapped_column(Text)
+    redacted_segments: Mapped[list] = mapped_column(JSONB, default=list)
+    injection_suspected: Mapped[bool] = mapped_column(Boolean, default=False)
+    embedding: Mapped[list | None] = mapped_column(JSONB)
+    routing: Mapped[dict | None] = mapped_column(JSONB)
+    # positions suggested later (a new position opened that matches this CV); HR decides
+    suggested_job_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    run_ids: Mapped[list] = mapped_column(JSONB, default=list)
+    autonomy: Mapped[str] = mapped_column(String(10), default="auto")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class AgentAction(TimestampMixin, Base):
+    """What the agents did and why, and what humans did at the gates (one log, shown in the UI and used
+    to count human interventions). No PII: entity ids and short Vietnamese summaries only."""
+
+    __tablename__ = "agent_actions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor: Mapped[str] = mapped_column(String(30))  # agent name ("jd_agent", "intake_agent") or a human role
+    action: Mapped[str] = mapped_column(String(60))
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
+    entity_type: Mapped[str | None] = mapped_column(String(30))
+    entity_id: Mapped[str | None] = mapped_column(String(50))
+    summary: Mapped[str] = mapped_column(Text)
+    detail: Mapped[dict] = mapped_column(JSONB, default=dict)

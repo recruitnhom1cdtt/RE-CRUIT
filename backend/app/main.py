@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api import feedback, jobs, rubrics, runs
+from app.api import agent, feedback, jobs, rubrics, runs
 from app.core.checkpoint import ensure_checkpoint_tables
 from app.core import tracing
 from app.core.config import get_settings
@@ -55,6 +55,7 @@ register_error_handlers(app)
 app.include_router(jobs.router)
 app.include_router(rubrics.router)
 app.include_router(runs.router)
+app.include_router(agent.router)
 app.include_router(feedback.router)
 
 

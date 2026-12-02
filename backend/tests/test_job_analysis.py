@@ -14,7 +14,7 @@ from app.agents.nodes.job_analysis import (
 )
 from app.schemas.common import EvidenceType, Priority
 from app.schemas.jd import JDAnalysis
-from app.services.llm import LLMError, wrap_documents, DocumentBlock
+from app.services.llm import DocumentBlock, KeyRing, LLMError, wrap_documents
 from tests.fakes import JD_ANALYSIS, RUBRIC_PROPOSAL, FakeLLM
 
 
@@ -110,7 +110,7 @@ def test_gemini_quota_error_is_not_retried(monkeypatch):
     calls = []
     fake = llm_mod.GeminiLLM.__new__(llm_mod.GeminiLLM)
     fake._settings = SimpleNamespace(gemini_model="m", llm_temperature=0.1, schema_max_retry=2, rate_limit_max_waits=3)
-    fake._client = SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kw: calls.append(1) or (_ for _ in ()).throw(Boom())))
+    fake._keys = KeyRing(["k"], lambda k: SimpleNamespace(models=SimpleNamespace(generate_content=lambda **kw: calls.append(1) or (_ for _ in ()).throw(Boom()))))
     with pytest.raises(LLMError) as e:
         fake.generate(JDAnalysis, "sys", "task", [], "p", "v1")
     assert e.value.code == "llm_quota_exceeded" and len(calls) == 1
@@ -154,6 +154,6 @@ def test_per_minute_429_waits_then_succeeds(monkeypatch):
 
     fake = llm_mod.GeminiLLM.__new__(llm_mod.GeminiLLM)
     fake._settings = SimpleNamespace(gemini_model="m", llm_temperature=0.1, schema_max_retry=2, rate_limit_max_waits=3)
-    fake._client = SimpleNamespace(models=SimpleNamespace(generate_content=gen))
+    fake._keys = KeyRing(["k"], lambda k: SimpleNamespace(models=SimpleNamespace(generate_content=gen)))
     out, meta = fake.generate(JDAnalysis, "sys", "task", [], "p", "v1")
     assert sleeps == [3.0, 3.0] and meta.attempts == 1 and out.title == "BA Intern"

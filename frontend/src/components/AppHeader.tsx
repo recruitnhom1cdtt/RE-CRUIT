@@ -23,7 +23,9 @@ export function AppHeader() {
   const path = usePathname();
   const items = [
     { href: "/", label: "Trang chủ", active: path === "/" },
-    { href: "/jobs", label: "Vị trí tuyển dụng", active: path !== "/" },
+    { href: "/work", label: "Việc cần làm", active: path.startsWith("/work") },
+    { href: "/jobs", label: "Vị trí tuyển dụng", active: path.startsWith("/jobs") || path.startsWith("/rubrics") || path.startsWith("/runs") || path.startsWith("/requisitions") },
+    { href: "/inbox", label: "Hộp CV chung", active: path.startsWith("/inbox") },
   ];
   return (
     <header className="sticky top-0 z-30">
@@ -33,7 +35,7 @@ export function AppHeader() {
           <span>
             AI đề xuất <span className="text-amber">·</span> Hệ thống kiểm chứng <span className="text-amber">·</span> Con người quyết định
           </span>
-          <span className="hidden sm:inline">Hỗ trợ HR sàng lọc CV theo JD của từng vị trí</span>
+          <span className="hidden sm:inline">Agent tự làm việc thường lệ, con người quyết định ở các bước then chốt</span>
         </div>
       </div>
       <div className="border-b border-border bg-surface/95 shadow-[0_6px_20px_-12px_rgba(11,42,143,0.25)] backdrop-blur">

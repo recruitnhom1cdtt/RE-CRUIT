@@ -66,3 +66,14 @@ def _no_real_langfuse():
     tracing._client_ready, tracing._client = True, None
     yield
     tracing._client_ready, tracing._client = True, None
+
+
+@pytest.fixture(autouse=True)
+def _no_real_embedder():
+    """Agent endpoints must never call the real embedding API in tests (keys may exist in .env)."""
+    from app.api import agent
+
+    agent.overrides.clear()
+    agent.overrides["embedder"] = None
+    yield
+    agent.overrides.clear()

@@ -45,5 +45,10 @@ def set_decision(db: Session, run_id: int, candidate_id: str, status: str, note:
         from datetime import datetime, timezone
         current.decided_at = datetime.now(timezone.utc)
     db.add(AuditEvent(actor_role=role.value, action=f"candidate_decision:{status}", entity_type="candidate", entity_id=candidate_id))
+    from app.db.models import ScreeningRun
+    from app.services.agent_log import log_action
+    label = {"considering": "Cần cân nhắc", "interview": "Mời phỏng vấn", "not_suitable": "Không phù hợp", "none": "Bỏ quyết định"}
+    log_action(db, role.value, "candidate_decision", db.get(ScreeningRun, run_id).job_id, "candidate", candidate_id,
+               f"{candidate_id}: {label.get(status, status)}")
     db.commit()
     return decision_view(db.get(CandidateDecision, candidate_id))

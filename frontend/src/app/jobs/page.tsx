@@ -133,6 +133,18 @@ export default function JobsPage() {
         <Hint>Chỉ HR tải JD lên.</Hint>
       )}
 
+      <Card title="Mở vị trí mới bằng JD Agent">
+        <Hint>
+          Chưa có JD? Hiring Manager hoặc HR điền yêu cầu tuyển dụng; agent soạn JD và rubric nháp để HR rà soát, Hiring Manager phê duyệt.
+          CV không gắn vị trí thì tải vào <Link href="/inbox" className="underline">Hộp CV chung</Link>.
+        </Hint>
+        <div>
+          <Link href="/requisitions/new" className="inline-block rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">
+            Tạo yêu cầu tuyển dụng
+          </Link>
+        </div>
+      </Card>
+
       <ErrorText message={error} />
 
       <Card

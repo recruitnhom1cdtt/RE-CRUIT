@@ -44,6 +44,37 @@ def rate_limit_delay(exc: Exception, max_wait: float = 65.0) -> float | None:
     return 20.0 if "PerMinute" in msg else None
 
 
+class KeyRing:
+    """Round-robin over several API keys (GEMINI_API_KEY + GEMINI_API_KEYS). A key whose daily quota is
+    used up is skipped until the process restarts. Thread-safe: CV branches run in parallel."""
+
+    def __init__(self, keys: list[str], make_client):
+        import threading
+
+        self._clients = [make_client(k) for k in keys]
+        self._exhausted: set[int] = set()
+        self._idx = 0
+        self._lock = threading.Lock()
+
+    def __len__(self) -> int:
+        return len(self._clients)
+
+    def current(self) -> tuple[int, object]:
+        with self._lock:
+            return self._idx, self._clients[self._idx]
+
+    def mark_exhausted(self, idx: int) -> bool:
+        """Marks key `idx` as out of quota and moves to the next usable key. False if none is left."""
+        with self._lock:
+            self._exhausted.add(idx)
+            for step in range(1, len(self._clients) + 1):
+                j = (idx + step) % len(self._clients)
+                if j not in self._exhausted:
+                    self._idx = j
+                    return True
+            return False
+
+
 class LLMError(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -97,10 +128,8 @@ class GeminiLLM:
         from google import genai  # imported lazily so tests never need the SDK configured
 
         self._settings = settings
-        self._client = genai.Client(
-            api_key=settings.gemini_api_key,
-            http_options={"timeout": settings.llm_timeout_seconds * 1000},
-        )
+        self._keys = KeyRing(settings.gemini_keys, lambda k: genai.Client(
+            api_key=k, http_options={"timeout": settings.llm_timeout_seconds * 1000}))
 
     def generate(self, schema, system_instruction, task, documents, prompt_name, prompt_version):
         start = time.monotonic()
@@ -132,10 +161,12 @@ class GeminiLLM:
         errors: list[str] = []
         start = time.monotonic()
         attempt, rate_waits = 0, 0
+        model = s.gemini_model
         while attempt <= s.schema_max_retry:
             attempt += 1
+            key_idx, client = self._keys.current()
             try:
-                resp = self._client.models.generate_content(model=s.gemini_model, contents=contents, config=config)
+                resp = client.models.generate_content(model=model, contents=contents, config=config)
             except Exception as exc:
                 errors.append(f"api:{type(exc).__name__}")
                 code = getattr(exc, "code", None)
@@ -147,10 +178,20 @@ class GeminiLLM:
                         attempt -= 1  # a rate-limit wait is not a failed attempt
                         time.sleep(delay)
                         continue
+                    if delay is None and self._keys.mark_exhausted(key_idx):  # daily quota of this key: next key
+                        attempt -= 1
+                        continue
                     raise LLMError("llm_quota_exceeded",
                                    "Đã hết quota Gemini API (giới hạn lượt gọi). Thử lại sau hoặc nâng cấp gói API.") from exc
                 if isinstance(code, int) and 400 <= code < 500:  # other client errors are not transient
                     raise LLMError("llm_api_error", f"Gemini từ chối yêu cầu (HTTP {code}).") from exc
+                fallback = s.gemini_fallback_model
+                if fallback and model != fallback and (code == 503 or attempt > s.schema_max_retry):
+                    # The main model is overloaded ("high demand"): switch to the fallback model instead of
+                    # stopping the agent half-way. The model actually used is recorded in the call metadata.
+                    errors.append(f"fallback:{fallback}")
+                    model, attempt = fallback, 0
+                    continue
                 if attempt > s.schema_max_retry:
                     raise LLMError("llm_api_error", "Gọi Gemini thất bại.") from exc
                 time.sleep(min(2**attempt, 8))
@@ -165,7 +206,7 @@ class GeminiLLM:
             usage = getattr(resp, "usage_metadata", None)
             return parsed, LLMCallMeta(
                 # The configured name may be an alias; record the version Google actually served.
-                model=getattr(resp, "model_version", None) or s.gemini_model,
+                model=getattr(resp, "model_version", None) or model,
                 prompt_name=prompt_name,
                 prompt_version=prompt_version,
                 attempts=attempt,

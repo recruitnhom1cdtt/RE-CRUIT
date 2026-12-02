@@ -190,6 +190,9 @@ def hr_review(db: Session, rubric_id: int, role: Role) -> Rubric:
     rubric.hr_reviewed_by_role = role.value
     rubric.hr_reviewed_at = _now()
     _audit(db, role, "rubric_hr_reviewed", rubric.id)
+    from app.services.agent_log import log_action
+    log_action(db, role.value, "rubric_hr_reviewed", rubric.job_id, "rubric", str(rubric.id),
+               f"HR rà soát xong rubric v{rubric.version}; chờ Hiring Manager phê duyệt")
     db.flush()
     return rubric
 
@@ -202,6 +205,9 @@ def approve(db: Session, rubric_id: int, role: Role) -> Rubric:
     rubric.approved_by_role = role.value
     rubric.approved_at = _now()
     _audit(db, role, "rubric_approved_locked", rubric.id)
+    from app.services.agent_log import log_action
+    log_action(db, role.value, "rubric_approved_locked", rubric.job_id, "rubric", str(rubric.id),
+               f"Hiring Manager phê duyệt và khóa rubric v{rubric.version}; vị trí mở nhận CV")
     db.flush()
     return rubric
 

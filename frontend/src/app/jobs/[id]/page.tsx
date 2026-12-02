@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { VStack } from "@astryxdesign/core/VStack";
+import { JDPanel } from "@/components/JDPanel";
 import { PositionAnalytics } from "@/components/PositionAnalytics";
 import { RunLauncher } from "@/components/RunLauncher";
 import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, inputClass } from "@/components/ui";
@@ -43,7 +44,7 @@ const TABS = [
   { key: "ung-vien", label: "Ứng viên" },
   { key: "rubric", label: "Rubric" },
   { key: "sang-loc", label: "Sàng lọc CV" },
-  { key: "noi-dung-jd", label: "Nội dung JD" },
+  { key: "noi-dung-jd", label: "JD và nhật ký agent" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -187,7 +188,7 @@ export default function PositionPage() {
         subtitle={
           <>
             {job.department ? <b>{job.department} · </b> : null}
-            {`${job.source_filename ?? ""} · ${uniqueCvs} ứng viên (${cands?.length ?? 0} lượt chấm) · điểm cao nhất ${top !== null ? top.toFixed(1) : "–"}`}
+            {`${job.origin === "jd_agent" ? "JD do agent soạn" : (job.source_filename ?? "")} · ${uniqueCvs} ứng viên (${cands?.length ?? 0} lượt chấm) · điểm cao nhất ${top !== null ? top.toFixed(1) : "–"}`}
             {role === "hr" && !editing ? (
               <button
                 type="button"
@@ -396,9 +397,7 @@ export default function PositionPage() {
       {tab === "sang-loc" ? <RunLauncher jobId={job.id} rubrics={rubrics} /> : null}
 
       {tab === "noi-dung-jd" ? (
-        <Card title="Nội dung JD đã trích xuất">
-          <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{job.raw_text}</pre>
-        </Card>
+        <JDPanel job={job} locked={rubrics.some((r) => r.status === "approved_locked")} onChanged={load} />
       ) : null}
     </VStack>
   );
