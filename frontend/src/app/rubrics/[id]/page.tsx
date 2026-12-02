@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { useRole } from "@/lib/role";
+import { Stepper } from "@/components/Flow";
+import { ROLE_LABELS, useRole } from "@/lib/role";
 import {
   EVIDENCE_LABEL,
   EVIDENCE_TYPES,
@@ -31,7 +33,7 @@ function toEdit(r: Rubric): { groups: string[]; criteria: EditCriterion[] } {
 export default function RubricPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { role } = useRole();
+  const { role, setRole } = useRole();
   const [rubric, setRubric] = useState<Rubric | null>(null);
   const [groups, setGroups] = useState<string[]>([]);
   const [criteria, setCriteria] = useState<EditCriterion[]>([]);
@@ -241,12 +243,35 @@ export default function RubricPage() {
             <>
               {rubric.hr_reviewed_at ? `HR đã rà soát lúc ${new Date(rubric.hr_reviewed_at).toLocaleString("vi-VN")}. ` : ""}
               {rubric.approved_at ? `Hiring Manager phê duyệt lúc ${new Date(rubric.approved_at).toLocaleString("vi-VN")}.` : ""}
+              <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}#noi-dung-jd`)} className="ml-2 text-accent hover:underline">
+                Đối chiếu với JD
+              </button>
             </>
           }
         />
       </div>
 
-      <Banner status={locked ? "success" : "info"} title={locked ? "Rubric đã khóa" : "Bước tiếp theo"} description={nextStepText} collapsible={false} />
+      <Stepper stage={locked ? "screen" : rubric.status === "hr_reviewed" ? "approve" : "review"} />
+
+      <div className="flex flex-col gap-3 rounded-xl border-l-4 border-orange bg-orange/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-orange">{locked ? "Rubric đã khóa" : "Bước tiếp theo"}</p>
+          <p className="text-sm">{nextStepText}</p>
+        </div>
+        {locked ? (
+          <Link href={`/jobs/${rubric.job_id}#sang-loc`} className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md">
+            <span>Sang bước sàng lọc CV →</span>
+          </Link>
+        ) : rubric.status === "hr_reviewed" && role === "hr" ? (
+          <button type="button" className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md" onClick={() => setRole("hiring_manager")}>
+            <span>Chuyển sang vai trò {ROLE_LABELS.hiring_manager}</span>
+          </button>
+        ) : rubric.status === "draft" && role === "hiring_manager" ? (
+          <button type="button" className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md" onClick={() => setRole("hr")}>
+            <span>Chuyển sang vai trò {ROLE_LABELS.hr}</span>
+          </button>
+        ) : null}
+      </div>
 
       <ErrorText message={error} />
 

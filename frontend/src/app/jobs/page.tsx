@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { VStack } from "@astryxdesign/core/VStack";
-import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, fileInputClass } from "@/components/ui";
+import { MiniStepper } from "@/components/Flow";
+import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, fileInputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { useRole } from "@/lib/role";
+import { nextStep as flowNext, stageOf } from "@/lib/flow";
+import { ROLE_LABELS, useRole } from "@/lib/role";
 import type { JobSummary } from "@/lib/types";
 
 /** JDs uploaded from this browser, so a tester can tell their own uploads apart in the shared trial. */
@@ -27,12 +29,9 @@ function rememberMine(id: number) {
   }
 }
 
-/** What has to happen next for a JD, so users see where each one stands. */
-function nextStep(j: JobSummary): string {
-  if (!j.latest_rubric) return "Bước tiếp theo: HR phân tích JD";
-  if (j.latest_rubric.status === "draft") return "Bước tiếp theo: HR rà soát rubric";
-  if (j.latest_rubric.status === "hr_reviewed") return "Bước tiếp theo: Hiring Manager phê duyệt";
-  return "Sẵn sàng sàng lọc CV";
+function flowOf(j: JobSummary) {
+  const state = { latestStatus: j.latest_rubric?.status ?? null, hasLocked: j.latest_rubric?.status === "approved_locked", scored: j.scored_count ?? 0, undecided: 0 };
+  return { stage: stageOf(state), step: flowNext(state, { jobId: j.id, rubricId: j.latest_rubric?.id }) };
 }
 
 export default function JobsPage() {
@@ -46,6 +45,7 @@ export default function JobsPage() {
   const [mine, setMine] = useState<number[]>([]);
   const [onlyMine, setOnlyMine] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [showUpload, setShowUpload] = useState(false);
 
   const load = useCallback(() => {
     api<JobSummary[]>(`/api/jobs${showArchived ? "?include_archived=true" : ""}`, role)
@@ -95,13 +95,24 @@ export default function JobsPage() {
     <VStack gap={6}>
       <PageHeader
         title="Vị trí tuyển dụng"
-        subtitle="Mỗi vị trí gồm một JD (mô tả công việc), rubric để chấm, các lượt sàng lọc và danh sách ứng viên."
+        subtitle="Mỗi vị trí đi qua 5 bước: JD và rubric nháp → HR rà soát → Hiring Manager khóa rubric → nhận và sàng lọc CV → quyết định ứng viên."
       />
 
-      {role === "hr" ? (
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/requisitions/new" className="skew-btn brand-gradient px-5 py-2.5 text-sm text-white shadow-md">
+          <span>+ Mở vị trí mới (agent soạn JD)</span>
+        </Link>
+        {role === "hr" ? (
+          <Button variant="secondary" onClick={() => setShowUpload((v) => !v)}>
+            {showUpload ? "Đóng" : "Đã có file JD? Tải lên"}
+          </Button>
+        ) : null}
+      </div>
+
+      {role === "hr" && showUpload ? (
         <div id="tai-jd-moi" className="scroll-mt-4">
-          <Card title="Tải JD mới">
-            <Hint>File PDF hoặc DOCX, tối đa 10 MB.</Hint>
+          <Card title="Tải file JD có sẵn">
+            <Hint>File PDF hoặc DOCX, tối đa 10 MB. Sau khi tải, agent phân tích JD thành rubric nháp như với JD do agent soạn.</Hint>
             <div className="flex flex-wrap items-center gap-3">
               <input
                 type="file"
@@ -129,21 +140,7 @@ export default function JobsPage() {
             ) : null}
           </Card>
         </div>
-      ) : (
-        <Hint>Chỉ HR tải JD lên.</Hint>
-      )}
-
-      <Card title="Mở vị trí mới bằng JD Agent">
-        <Hint>
-          Chưa có JD? Hiring Manager hoặc HR điền yêu cầu tuyển dụng; agent soạn JD và rubric nháp để HR rà soát, Hiring Manager phê duyệt.
-          CV không gắn vị trí thì tải vào <Link href="/inbox" className="underline">Hộp CV chung</Link>.
-        </Hint>
-        <div>
-          <Link href="/requisitions/new" className="inline-block rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">
-            Tạo yêu cầu tuyển dụng
-          </Link>
-        </div>
-      </Card>
+      ) : null}
 
       <ErrorText message={error} />
 
@@ -167,7 +164,7 @@ export default function JobsPage() {
         {jobs === null ? (
           <Loading />
         ) : shown.length === 0 ? (
-          <Hint>{onlyMine ? "Bạn chưa tải JD nào từ trình duyệt này." : "Chưa có JD nào. HR tải JD đầu tiên ở khung phía trên."}</Hint>
+          <Hint>{onlyMine ? "Bạn chưa tải JD nào từ trình duyệt này." : "Chưa có vị trí nào. Bấm “Mở vị trí mới” để bắt đầu."}</Hint>
         ) : (
           <ul className="divide-y divide-border">
             {shown.map((j) => (
@@ -180,8 +177,15 @@ export default function JobsPage() {
                     {mine.includes(j.id) ? <Badge variant="info" label="Bạn tải lên" /> : null}
                     {j.archived ? <Badge variant="neutral" label="Đã ẩn" /> : null}
                   </div>
+                  <div className="mt-1">
+                    <MiniStepper stage={flowOf(j).stage} />
+                    {(() => {
+                      const st = flowOf(j).step;
+                      return st.who ? <span className="ml-2 text-xs text-muted">· chờ {ROLE_LABELS[st.who]}</span> : null;
+                    })()}
+                  </div>
                   <div className="text-xs text-muted">
-                    JD #{j.id} · {j.source_filename} · tải lên {new Date(j.created_at).toLocaleString("vi-VN")} · {nextStep(j)}
+                    {j.origin === "jd_agent" ? "JD do agent soạn" : j.source_filename} · {new Date(j.created_at).toLocaleString("vi-VN")}
                   </div>
                   {j.cv_count ? (
                     <div className="mt-1 flex flex-wrap gap-x-4 text-xs">
@@ -195,13 +199,9 @@ export default function JobsPage() {
                   ) : null}
                 </div>
                 <span className="flex items-center gap-3 text-sm text-muted">
-                  {j.latest_rubric ? (
-                    <>
-                      Rubric phiên bản {j.latest_rubric.version} <StatusBadge status={j.latest_rubric.status} />
-                    </>
-                  ) : (
-                    "Chưa có rubric"
-                  )}
+                  <Link href={`/jobs/${j.id}`} className="font-semibold text-accent hover:underline">
+                    Mở →
+                  </Link>
                   {role === "hr" ? (
                     j.archived ? (
                       <Button size="sm" variant="ghost" onClick={() => setArchived(j, false)}>

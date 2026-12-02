@@ -3,6 +3,7 @@
 // Trial page for the Astryx design system (Meta, beta). Logic is unchanged; only presentation moved
 // to Astryx components. Backup of the previous version: D:\RE-CRUIT-backup\frontend_truoc_astryx_20261117.
 import Link from "next/link";
+import { Stepper } from "@/components/Flow";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -161,6 +162,22 @@ export default function RunPage() {
           description="Trang tự cập nhật mỗi 2 giây. Mỗi CV mất khoảng 30–60 giây; bạn có thể rời trang và quay lại sau."
           collapsible={false}
         />
+      ) : null}
+
+      <Stepper stage={busy ? "screen" : "decide"} />
+      {!busy && run.candidates.some((c) => c.total_score !== null) ? (
+        <div className="flex flex-col gap-3 rounded-xl border-l-4 border-orange bg-orange/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-xs font-bold uppercase tracking-wider text-orange">Sàng lọc xong · Bước tiếp theo</p>
+            <p className="text-sm">
+              Xem điểm và bằng chứng của từng ứng viên rồi ghi quyết định (Mời phỏng vấn / Cần cân nhắc / Không phù hợp). Bấm tên ứng viên
+              bên dưới, hoặc xem chung với các ứng viên khác của vị trí.
+            </p>
+          </div>
+          <Link href={`/jobs/${run.job_id}#ung-vien`} className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md">
+            <span>Xem tất cả ứng viên của vị trí →</span>
+          </Link>
+        </div>
       ) : null}
 
       <Card elevation="low">

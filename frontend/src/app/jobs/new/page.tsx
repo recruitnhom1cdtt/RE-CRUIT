@@ -8,7 +8,7 @@ import { Loading } from "@/components/ui";
 export default function NewJobRedirect() {
   const router = useRouter();
   useEffect(() => {
-    router.replace("/jobs#tai-jd-moi");
+    router.replace("/requisitions/new");
   }, [router]);
-  return <Loading label="Đang mở trang tải JD…" />;
+  return <Loading label="Đang mở trang tạo vị trí…" />;
 }

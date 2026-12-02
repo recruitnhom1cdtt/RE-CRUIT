@@ -5,12 +5,14 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { VStack } from "@astryxdesign/core/VStack";
+import { NextStepCard, Stepper } from "@/components/Flow";
 import { JDPanel } from "@/components/JDPanel";
 import { PositionAnalytics } from "@/components/PositionAnalytics";
 import { RunLauncher } from "@/components/RunLauncher";
 import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { cleanFilename } from "@/lib/identity";
+import { nextStep, stageOf } from "@/lib/flow";
 import { useRole } from "@/lib/role";
 import { DecisionBadge } from "@/components/DecisionPanel";
 import {
@@ -40,11 +42,12 @@ type JobCandidate = {
   decision: Decision | null;
 };
 
+// In the order of the hiring process.
 const TABS = [
-  { key: "ung-vien", label: "Ứng viên" },
-  { key: "rubric", label: "Rubric" },
-  { key: "sang-loc", label: "Sàng lọc CV" },
-  { key: "noi-dung-jd", label: "JD và nhật ký agent" },
+  { key: "noi-dung-jd", label: "1. JD" },
+  { key: "rubric", label: "2. Rubric" },
+  { key: "sang-loc", label: "3. Sàng lọc CV" },
+  { key: "ung-vien", label: "4. Ứng viên và quyết định" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -108,11 +111,26 @@ export default function PositionPage() {
     return () => window.removeEventListener("hashchange", fromHash);
   }, []);
 
-  // A new position has no candidates yet: open the step that comes next.
+  // Where the position stands in the hiring process (one CV file = one applicant, however often it was screened).
+  const flow = useMemo(() => {
+    const decided = new Set((cands ?? []).filter((c) => c.decision).map((c) => c.file_sha256));
+    const scoredCvs = new Set((cands ?? []).filter((c) => c.total_score !== null).map((c) => c.file_sha256));
+    const state = {
+      latestStatus: rubrics[0]?.status ?? null,
+      hasLocked: rubrics.some((r) => r.status === "approved_locked"),
+      scored: scoredCvs.size,
+      undecided: [...scoredCvs].filter((sha) => !decided.has(sha)).length,
+    };
+    return { stage: stageOf(state), step: nextStep(state, { jobId: Number(id), rubricId: rubrics[0]?.id }) };
+  }, [cands, rubrics, id]);
+
+  // Without a link to a specific tab, open the tab of the current step.
+  const [autoTab, setAutoTab] = useState(false);
   useEffect(() => {
-    if (!job || cands === null || window.location.hash) return;
-    if (cands.length === 0) setTab(rubrics.some((r) => r.status === "approved_locked") ? "sang-loc" : "rubric");
-  }, [job, cands, rubrics]);
+    if (autoTab || !job || cands === null || window.location.hash) return;
+    if (flow.step.tab) setTab(flow.step.tab);
+    setAutoTab(true);
+  }, [job, cands, flow, autoTab]);
 
   const go = (k: TabKey) => {
     setTab(k);
@@ -205,22 +223,6 @@ export default function PositionPage() {
         }
       />
 
-      {role === "hr" ? (
-        <div className="-mt-3 flex justify-end">
-          <ConfirmButton
-            variant="ghost"
-            actionVariant="destructive"
-            confirmTitle="Xóa vị trí tuyển dụng này?"
-            confirmText="Xóa vĩnh viễn JD, mọi phiên bản rubric (kể cả rubric đã khóa), mọi lượt sàng lọc, CV, điểm, câu hỏi và quyết định của vị trí này. Không thể hoàn tác. Nếu chỉ muốn tạm ẩn, dùng nút “Ẩn” ở danh sách vị trí."
-            confirmLabel="Xóa vĩnh viễn"
-            loading={deleting}
-            onConfirm={deleteJob}
-          >
-            Xóa vị trí
-          </ConfirmButton>
-        </div>
-      ) : null}
-
       {editing ? (
         <Card title="Thông tin vị trí tuyển dụng">
           <div className="grid gap-3 md:grid-cols-2">
@@ -251,6 +253,9 @@ export default function PositionPage() {
         </Card>
       ) : null}
 
+      <Stepper stage={flow.stage} />
+      <NextStepCard step={flow.step} jobId={job.id} onTab={go} />
+
       <ErrorText message={error} />
 
       <nav className="flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Các phần của vị trí tuyển dụng">
@@ -275,7 +280,10 @@ export default function PositionPage() {
             <Loading />
           ) : cands.length === 0 ? (
             <Hint>
-              Chưa có ứng viên. {latest?.status === "approved_locked" ? "Sang tab “Sàng lọc CV” để tải CV." : "Rubric cần được duyệt và khóa trước (tab “Rubric”)."}
+              Chưa có ứng viên.{" "}
+              {rubrics.some((r) => r.status === "approved_locked")
+                ? "Tải CV ở mục “3. Sàng lọc CV”, hoặc thả CV vào Hộp CV chung để agent tự xếp vào vị trí này."
+                : "Vị trí chỉ nhận CV sau khi rubric được HR rà soát và Hiring Manager khóa."}
             </Hint>
           ) : (
             <>
@@ -399,6 +407,24 @@ export default function PositionPage() {
       {tab === "noi-dung-jd" ? (
         <JDPanel job={job} locked={rubrics.some((r) => r.status === "approved_locked")} onChanged={load} />
       ) : null}
+
+      {role === "hr" && tab === "noi-dung-jd" ? (
+        <div className="flex justify-end border-t border-border pt-4">
+          <ConfirmButton
+            variant="ghost"
+            actionVariant="destructive"
+            confirmTitle="Xóa vị trí tuyển dụng này?"
+            confirmText="Xóa vĩnh viễn JD, mọi phiên bản rubric (kể cả rubric đã khóa), mọi lượt sàng lọc, CV, điểm, câu hỏi và quyết định của vị trí này. Không thể hoàn tác. Nếu chỉ muốn tạm ẩn, dùng nút “Ẩn” ở danh sách vị trí."
+            confirmLabel="Xóa vĩnh viễn"
+            loading={deleting}
+            onConfirm={deleteJob}
+          >
+            Xóa vị trí
+          </ConfirmButton>
+        </div>
+      ) : null}
+
+
     </VStack>
   );
 }

@@ -25,7 +25,7 @@ export function AppHeader() {
     { href: "/", label: "Trang chủ", active: path === "/" },
     { href: "/work", label: "Việc cần làm", active: path.startsWith("/work") },
     { href: "/jobs", label: "Vị trí tuyển dụng", active: path.startsWith("/jobs") || path.startsWith("/rubrics") || path.startsWith("/runs") || path.startsWith("/requisitions") },
-    { href: "/inbox", label: "Hộp CV chung", active: path.startsWith("/inbox") },
+    ...(role === "hr" ? [{ href: "/inbox", label: "Hộp CV chung", active: path.startsWith("/inbox") }] : []),
   ];
   return (
     <header className="sticky top-0 z-30">

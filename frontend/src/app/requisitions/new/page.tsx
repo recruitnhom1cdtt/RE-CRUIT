@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Stepper } from "@/components/Flow";
 import { Card, ConfirmButton, ErrorText, Hint, PageHeader, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
@@ -67,6 +68,7 @@ export default function NewRequisitionPage() {
         title="Yêu cầu tuyển dụng mới"
         subtitle="Hiring Manager nêu nhu cầu; JD Agent soạn JD và đề xuất rubric. Sau đó HR rà soát, Hiring Manager phê duyệt và khóa."
       />
+      <Stepper stage="jd" />
       <Card title="Thông tin vị trí">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Tên vị trí *">

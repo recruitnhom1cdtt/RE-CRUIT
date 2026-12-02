@@ -7,16 +7,16 @@ import { api, type Health } from "@/lib/api";
 import { ROLE_HINT, ROLE_LABELS, useRole } from "@/lib/role";
 
 const STEPS: { who: string; title: string; text: string }[] = [
-  { who: "HR", title: "Tải JD", text: "Tải JD đã thống nhất, bấm “Phân tích JD”. AI đề xuất bộ tiêu chí chấm (rubric)." },
-  { who: "HR", title: "Rà soát rubric", text: "Sửa tiêu chí, mức ưu tiên, trọng số; lưu rồi đánh dấu đã rà soát." },
-  { who: "Hiring Manager", title: "Khóa rubric", text: "Kiểm tra yêu cầu chuyên môn, phê duyệt và khóa. Rubric đã khóa không sửa được." },
-  { who: "HR", title: "Sàng lọc CV", text: "Tải tối đa 10 CV. Thông tin cá nhân được tách riêng trước khi gửi cho AI." },
-  { who: "HR & HM", title: "Xem và quyết định", text: "Xem điểm, bằng chứng, Skill Gap, câu hỏi phỏng vấn; tự ghi quyết định cho từng ứng viên." },
+  { who: "Hiring Manager + agent", title: "JD và rubric nháp", text: "Hiring Manager nêu nhu cầu tuyển; JD Agent soạn JD rồi đề xuất bộ tiêu chí chấm (rubric). Đã có JD thì HR tải lên." },
+  { who: "HR", title: "HR rà soát", text: "Đọc JD và rubric nháp, sửa tiêu chí, mức ưu tiên, trọng số; đánh dấu đã rà soát." },
+  { who: "Hiring Manager", title: "Duyệt và khóa rubric", text: "Kiểm tra yêu cầu chuyên môn rồi khóa. Rubric đã khóa không sửa được; vị trí bắt đầu nhận CV." },
+  { who: "Agent + HR", title: "Nhận và sàng lọc CV", text: "Tải CV cho vị trí, hoặc thả vào Hộp CV chung để agent tự xếp vị trí và chấm khi phù hợp rõ." },
+  { who: "HR + Hiring Manager", title: "Quyết định, phỏng vấn", text: "Xem điểm, bằng chứng, Skill Gap; ghi quyết định; dùng câu hỏi phỏng vấn agent gợi ý." },
 ];
 
 const AGENTS: { name: string; text: string }[] = [
-  { name: "Phân tích JD", text: "Đề xuất rubric, mỗi tiêu chí kèm câu căn cứ trích từ JD; tự loại yêu cầu phân biệt đối xử." },
-  { name: "Đọc CV & bảo vệ dữ liệu", text: "Đọc PDF/DOCX, tách thông tin cá nhân bằng luật, gắn cờ CV bất thường hoặc có câu lệnh chèn." },
+  { name: "JD Agent", text: "Soạn JD từ yêu cầu tuyển dụng, giữ đúng yêu cầu bắt buộc của Hiring Manager, loại yêu cầu phân biệt đối xử, rồi đề xuất rubric." },
+  { name: "Agent nhận CV", text: "Đọc PDF/DOCX, tách thông tin cá nhân, tìm vị trí phù hợp; chỉ tự sàng lọc khi phù hợp rõ, còn lại chờ HR." },
   { name: "Đánh giá & kiểm chứng", text: "Gán 1 trong 4 trạng thái kèm trích dẫn; kiểm chứng 2 lớp; điểm do Python tính." },
   { name: "Trợ lý tuyển dụng", text: "Bảng so sánh, biểu đồ Radar, câu hỏi phỏng vấn kèm dấu hiệu câu trả lời tốt." },
 ];
@@ -101,8 +101,8 @@ export default function Home() {
                 Mỗi kết luận kèm trích dẫn nguyên văn từ CV và được kiểm tra tự động. Điểm do Python tính theo rubric đã khóa. Quyết định luôn thuộc về con người.
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-4">
-                <Link href="/jobs" className="skew-btn navy-gradient px-6 py-3 text-sm text-white shadow-lg">
-                  <span>Bắt đầu sàng lọc →</span>
+                <Link href="/work" className="skew-btn navy-gradient px-6 py-3 text-sm text-white shadow-lg">
+                  <span>Bắt đầu: xem việc cần làm →</span>
                 </Link>
                 <a href="#quy-trinh" className="skew-btn bg-white/95 px-5 py-3 text-sm text-navy shadow">
                   <span>Xem quy trình</span>
@@ -132,7 +132,7 @@ export default function Home() {
 
       {/* WORKFLOW */}
       <section id="quy-trinh" className="scroll-mt-28 space-y-8">
-        <SectionTitle title="Quy trình 5 bước, có người duyệt">
+        <SectionTitle title="Một vị trí, 5 bước, con người duyệt ở các bước then chốt">
           Bạn đang ở vai trò <b className="text-navy">{ROLE_LABELS[role]}</b>: {ROLE_HINT[role]} Đổi vai trò ở góc trên bên phải.
         </SectionTitle>
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -148,8 +148,8 @@ export default function Home() {
           ))}
         </ol>
         <div className="flex justify-center">
-          <Link href="/jobs" className="skew-btn brand-gradient px-7 py-3 text-sm text-white shadow-md">
-            <span>Mở Vị trí tuyển dụng →</span>
+          <Link href="/requisitions/new" className="skew-btn brand-gradient px-7 py-3 text-sm text-white shadow-md">
+            <span>Mở vị trí mới →</span>
           </Link>
         </div>
       </section>
@@ -161,7 +161,7 @@ export default function Home() {
             <p className="text-5xl font-extrabold text-amber">4</p>
             <p className="mt-2 text-xl font-bold text-white">agent AI trong một workflow LangGraph</p>
             <p className="mt-3 text-sm text-white/80">
-              Workflow dừng lại chờ HR rà soát và Hiring Manager khóa rubric rồi mới chấm CV. Mọi bằng chứng phải qua bộ kiểm chứng trước khi được tính điểm.
+              Agent tự làm các bước thường lệ và chỉ dừng ở các cổng duyệt: HR rà soát, Hiring Manager khóa rubric, con người quyết định ứng viên. Mọi bằng chứng phải qua bộ kiểm chứng trước khi được tính điểm.
             </p>
           </div>
           <div className="space-y-6">
