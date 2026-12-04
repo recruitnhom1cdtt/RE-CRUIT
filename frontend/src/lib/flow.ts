@@ -1,34 +1,26 @@
-/** The hiring process of one position, as one shared model for every page (stepper, next step, lists). */
+/** The lifecycle of one position, as one shared model for every page (stepper, next step, lists). */
 import type { Role } from "./role";
-import type { RubricStatus } from "./types";
+import type { JobStatus, Position } from "./types";
 
-export type StageKey = "jd" | "review" | "approve" | "screen" | "decide";
+export type StageKey = "jd" | "approve" | "open" | "contact";
 
 export const STAGES: { key: StageKey; label: string; who: string }[] = [
-  { key: "jd", label: "JD và rubric nháp", who: "Agent soạn" },
-  { key: "review", label: "HR rà soát", who: "HR" },
-  { key: "approve", label: "Duyệt và khóa rubric", who: "Hiring Manager" },
-  { key: "screen", label: "Nhận và sàng lọc CV", who: "Agent + HR" },
-  { key: "decide", label: "Quyết định, phỏng vấn", who: "HR + Hiring Manager" },
+  { key: "jd", label: "Soạn JD và rubric", who: "HR + Job Creation Agent" },
+  { key: "approve", label: "Phê duyệt", who: "Hiring Manager" },
+  { key: "open", label: "Mở – đối sánh từ kho", who: "Agent tự chạy" },
+  { key: "contact", label: "Xem đánh giá, liên hệ", who: "HR" },
 ];
 
-export type PositionState = {
-  /** Status of the newest rubric version, null when the JD has not been analysed yet. */
-  latestStatus: RubricStatus | null;
-  /** Some version is locked (CVs can be screened even while a newer draft is being reviewed). */
-  hasLocked: boolean;
-  scored: number;
-  undecided: number;
-};
+export const stageIndex = (k: StageKey) => STAGES.findIndex((s) => s.key === k);
 
-export function stageOf(s: PositionState): StageKey {
-  if (!s.latestStatus) return "jd";
-  if (s.latestStatus === "draft") return "review";
-  if (s.latestStatus === "hr_reviewed") return "approve";
-  return s.scored > 0 ? "decide" : "screen";
+export function stageOf(p: Pick<Position, "status" | "counts">): StageKey {
+  if (p.status === "draft") return "jd";
+  if (p.status === "pending_approval") return "approve";
+  if ((p.counts?.evaluated ?? 0) > 0) return "contact";
+  return "open";
 }
 
-export const stageIndex = (k: StageKey) => STAGES.findIndex((s) => s.key === k);
+export const ENDED: JobStatus[] = ["closed", "cancelled"];
 
 export type NextStep = {
   /** Who must act now; null = nobody is blocked (the agents keep working). */
@@ -36,63 +28,64 @@ export type NextStep = {
   title: string;
   text: string;
   /** Tab of the position page (or a full href) where the action lives. */
-  tab?: "noi-dung-jd" | "rubric" | "sang-loc" | "ung-vien";
+  tab?: "jd" | "rubric" | "ung-vien" | "lich-su";
   href?: string;
   cta: string;
 };
 
-export function nextStep(s: PositionState, ids: { jobId: number; rubricId?: number | null }): NextStep {
-  const rubricHref = ids.rubricId ? `/rubrics/${ids.rubricId}` : undefined;
-  switch (stageOf(s)) {
-    case "jd":
-      return {
-        who: "hr",
-        title: "Phân tích JD thành rubric",
-        text: "JD đã có. Cho agent đọc JD và đề xuất bộ tiêu chí chấm (rubric), khoảng 1 phút.",
-        tab: "rubric",
-        cta: "Mở phần Rubric",
-      };
-    case "review":
-      return {
-        who: "hr",
-        title: "Rà soát JD và rubric nháp",
-        text: "Đọc JD và các tiêu chí agent đề xuất, sửa nếu cần, rồi bấm “Đánh dấu HR đã rà soát”.",
-        href: rubricHref,
-        tab: "rubric",
-        cta: "Mở rubric để rà soát",
-      };
-    case "approve":
-      return {
-        who: "hiring_manager",
-        title: "Phê duyệt và khóa rubric",
-        text: "HR đã rà soát. Hiring Manager kiểm tra yêu cầu chuyên môn rồi khóa. Sau khi khóa, vị trí bắt đầu nhận CV.",
-        href: rubricHref,
-        tab: "rubric",
-        cta: "Mở rubric để duyệt",
-      };
-    case "screen":
-      return {
-        who: "hr",
-        title: "Nhận CV và sàng lọc",
-        text: "Rubric đã khóa. Tải CV trực tiếp cho vị trí này, hoặc thả CV vào Hộp CV chung để agent tự xếp vào đúng vị trí.",
-        tab: "sang-loc",
-        cta: "Tải CV để sàng lọc",
-      };
-    case "decide":
-      return s.undecided > 0
-        ? {
-            who: null,
-            title: `${s.undecided} ứng viên chờ quyết định`,
-            text: "Xem điểm và bằng chứng của từng ứng viên, rồi chọn Mời phỏng vấn / Cần cân nhắc / Không phù hợp. HR hoặc Hiring Manager đều quyết được.",
-            tab: "ung-vien",
-            cta: "Xem ứng viên",
-          }
-        : {
-            who: null,
-            title: "Đã quyết định hết ứng viên hiện có",
-            text: "Ứng viên được mời phỏng vấn có sẵn câu hỏi phỏng vấn trong trang chi tiết. Vẫn có thể nhận thêm CV.",
-            tab: "ung-vien",
-            cta: "Xem ứng viên",
-          };
+export function nextStep(p: Position): NextStep {
+  const latest = p.latest_rubric;
+  if (p.status === "closed" || p.status === "cancelled") {
+    return { who: null, title: `Vị trí ${p.status === "closed" ? "đã đóng" : "đã hủy"}`, text: "Kết quả và lịch sử vẫn được giữ để tra cứu.", tab: "lich-su", cta: "Xem lịch sử" };
   }
+  if (latest?.status === "hr_reviewed") {
+    return {
+      who: "hiring_manager",
+      title: "Phê duyệt JD và rubric",
+      text: "HR đã gửi. Kiểm tra JD và tiêu chí. Phê duyệt thì vị trí mở và agent tự tìm ứng viên trong kho; chưa ổn thì yêu cầu chỉnh sửa.",
+      tab: "rubric",
+      cta: "Xem để phê duyệt",
+    };
+  }
+  if (p.status === "draft" || latest?.status === "draft") {
+    if (p.review_comment) {
+      return { who: "hr", title: "Sửa theo góp ý của Hiring Manager", text: p.review_comment, tab: "jd", cta: "Mở JD và trao đổi với agent" };
+    }
+    if (!latest) {
+      return { who: "hr", title: "Nhờ agent đề xuất rubric", text: "JD đã có. Trao đổi thêm với agent nếu cần, rồi bấm “Đề xuất rubric từ JD”.", tab: "jd", cta: "Mở JD" };
+    }
+    if (p.rubric_outdated) {
+      return { who: "hr", title: "Rubric chưa theo JD mới", text: "JD vừa được sửa. Đề xuất lại rubric, hoặc tự chỉnh rubric cho khớp, rồi gửi phê duyệt.", tab: "jd", cta: "Mở JD" };
+    }
+    return {
+      who: "hr",
+      title: p.status === "draft" ? "Rà soát rubric và gửi phê duyệt" : "Rubric phiên bản mới chờ gửi duyệt",
+      text: "Xem các tiêu chí agent đề xuất, chỉnh nếu cần, rồi bấm “Gửi Hiring Manager phê duyệt”.",
+      tab: "rubric",
+      cta: "Mở rubric",
+    };
+  }
+  if (p.status === "paused") {
+    return { who: "hr", title: "Vị trí đang tạm dừng", text: "Agent không đối sánh ứng viên mới cho vị trí này cho tới khi mở lại.", tab: "jd", cta: "Xem vị trí" };
+  }
+  const c = p.counts;
+  if (c.needs_hr_review > 0) {
+    return { who: "hr", title: `${c.needs_hr_review} ứng viên AI chưa chắc chắn`, text: "Xem lý do AI đưa ra và quyết định có đánh giá chi tiết hay không.", tab: "ung-vien", cta: "Xem ứng viên" };
+  }
+  if (c.evaluated > c.contacted) {
+    return {
+      who: "hr",
+      title: `${c.evaluated - c.contacted} ứng viên đã đánh giá, chưa liên hệ`,
+      text: "Xem bằng chứng, ghi phản hồi đồng ý/không đồng ý với đánh giá, rồi ghi nhận kết quả liên hệ.",
+      tab: "ung-vien",
+      cta: "Xem ứng viên",
+    };
+  }
+  return {
+    who: null,
+    title: "Vị trí đang mở",
+    text: "Agent tự đối sánh mỗi khi có CV mới được đồng ý xử lý dữ liệu. Tải CV vào Kho ứng viên để có thêm ứng viên.",
+    href: "/candidates",
+    cta: "Mở Kho ứng viên",
+  };
 }

@@ -1,7 +1,11 @@
 """PostgreSQL schema (Tracker F21; IMPLEMENTATION_PLAN §5.2).
 
-Privacy rule (PROJECT_CONTEXT §7.6): PII lives ONLY in `candidate_identities`. No other
-table may store names, contacts or sensitive attributes. `cv_documents` holds redacted text.
+Privacy rule (PROJECT_CONTEXT §7.6): PII lives ONLY in `candidate_identities` (per screening) and
+`pool_identities` (per person in the Candidate Pool), plus original file names. No other table may
+store names, contacts or sensitive attributes. `cv_documents` / document versions hold redacted text.
+
+RE:CRUIT 2.0 vocabulary: `pool_candidates` is the Candidate (one person); `candidates` (CAND-xxx) is one
+Screening Evaluation of one CV version against one rubric version.
 """
 
 from datetime import datetime
@@ -66,6 +70,14 @@ class Job(TimestampMixin, Base):
     requisition: Mapped[dict | None] = mapped_column(JSONB)
     # JD agent output kept for review: requirements with their source, checks, open questions for the HM
     jd_draft: Mapped[dict | None] = mapped_column(JSONB)
+    # Job Position lifecycle: draft -> pending_approval -> open -> paused / closed / cancelled.
+    # Only `open` positions take part in matching (BR01).
+    status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # HR <-> Job Creation Agent conversation: [{role: "agent"|"hr", text, at, jd_version}]
+    conversation: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    # Hiring Manager's request for changes (shown to HR until the next submission)
+    review_comment: Mapped[str | None] = mapped_column(Text)
 
     rubrics: Mapped[list["Rubric"]] = relationship(back_populates="job")
 
@@ -93,6 +105,8 @@ class Rubric(TimestampMixin, Base):
     excluded_requirements: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     # LangGraph thread paused at the HITL interrupt for this rubric (F28)
     workflow_thread_id: Mapped[str | None] = mapped_column(String(100))
+    # JD version the rubric was derived from (BR02: JD and rubric are versioned together)
+    jd_version_id: Mapped[int | None] = mapped_column(ForeignKey("job_descriptions.id", ondelete="SET NULL"))
     hr_reviewed_by_role: Mapped[str | None] = mapped_column(String(50))
     hr_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approved_by_role: Mapped[str | None] = mapped_column(String(50))
@@ -154,6 +168,12 @@ class Candidate(TimestampMixin, Base):
     parse_warnings: Mapped[list] = mapped_column(JSONB, default=list)
     parse_error: Mapped[str | None] = mapped_column(Text)
     screening_error: Mapped[str | None] = mapped_column(Text)
+    # Traceability (BR12): the person, the CV version and the match this evaluation belongs to.
+    pool_candidate_id: Mapped[int | None] = mapped_column(ForeignKey("pool_candidates.id", ondelete="SET NULL"))
+    cv_version_id: Mapped[int | None] = mapped_column(ForeignKey("candidate_document_versions.id", ondelete="SET NULL"))
+    match_id: Mapped[int | None] = mapped_column(ForeignKey("candidate_job_matches.id", ondelete="SET NULL"))
+    # BR13: superseded by a newer CV or rubric version; kept for audit, never overwritten.
+    stale: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class CandidateIdentity(Base):
@@ -328,30 +348,192 @@ class InterviewAnswer(TimestampMixin, Base):
     evaluated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class InboxItem(TimestampMixin, Base):
-    """A CV received without a position (general application, referral, job fair, old applicant).
-    The intake agent routes it to open positions. `original_filename` is identity data (HR-only, like
-    candidate_identities); `redacted_segments` is the PII-redacted text the agent works on."""
+class JobDescription(TimestampMixin, Base):
+    """Versions of a position's JD (BR02). jobs.raw_text mirrors the latest version."""
 
-    __tablename__ = "inbox_items"
+    __tablename__ = "job_descriptions"
+    __table_args__ = (UniqueConstraint("job_id", "version", name="uq_jd_job_version"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    batch_id: Mapped[str] = mapped_column(String(40))
-    file_path: Mapped[str] = mapped_column(Text)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(20))  # upload | jd_agent | agent_revision | hr_edit | legacy
+    note: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(String(50))
+
+
+# ---------------------------------------------------------------- Candidate Pool
+class PoolCandidate(TimestampMixin, Base):
+    """One person (Candidate). Status: incomplete | active | needs_review | restricted | archived."""
+
+    __tablename__ = "pool_candidates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    status: Mapped[str] = mapped_column(String(20), default="incomplete", server_default="incomplete")
+    # Latest normalized profile (redacted, no PII) + its embedding, for matching.
+    profile: Mapped[dict | None] = mapped_column(JSONB)
+    embedding: Mapped[list | None] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PoolIdentity(Base):
+    """HR-only PII of a person in the pool, used for identity resolution (email + phone)."""
+
+    __tablename__ = "pool_identities"
+    pool_candidate_id: Mapped[int] = mapped_column(ForeignKey("pool_candidates.id", ondelete="CASCADE"), primary_key=True)
+    full_name: Mapped[str | None] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(50))
+
+
+class CandidateDocumentRecord(TimestampMixin, Base):
+    __tablename__ = "candidate_documents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pool_candidate_id: Mapped[int] = mapped_column(ForeignKey("pool_candidates.id", ondelete="CASCADE"))
+    source: Mapped[str | None] = mapped_column(String(200))  # where HR got the CV (email, job fair, referral...)
+
+
+class CandidateDocumentVersion(TimestampMixin, Base):
+    """One uploaded file. Status: uploaded | pending_permission | queued | processing | completed |
+    needs_review | failed | restricted | deleted. A new CV never overwrites an old one (BR10)."""
+
+    __tablename__ = "candidate_document_versions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("candidate_documents.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    file_path: Mapped[str | None] = mapped_column(Text)
     file_sha256: Mapped[str] = mapped_column(String(64))
     file_type: Mapped[str] = mapped_column(String(10))
-    original_filename: Mapped[str | None] = mapped_column(String(300))
-    # processing | screened | needs_review | talent_pool | duplicate | failed | dismissed
-    status: Mapped[str] = mapped_column(String(20), default="processing")
-    reason: Mapped[str | None] = mapped_column(Text)
+    original_filename: Mapped[str | None] = mapped_column(String(300))  # identity data: HR only
+    status: Mapped[str] = mapped_column(String(30), default="uploaded")
     redacted_segments: Mapped[list] = mapped_column(JSONB, default=list)
     injection_suspected: Mapped[bool] = mapped_column(Boolean, default=False)
-    embedding: Mapped[list | None] = mapped_column(JSONB)
-    routing: Mapped[dict | None] = mapped_column(JSONB)
-    # positions suggested later (a new position opened that matches this CV); HR decides
-    suggested_job_ids: Mapped[list] = mapped_column(JSONB, default=list)
-    run_ids: Mapped[list] = mapped_column(JSONB, default=list)
-    autonomy: Mapped[str] = mapped_column(String(10), default="auto")
+    parse_warnings: Mapped[list] = mapped_column(JSONB, default=list)
+    error: Mapped[str | None] = mapped_column(Text)
+
+
+class CandidateProfileVersion(TimestampMixin, Base):
+    """Normalized information extracted from one CV version, with its source and time (BR11)."""
+
+    __tablename__ = "candidate_profile_versions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pool_candidate_id: Mapped[int] = mapped_column(ForeignKey("pool_candidates.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    source_version_id: Mapped[int | None] = mapped_column(ForeignKey("candidate_document_versions.id", ondelete="SET NULL"))
+    structured: Mapped[dict] = mapped_column(JSONB)
+    created_by: Mapped[str] = mapped_column(String(50), default="candidate_intelligence")
+
+
+class CandidatePermission(TimestampMixin, Base):
+    """Data-processing permission history (latest row = current). status: pending | granted | declined |
+    expired | revoked. scope: current_openings (positions open now) | talent_pool (also future positions)."""
+
+    __tablename__ = "candidate_permissions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pool_candidate_id: Mapped[int] = mapped_column(ForeignKey("pool_candidates.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(20))
+    scope: Mapped[str | None] = mapped_column(String(30))
+    method: Mapped[str | None] = mapped_column(String(100))
+    evidence: Mapped[str | None] = mapped_column(Text)
+    granted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recorded_by: Mapped[str] = mapped_column(String(50))
+
+
+class CandidateIdentityMatch(TimestampMixin, Base):
+    """Two pool candidates that may be the same person. status: pending | merged | rejected."""
+
+    __tablename__ = "candidate_identity_matches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    new_candidate_id: Mapped[int] = mapped_column(ForeignKey("pool_candidates.id", ondelete="CASCADE"))
+    existing_candidate_id: Mapped[int] = mapped_column(ForeignKey("pool_candidates.id", ondelete="CASCADE"))
+    signals: Mapped[list] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    resolved_by: Mapped[str | None] = mapped_column(String(50))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CandidateJobMatch(TimestampMixin, Base):
+    """Candidate x Job (many-to-many). Not an application (BR08). status: queued | matching | matched |
+    not_matched | evaluation_pending | evaluating | evaluated | needs_hr_review | error | stale."""
+
+    __tablename__ = "candidate_job_matches"
+    __table_args__ = (UniqueConstraint("pool_candidate_id", "job_id", name="uq_match_candidate_job"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pool_candidate_id: Mapped[int] = mapped_column(ForeignKey("pool_candidates.id", ondelete="CASCADE"))
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(30), default="queued")
+    origin: Mapped[str] = mapped_column(String(20), default="intake")  # intake | rediscovery | manual | legacy
+    similarity: Mapped[float | None] = mapped_column(Float)
+    fit: Mapped[str | None] = mapped_column(String(10))  # good | partial | none
+    reason: Mapped[str | None] = mapped_column(Text)
+    quotes: Mapped[list] = mapped_column(JSONB, default=list)
+    cv_version_id: Mapped[int | None] = mapped_column(ForeignKey("candidate_document_versions.id", ondelete="SET NULL"))
+    rubric_id: Mapped[int | None] = mapped_column(ForeignKey("rubrics.id", ondelete="SET NULL"))
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("screening_runs.id", ondelete="SET NULL"))
+    evaluation_id: Mapped[str | None] = mapped_column(ForeignKey("candidates.id", ondelete="SET NULL"))
+    error: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class HRFeedback(TimestampMixin, Base):
+    """HR agrees / disagrees with one evaluation (BR17). Never changes the rubric or the model (BR18)."""
+
+    __tablename__ = "hr_feedback"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    evaluation_id: Mapped[str] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"))
+    agree: Mapped[bool] = mapped_column(Boolean)
+    reason: Mapped[str | None] = mapped_column(Text)
+    criterion_id: Mapped[str | None] = mapped_column(String(10))
+    role: Mapped[str] = mapped_column(String(50))
+
+
+class CandidateContact(TimestampMixin, Base):
+    """Contact history; HR contacts the candidate outside the system (BR19). status: not_contacted |
+    approved_to_contact | contacted | interested | not_interested | no_response."""
+
+    __tablename__ = "candidate_contacts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pool_candidate_id: Mapped[int] = mapped_column(ForeignKey("pool_candidates.id", ondelete="CASCADE"))
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(30))
+    channel: Mapped[str | None] = mapped_column(String(50))
+    summary: Mapped[str | None] = mapped_column(Text)
+    contacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    role: Mapped[str] = mapped_column(String(50))
+
+
+# ---------------------------------------------------------------- orchestration
+class WorkflowEvent(TimestampMixin, Base):
+    """Business event handled by the Recruitment Orchestrator. status: pending | running | done | failed |
+    skipped. `idempotency_key` stops the same event being processed twice."""
+
+    __tablename__ = "workflow_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    type: Mapped[str] = mapped_column(String(50))
+    entity_type: Mapped[str] = mapped_column(String(30))
+    entity_id: Mapped[str] = mapped_column(String(50))
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict)
+    idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    result: Mapped[dict] = mapped_column(JSONB, default=dict)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AgentRun(TimestampMixin, Base):
+    """One run of one agent (input reference, output summary, duration, error). No PII."""
+
+    __tablename__ = "agent_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int | None] = mapped_column(ForeignKey("workflow_events.id", ondelete="SET NULL"))
+    agent: Mapped[str] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(20), default="running")  # running | succeeded | failed
+    input_ref: Mapped[str | None] = mapped_column(String(200))
+    output_summary: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
 
 
 class AgentAction(TimestampMixin, Base):

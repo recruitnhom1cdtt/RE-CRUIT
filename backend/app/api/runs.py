@@ -9,7 +9,7 @@ from app.core.errors import AppError
 from app.core.roles import Role, current_role, require_role
 from app.db.models import ScreeningRun
 from app.db.session import get_db
-from app.services import decisions, results, runs
+from app.services import results, runs
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 
@@ -24,20 +24,6 @@ def _get_run(db: Session, run_id: int) -> ScreeningRun:
     if run is None:
         raise AppError("run_not_found", "Không tìm thấy lượt sàng lọc.", 404)
     return run
-
-
-@router.post("")
-async def create_run(
-    db: DB,
-    background: BackgroundTasks,
-    rubric_id: Annotated[int, Form()],
-    files: Annotated[list[UploadFile], File()],
-    _: Annotated[Role, Depends(require_role(Role.hr))],
-):
-    payload = [(f.filename or "cv", await f.read()) for f in files]
-    run, cv_inputs = runs.create_run(db, rubric_id, payload)
-    background.add_task(runs.execute_run, run.id, cv_inputs, **execution_overrides)
-    return runs.serialize_run(db, run)
 
 
 @router.get("")
@@ -78,24 +64,6 @@ def get_radar(run_id: int, ids: str, db: DB, _: Annotated[Role, Depends(current_
 @router.get("/{run_id}/candidates/{candidate_id}/questions")
 def get_questions(run_id: int, candidate_id: str, db: DB, _: Annotated[Role, Depends(current_role)]):
     return results.questions_view(db, run_id, candidate_id)
-
-
-@router.get("/{run_id}/decisions")
-def get_decisions(run_id: int, db: DB, _: Annotated[Role, Depends(current_role)]):
-    _get_run(db, run_id)
-    return decisions.run_decisions(db, run_id)
-
-
-class DecisionIn(BaseModel):
-    status: str = Field(description="considering | interview | not_suitable | none")
-    note: str | None = Field(default=None, max_length=2000)
-
-
-@router.put("/{run_id}/candidates/{candidate_id}/decision")
-def put_decision(run_id: int, candidate_id: str, body: DecisionIn, db: DB, role: Annotated[Role, Depends(current_role)]):
-    """Human decision (HR or Hiring Manager). Never set automatically."""
-    _get_run(db, run_id)
-    return {"candidate_id": candidate_id, "decision": decisions.set_decision(db, run_id, candidate_id, body.status, body.note, role)}
 
 
 @router.post("/{run_id}/retry-failed")

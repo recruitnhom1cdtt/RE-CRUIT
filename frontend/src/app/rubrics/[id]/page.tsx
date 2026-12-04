@@ -215,19 +215,19 @@ export default function RubricPage() {
 
   const nextStepText = locked ? (
     <>
-      Rubric đã khóa nên không sửa được nữa, và đã dùng được để sàng lọc CV. Muốn thay đổi, hãy tạo phiên bản mới
+      Rubric đã khóa nên không sửa được nữa; agent dùng nó để đánh giá ứng viên. Muốn thay đổi, hãy tạo phiên bản mới
       {role === "hr" ? " bằng nút “Tạo phiên bản mới”." : <> (chuyển vai trò sang <b>HR</b> để thấy nút “Tạo phiên bản mới”).</>}
     </>
   ) : rubric.status === "hr_reviewed" ? (
     role === "hiring_manager" ? (
-      <>HR đã rà soát. Bạn kiểm tra yêu cầu chuyên môn, rồi bấm <b>Phê duyệt và khóa rubric</b>. Chưa thể sàng lọc CV.</>
+      <>HR đã rà soát. Bạn kiểm tra yêu cầu chuyên môn, rồi bấm <b>Phê duyệt và khóa rubric</b> (vị trí sẽ mở). Muốn yêu cầu HR sửa, dùng nút ở tab “Rubric và phê duyệt” của vị trí.</>
     ) : (
-      <>HR đã rà soát. Chờ <b>Hiring Manager</b> phê duyệt và khóa (đổi vai trò ở góc trên bên phải). Chưa thể sàng lọc CV.</>
+      <>HR đã rà soát. Chờ <b>Hiring Manager</b> phê duyệt và khóa (đổi vai trò ở góc trên bên phải).</>
     )
   ) : role === "hr" ? (
-    <>Bản nháp do AI đề xuất. Bạn rà soát, chỉnh sửa, bấm <b>Lưu thay đổi</b>, rồi <b>Đánh dấu HR đã rà soát</b>. Chưa thể sàng lọc CV.</>
+    <>Bản nháp do AI đề xuất. Bạn rà soát, chỉnh sửa, bấm <b>Lưu thay đổi</b>, rồi <b>Gửi Hiring Manager phê duyệt</b>.</>
   ) : (
-    <>Bản nháp do AI đề xuất, đang chờ <b>HR</b> rà soát. Chưa thể sàng lọc CV.</>
+    <>Bản nháp do AI đề xuất, đang chờ <b>HR</b> rà soát.</>
   );
 
   return (
@@ -243,7 +243,7 @@ export default function RubricPage() {
             <>
               {rubric.hr_reviewed_at ? `HR đã rà soát lúc ${new Date(rubric.hr_reviewed_at).toLocaleString("vi-VN")}. ` : ""}
               {rubric.approved_at ? `Hiring Manager phê duyệt lúc ${new Date(rubric.approved_at).toLocaleString("vi-VN")}.` : ""}
-              <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}#noi-dung-jd`)} className="ml-2 text-accent hover:underline">
+              <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}#jd`)} className="ml-2 text-accent hover:underline">
                 Đối chiếu với JD
               </button>
             </>
@@ -251,7 +251,7 @@ export default function RubricPage() {
         />
       </div>
 
-      <Stepper stage={locked ? "screen" : rubric.status === "hr_reviewed" ? "approve" : "review"} />
+      <Stepper stage={locked ? "open" : rubric.status === "hr_reviewed" ? "approve" : "jd"} />
 
       <div className="flex flex-col gap-3 rounded-xl border-l-4 border-orange bg-orange/5 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
@@ -259,8 +259,8 @@ export default function RubricPage() {
           <p className="text-sm">{nextStepText}</p>
         </div>
         {locked ? (
-          <Link href={`/jobs/${rubric.job_id}#sang-loc`} className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md">
-            <span>Sang bước sàng lọc CV →</span>
+          <Link href={`/jobs/${rubric.job_id}#ung-vien`} className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md">
+            <span>Xem ứng viên phù hợp →</span>
           </Link>
         ) : rubric.status === "hr_reviewed" && role === "hr" ? (
           <button type="button" className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md" onClick={() => setRole("hiring_manager")}>
@@ -275,7 +275,7 @@ export default function RubricPage() {
 
       <ErrorText message={error} />
 
-      {dirty ? <Banner status="warning" title="Có thay đổi chưa lưu" description="Bấm “Lưu thay đổi” trước khi rời trang hoặc đánh dấu đã rà soát." collapsible={false} /> : null}
+      {dirty ? <Banner status="warning" title="Có thay đổi chưa lưu" description="Bấm “Lưu thay đổi” trước khi rời trang hoặc gửi phê duyệt." collapsible={false} /> : null}
 
       <div className="flex flex-wrap gap-2">
         {canEdit ? (
@@ -288,16 +288,16 @@ export default function RubricPage() {
             variant="secondary"
             disabled={dirty || busy}
             title={dirty ? "Lưu thay đổi trước" : undefined}
-            confirmTitle="Đánh dấu HR đã rà soát?"
-            confirmText="Sau bước này, HR không sửa rubric được nữa. Rubric chuyển sang Hiring Manager để phê duyệt và khóa."
-            confirmLabel="Xác nhận đã rà soát"
+            confirmTitle="Gửi Hiring Manager phê duyệt?"
+            confirmText="JD và rubric chuyển sang Hiring Manager. HR không sửa được nữa trừ khi Hiring Manager yêu cầu chỉnh sửa."
+            confirmLabel="Gửi phê duyệt"
             onConfirm={() => transition("/hr-review")}
           >
-            Đánh dấu HR đã rà soát
+            Gửi Hiring Manager phê duyệt
           </ConfirmButton>
         ) : null}
         {role === "hiring_manager" && rubric.status === "draft" ? (
-          <Button disabled title="HR cần rà soát và bấm “Đánh dấu HR đã rà soát” trước, sau đó nút này mới dùng được.">
+          <Button disabled title="HR cần gửi phê duyệt trước, sau đó nút này mới dùng được.">
             Phê duyệt và khóa rubric
           </Button>
         ) : null}

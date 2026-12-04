@@ -3,26 +3,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.core.roles import Role, current_role, require_role
-from app.db.models import (
-    AuditEvent,
-    Candidate,
-    CandidateDecision,
-    CandidateIdentity,
-    CandidateScoreRecord,
-    JDAnalysisRecord,
-    Job,
-    Rubric,
-    ScreeningRun,
-)
+from app.db.models import AuditEvent, Job, Rubric
 from app.db.session import get_db
 from app.schemas.common import ParseStatus
-from app.services import rubrics, workflow
-from app.services.decisions import decision_view
+from app.services import matching, positions
 from app.services.documents import parse_document, segments_to_text
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -30,52 +19,8 @@ router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 DB = Annotated[Session, Depends(get_db)]
 
 
-def _display_title(db: Session, job: Job) -> str:
-    """Human-friendly JD name: the title HR typed, else the role title extracted by Agent 1, else the file's
-    first line. The first line is often a company header ("Company Description", "TUYỂN DỤNG:")."""
-    if job.custom_title:
-        return job.custom_title
-    analysis = db.execute(
-        select(JDAnalysisRecord.analysis).where(JDAnalysisRecord.job_id == job.id).order_by(JDAnalysisRecord.id.desc()).limit(1)
-    ).scalar_one_or_none()
-    title = str((analysis or {}).get("title") or "").strip()
-    if not title:
-        return job.title
-    if title.isupper():  # "CHUYÊN VIÊN PHÂN TÍCH" -> "Chuyên viên phân tích"
-        title = title.capitalize()
-    return title
-
-
-def _position_stats(db: Session, job_id: int) -> dict:
-    """Small dashboard numbers for the position list: runs, CVs received, CVs scored, best score."""
-    run_ids = select(ScreeningRun.id).where(ScreeningRun.job_id == job_id)
-    runs = db.execute(select(func.count()).select_from(ScreeningRun).where(ScreeningRun.job_id == job_id)).scalar() or 0
-    cvs = db.execute(select(func.count()).select_from(Candidate).where(Candidate.run_id.in_(run_ids))).scalar() or 0
-    scored, top = db.execute(select(func.count(), func.max(CandidateScoreRecord.total_score))
-                             .where(CandidateScoreRecord.run_id.in_(run_ids))).one()
-    return {"run_count": runs, "cv_count": cvs, "scored_count": scored or 0, "top_score": top}
-
-
 def _job_summary(db: Session, job: Job) -> dict:
-    latest = db.execute(
-        select(Rubric).where(Rubric.job_id == job.id).order_by(Rubric.version.desc()).limit(1)
-    ).scalar_one_or_none()
-    return {
-        **_position_stats(db, job.id),
-        "id": job.id,
-        "title": job.title,
-        "display_title": _display_title(db, job),
-        "custom_title": job.custom_title,
-        "department": job.department,
-        "source_filename": job.source_filename,
-        "language": job.language,
-        "created_at": job.created_at,
-        "latest_rubric": {"id": latest.id, "version": latest.version, "status": latest.status.value} if latest else None,
-        "archived": bool(job.archived),
-        "origin": job.origin,
-        "requisition": job.requisition,
-        "jd_draft": job.jd_draft,
-    }
+    return positions.summary(db, job)
 
 
 _CV_MARKERS = re.compile(r"curriculum vitae|\bresume\b|họ và tên|họ tên\s*:|ngày sinh|date of birth|mục tiêu nghề nghiệp|career objective"
@@ -116,47 +61,25 @@ async def upload_jd(db: DB, file: Annotated[UploadFile, File()], role: Annotated
     db.flush()
     from app.services.agent_log import log_action
     log_action(db, role.value, "jd_uploaded", job.id, "job", str(job.id), "HR tải lên file JD")
-    db.commit()
-    return {**_job_summary(db, job), "raw_text": text, "warnings": [w.value for w in result.warnings]}
+    positions.on_created(db, job, "upload", role, "HR đã tải JD lên (phiên bản 1). Tôi có thể đề xuất rubric từ JD này, "
+                         "hoặc HR nhắn để tôi chỉnh JD trước.")
+    return {**positions.detail(db, job.id), "warnings": [w.value for w in result.warnings]}
 
 
 @router.get("")
-def list_jobs(db: DB, _: Annotated[Role, Depends(current_role)], include_archived: bool = False):
-    q = select(Job).order_by(Job.id.desc())
-    if not include_archived:
-        q = q.where(Job.archived.is_(False))
-    return [_job_summary(db, j) for j in db.execute(q).scalars().all()]
+def list_jobs(db: DB, _: Annotated[Role, Depends(current_role)], include_archived: bool = False,
+              status: str | None = None):
+    return positions.list_jobs(db, status, include_archived)
 
 
-@router.get("/{job_id}/candidates")
-def list_job_candidates(job_id: int, db: DB, role: Annotated[Role, Depends(current_role)]):
-    """Every candidate screened for this position, across all runs, newest first. Shows the candidate's
-    name to both roles (decision 19/11/2026); contact details are not included. Access is audited."""
-    if db.get(Job, job_id) is None:
-        raise AppError("job_not_found", "Không tìm thấy JD.", 404)
-    rows = db.execute(
-        select(Candidate, ScreeningRun, Rubric, CandidateScoreRecord, CandidateIdentity, CandidateDecision)
-        .join(ScreeningRun, ScreeningRun.id == Candidate.run_id)
-        .join(Rubric, Rubric.id == ScreeningRun.rubric_id)
-        .outerjoin(CandidateScoreRecord, (CandidateScoreRecord.run_id == Candidate.run_id)
-                   & (CandidateScoreRecord.candidate_id == Candidate.id))
-        .outerjoin(CandidateIdentity, CandidateIdentity.candidate_id == Candidate.id)
-        .outerjoin(CandidateDecision, CandidateDecision.candidate_id == Candidate.id)
-        .where(ScreeningRun.job_id == job_id)
-        .order_by(Candidate.created_at.desc(), Candidate.id.desc())
-    ).all()
+@router.get("/{job_id}/matches")
+def list_job_matches(job_id: int, db: DB, role: Annotated[Role, Depends(current_role)], status: str | None = None):
+    """Candidates matched to this position (from the pool), with their evaluation and contact state.
+    Names are shown to both roles (decision 19/11/2026); access is audited."""
+    positions.get_job(db, job_id)
     db.add(AuditEvent(actor_role=role.value, action="pii_mapping_viewed", entity_type="job", entity_id=str(job_id)))
     db.commit()
-    return [{
-        "candidate_id": c.id, "run_id": run.id, "rubric_id": rub.id, "rubric_version": rub.version,
-        "file_sha256": c.file_sha256,  # same CV screened again (new rubric version, re-upload) -> grouped in the UI
-        "created_at": c.created_at, "parse_status": c.parse_status.value, "screening_error": c.screening_error,
-        "total_score": score.total_score if score else None,
-        "must_have_flags": list(score.must_have_flags) if score else [],
-        "full_name": ident.full_name if ident else None,
-        "original_filename": ident.original_filename if ident else None,
-        "decision": decision_view(dec),
-    } for c, run, rub, score, ident, dec in rows]
+    return matching.list_matches(db, role, job_id=job_id, status=status)
 
 
 class PositionIn(BaseModel):
@@ -196,13 +119,7 @@ def archive_job(job_id: int, body: ArchiveIn, db: DB, role: Annotated[Role, Depe
 
 @router.get("/{job_id}")
 def get_job(job_id: int, db: DB, _: Annotated[Role, Depends(current_role)]):
-    job = db.get(Job, job_id)
-    if job is None:
-        raise AppError("job_not_found", "Không tìm thấy JD.", 404)
-    analysis = db.execute(
-        select(JDAnalysisRecord).where(JDAnalysisRecord.job_id == job_id).order_by(JDAnalysisRecord.id.desc()).limit(1)
-    ).scalar_one_or_none()
-    return {**_job_summary(db, job), "raw_text": job.raw_text, "analysis": analysis.analysis if analysis else None}
+    return positions.detail(db, job_id)
 
 
 class JDTextIn(BaseModel):
@@ -211,30 +128,75 @@ class JDTextIn(BaseModel):
 
 @router.put("/{job_id}/text")
 def edit_jd_text(job_id: int, body: JDTextIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
-    """HR edits the JD (e.g. adds benefits to an agent draft). Only while no rubric of the position is locked:
-    the locked rubric must keep matching the JD it was approved from. The rubric is then re-analysed."""
-    job = db.get(Job, job_id)
-    if job is None:
-        raise AppError("job_not_found", "Không tìm thấy JD.", 404)
-    locked = db.execute(select(Rubric.id).where(Rubric.job_id == job_id, Rubric.status == "approved_locked")).first()
-    if locked:
-        raise AppError("jd_locked", "Rubric của vị trí này đã khóa nên JD không sửa được nữa. Hãy mở vị trí mới nếu yêu cầu thay đổi.", 409)
-    job.raw_text = body.raw_text.strip()
-    from app.services.agent_log import log_action
-    log_action(db, role.value, "jd_edited", job.id, "job", str(job.id), "HR chỉnh sửa nội dung JD")
-    db.commit()
-    return analyze_job(job_id, db, role)
+    """HR edits the JD: a new JD version. After approval this opens a new rubric version (approved again)."""
+    return positions.edit_jd(db, job_id, body.raw_text, role)
 
 
 @router.post("/{job_id}/analyze")
-def analyze_job(job_id: int, db: DB, _: Annotated[Role, Depends(require_role(Role.hr))]):
-    result = workflow.run_job_analysis(db, job_id)
-    rubric = rubrics.get_rubric(db, result["rubric_id"])
-    from app.services.agent_log import log_action
-    log_action(db, "jd_agent", "rubric_drafted", job_id, "rubric", str(rubric.id),
-               f"Phân tích JD và đề xuất rubric v{rubric.version}; chờ HR rà soát")
+def analyze_job(job_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """Job Creation Agent proposes a rubric draft from the latest JD version."""
+    return positions.propose_rubric(db, job_id, role, _llm())
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=3000)
+
+
+@router.post("/{job_id}/chat")
+def chat(job_id: int, body: ChatIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """HR talks to the Job Creation Agent about the JD."""
+    return positions.chat(db, job_id, body.message, role, _llm())
+
+
+@router.post("/{job_id}/submit-approval")
+def submit_approval(job_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    return positions.submit_for_approval(db, job_id, role)
+
+
+@router.post("/{job_id}/approve")
+def approve(job_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hiring_manager))]):
+    return positions.approve(db, job_id, role)
+
+
+class CommentIn(BaseModel):
+    comment: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/{job_id}/request-changes")
+def request_changes(job_id: int, body: CommentIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hiring_manager))]):
+    return positions.request_changes(db, job_id, body.comment, role)
+
+
+class TransitionIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+@router.post("/{job_id}/new-rubric-version")
+def new_rubric_version(job_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """Change an approved position: a new rubric version (draft) that must be approved again."""
+    positions.new_rubric_version(db, job_id, role, reason="HR muốn thay đổi tiêu chí")
     db.commit()
-    return {"rubric": rubrics.serialize(rubric), "thread_id": result["thread_id"]}
+    return positions.detail(db, job_id)
+
+
+@router.post("/{job_id}/{action}")
+def lifecycle(job_id: int, action: str, body: TransitionIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """pause | reopen | close | cancel."""
+    if action not in positions.TRANSITIONS:
+        raise AppError("not_found", "Không tìm thấy thao tác.", 404)
+    return positions.transition(db, job_id, action, role, body.reason)
+
+
+def _llm():
+    from app.services import orchestrator
+    from app.services.llm import LLMError, get_llm
+
+    if "llm" in orchestrator.overrides:
+        return orchestrator.overrides["llm"]
+    try:
+        return get_llm()
+    except LLMError as exc:
+        raise AppError(exc.code, str(exc), 502) from exc
 
 
 @router.get("/{job_id}/rubrics")

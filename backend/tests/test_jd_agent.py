@@ -76,52 +76,62 @@ class _Db:
 # ---------------------------------------------------------------- API
 @pytest.fixture
 def env(api_client):
-    from app.api import agent
+    from app.services import orchestrator
 
     llm = FakeLLM({"LLMJDDraft": [GOOD], "JDAnalysis": [JD_ANALYSIS], "LLMRubricProposal": [RUBRIC_PROPOSAL]})
     set_llm(llm)
-    agent.overrides["llm"] = llm
+    orchestrator.overrides["llm"] = llm
     yield api_client, llm
     set_llm(None)
 
 
 def test_requisition_creates_jd_and_rubric_draft_then_waits_for_humans(env):
     client, llm = env
-    r = client.post("/api/requisitions", headers=HM, json=REQ)
+    assert client.post("/api/requisitions", headers=HM, json=REQ).status_code == 403  # HR files the request
+    r = client.post("/api/requisitions", headers=HR, json=REQ)
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["rubric_id"] and out["analysis_error"] is None
     job = client.get(f"/api/jobs/{out['job_id']}", headers=HR).json()
     assert job["origin"] == "jd_agent" and job["requisition"]["headcount"] == 2
+    assert job["status"] == "draft" and job["jd_version"] == 1 and job["conversation"][0]["role"] == "agent"
     assert "Viết User Story" in job["raw_text"] or "User Story" in job["raw_text"]
     assert any(n["type"] == "request_discriminatory" for n in job["jd_draft"]["notes"])
     rubric = client.get(f"/api/rubrics/{out['rubric_id']}", headers=HR).json()
     assert rubric["status"] == "draft"  # the agent never approves
 
     tasks = client.get("/api/agent/tasks", headers=HR).json()
-    assert any(t["kind"] == "review_rubric" and t["job_id"] == out["job_id"] for t in tasks)
+    assert any(t["kind"] == "submit" and t["href"] == f"/jobs/{out['job_id']}" for t in tasks)
     actions = client.get(f"/api/agent/actions?job_id={out['job_id']}", headers=HR).json()
     assert {"jd_drafted", "rubric_drafted"} <= {a["action"] for a in actions}
 
-    client.post(f"/api/rubrics/{out['rubric_id']}/hr-review", headers=HR)
+    client.post(f"/api/jobs/{out['job_id']}/submit-approval", headers=HR)
+    assert client.get(f"/api/jobs/{out['job_id']}", headers=HR).json()["status"] == "pending_approval"
     tasks = client.get("/api/agent/tasks", headers=HM).json()
-    assert any(t["kind"] == "approve_rubric" and t["job_id"] == out["job_id"] for t in tasks)
+    assert any(t["kind"] == "approve" and t["href"] == f"/jobs/{out['job_id']}" for t in tasks)
 
 
-def test_jd_can_be_edited_until_rubric_is_locked(env):
+def test_jd_versions_and_rubric_follow_the_latest_jd(env):
     client, _ = env
     out = client.post("/api/requisitions", headers=HR, json=REQ).json()
-    text = client.get(f"/api/jobs/{out['job_id']}", headers=HR).json()["raw_text"] + "\nQuyền lợi\n- Phụ cấp 3 triệu/tháng"
-    r = client.put(f"/api/jobs/{out['job_id']}/text", headers=HR, json={"raw_text": text})
-    assert r.status_code == 200 and r.json()["rubric"]["version"] == 2  # re-analysed from the edited JD
-    rid = r.json()["rubric"]["id"]
-    client.post(f"/api/rubrics/{rid}/hr-review", headers=HR)
-    assert client.post(f"/api/rubrics/{rid}/approve", headers=HM).status_code == 200
-    r = client.put(f"/api/jobs/{out['job_id']}/text", headers=HR, json={"raw_text": text + "\nThêm"})
-    assert r.status_code == 409 and r.json()["error"]["code"] == "jd_locked"
+    jid = out["job_id"]
+    text = client.get(f"/api/jobs/{jid}", headers=HR).json()["raw_text"] + "\nQuyền lợi\n- Phụ cấp 3 triệu/tháng"
+    job = client.put(f"/api/jobs/{jid}/text", headers=HR, json={"raw_text": text}).json()
+    assert job["jd_version"] == 2 and job["rubric_outdated"] is True  # a new JD version, never an overwrite
+    assert [v["version"] for v in job["jd_versions"]] == [2, 1]
+    r = client.post(f"/api/jobs/{jid}/submit-approval", headers=HR)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "rubric_outdated"
+    rid = client.post(f"/api/jobs/{jid}/analyze", headers=HR).json()["rubric"]["id"]
+    assert client.post(f"/api/jobs/{jid}/submit-approval", headers=HR).status_code == 200
+    r = client.post(f"/api/jobs/{jid}/approve", headers=HM)
+    assert r.status_code == 200 and r.json()["status"] == "open" and r.json()["opened_at"]
+    assert client.get(f"/api/rubrics/{rid}", headers=HR).json()["status"] == "approved_locked"
+    # After approval a JD change opens a new rubric version that must be approved again; the locked one stays.
+    job = client.put(f"/api/jobs/{jid}/text", headers=HR, json={"raw_text": text + "\nThêm"}).json()
+    assert job["status"] == "open" and job["latest_rubric"]["status"] == "draft" and job["locked_rubric"]["id"] == rid
 
 
 def test_requisition_needs_must_haves(env):
     client, _ = env
-    r = client.post("/api/requisitions", headers=HM, json={**REQ, "must_have": ""})
+    r = client.post("/api/requisitions", headers=HR, json={**REQ, "must_have": ""})
     assert r.status_code == 422

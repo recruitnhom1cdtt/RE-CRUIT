@@ -51,8 +51,11 @@ def api_client(test_engine):
 
     from app.rag import knowledge
 
+    from app.services import orchestrator
+
     app.dependency_overrides[get_db] = _db
     knowledge.configure(session_factory=TestSession)
+    orchestrator.overrides["session_factory"] = TestSession
     yield TestClient(app)
     app.dependency_overrides.clear()
     knowledge.configure()
@@ -70,10 +73,10 @@ def _no_real_langfuse():
 
 @pytest.fixture(autouse=True)
 def _no_real_embedder():
-    """Agent endpoints must never call the real embedding API in tests (keys may exist in .env)."""
-    from app.api import agent
+    """Background agents run synchronously in tests and never call the real embedding API."""
+    from app.services import orchestrator
 
-    agent.overrides.clear()
-    agent.overrides["embedder"] = None
+    orchestrator.overrides.clear()
+    orchestrator.overrides.update({"sync": True, "embedder": None})
     yield
-    agent.overrides.clear()
+    orchestrator.overrides.clear()

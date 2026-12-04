@@ -92,7 +92,198 @@ export type JobSummary = {
   jd_draft?: JDDraft | null;
 };
 
-export type JobDetail = JobSummary & { raw_text: string; analysis: Record<string, unknown> | null };
+export type JobStatus = "draft" | "pending_approval" | "open" | "paused" | "closed" | "cancelled";
+
+export const JOB_STATUS_LABEL: Record<JobStatus, string> = {
+  draft: "Nháp",
+  pending_approval: "Chờ phê duyệt",
+  open: "Đang mở",
+  paused: "Tạm dừng",
+  closed: "Đã đóng",
+  cancelled: "Đã hủy",
+};
+
+export type RubricBrief = { id: number; version: number; status: RubricStatus; jd_version_id: number | null };
+
+export type Position = JobSummary & {
+  status: JobStatus;
+  status_label: string;
+  opened_at: string | null;
+  locked_rubric: RubricBrief | null;
+  jd_version: number | null;
+  rubric_outdated: boolean;
+  review_comment: string | null;
+  counts: { matches: number; evaluated: number; needs_hr_review: number; stale: number; in_progress: number; contacted: number };
+};
+
+export type ChatMessage = { role: "agent" | "hr" | "hiring_manager"; text: string; at: string; jd_version: number | null; questions: string[] };
+
+export type JobDetail = Position & {
+  raw_text: string;
+  analysis: Record<string, unknown> | null;
+  conversation: ChatMessage[];
+  jd_versions: { id: number; version: number; source: string; source_label: string; note: string | null; created_by: string; created_at: string; text: string }[];
+  rubrics: { id: number; version: number; status: RubricStatus; created_at: string; approved_at: string | null; jd_version: number | null }[];
+};
+
+// ---------------------------------------------------------------- Candidate Pool
+export type PermissionStatus = "pending" | "granted" | "declined" | "expired" | "revoked";
+export type PermissionScope = "current_openings" | "talent_pool";
+
+export const PERMISSION_LABEL: Record<PermissionStatus, string> = {
+  pending: "Chờ xác nhận",
+  granted: "Đã đồng ý",
+  declined: "Từ chối",
+  expired: "Hết hạn",
+  revoked: "Đã rút lại",
+};
+export const SCOPE_LABEL: Record<PermissionScope, string> = {
+  current_openings: "Các vị trí đang mở",
+  talent_pool: "Cả vị trí trong tương lai (Talent Pool)",
+};
+export const CONTACT_LABEL: Record<string, string> = {
+  not_contacted: "Chưa liên hệ",
+  approved_to_contact: "Được duyệt để liên hệ",
+  contacted: "Đã liên hệ",
+  interested: "Quan tâm",
+  not_interested: "Không quan tâm",
+  no_response: "Không phản hồi",
+};
+
+export type PoolCandidateSummary = {
+  id: number;
+  code: string;
+  status: string;
+  status_label: string;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  permission: PermissionStatus;
+  permission_label: string;
+  permission_scope: PermissionScope | null;
+  cv_status: string | null;
+  cv_status_label: string | null;
+  skills: string[];
+  match_count: number;
+  contact: { status: string; at: string } | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Evaluation = {
+  id: string;
+  run_id: number;
+  stale: boolean;
+  total_score: number | null;
+  must_have_missing: string[];
+  feedback: { agree: boolean; reason: string | null } | null;
+  error: string | null;
+};
+
+export type Match = {
+  id: number;
+  pool_candidate_id: number;
+  candidate_code: string;
+  candidate_name: string | null;
+  job_id: number;
+  job_title: string | null;
+  job_status: JobStatus | null;
+  status: string;
+  status_label: string;
+  origin: string;
+  origin_label: string;
+  fit: "good" | "partial" | "none" | null;
+  fit_label: string | null;
+  similarity: number | null;
+  reason: string | null;
+  quotes: { quote: string; segment_id: string }[];
+  cv_version: number | null;
+  rubric_version: number | null;
+  rubric_id: number | null;
+  run_id: number | null;
+  evaluation: Evaluation | null;
+  error: string | null;
+  contact: { status: string; at: string } | null;
+  updated_at: string;
+};
+
+export type Contact = {
+  id: number | null;
+  pool_candidate_id: number;
+  candidate_code: string;
+  candidate_name?: string | null;
+  job_id: number | null;
+  job_title: string | null;
+  status: string;
+  status_label: string;
+  channel: string | null;
+  summary: string | null;
+  role: string | null;
+  contacted_at: string | null;
+  created_at: string;
+};
+
+export type HRFeedback = { id: number; evaluation_id: string; agree: boolean; reason: string | null; role: string; created_at: string };
+
+export type IdentityMatch = {
+  id: number;
+  status: "pending" | "merged" | "rejected";
+  signals: string[];
+  new: { id: number; code: string; full_name: string | null };
+  existing: { id: number; code: string; full_name: string | null };
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+};
+
+export type PoolCandidateDetail = PoolCandidateSummary & {
+  cv_versions: { id: number; version: number; status: string; status_label: string; original_filename: string | null; source: string | null; file_type: string; injection_suspected: boolean; parse_warnings: string[]; error: string | null; created_at: string }[];
+  profile_versions: { id: number; version: number; source_version_id: number | null; structured: Record<string, unknown>; created_by: string; created_at: string }[];
+  permissions: { id: number; status: PermissionStatus; status_label: string; scope: PermissionScope | null; scope_label: string | null; method: string | null; evidence: string | null; granted_at: string | null; expires_at: string | null; recorded_by: string; created_at: string }[];
+  identity_matches: IdentityMatch[];
+  matches: Match[];
+  contacts: Contact[];
+  feedback: HRFeedback[];
+};
+
+export type WorkflowEventRow = {
+  id: number;
+  type: string;
+  label: string;
+  entity_type: string;
+  entity_id: string;
+  status: "pending" | "running" | "done" | "failed" | "skipped";
+  attempts: number;
+  error: string | null;
+  result: Record<string, unknown>;
+  created_at: string;
+  finished_at: string | null;
+};
+
+export type AgentRunRow = {
+  id: number;
+  event_id: number | null;
+  agent: string;
+  agent_label: string;
+  status: "running" | "succeeded" | "failed";
+  input_ref: string;
+  output_summary: string | null;
+  error: string | null;
+  created_at: string;
+  finished_at: string | null;
+  duration_ms: number | null;
+};
+
+export type DashTask = { kind: string; who: "hr" | "hiring_manager"; title: string; text: string; href: string; count: number };
+
+export type Dashboard = {
+  jobs: { by_status: Partial<Record<JobStatus, number>> };
+  pool: { total: number; by_status: Record<string, number>; by_permission: Record<string, number>; evaluations: number };
+  matches: { by_status: Record<string, number> };
+  events: { by_status: Record<string, number> };
+  recent_agent_runs: AgentRunRow[];
+  tasks: DashTask[];
+};
 
 export type ParseStatus = "parsed" | "needs_ocr" | "parse_failed" | "unreadable_file";
 export type RunStatus = "pending" | "running" | "completed" | "failed" | "stopped";

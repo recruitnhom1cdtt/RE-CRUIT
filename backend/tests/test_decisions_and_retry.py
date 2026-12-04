@@ -4,37 +4,16 @@ from sqlalchemy import text
 
 from app.agents.nodes.cv_parsing import process_cv
 from app.schemas.common import ParseWarning
+from tests.screening_helper import start_run
 from tests.conftest import DATA
 from tests.test_runs_api import HM, HR, _files, _rubric, env  # noqa: F401  (fixture re-export)
 
 
 def _run(client, *paths):
     rid = _rubric(client, lock=True)
-    r = client.post("/api/runs", headers=HR, data={"rubric_id": rid}, files=_files(*paths))
+    r = start_run(client, headers=HR, data={"rubric_id": rid}, files=_files(*paths))
     assert r.status_code == 200, r.text
     return r.json()["id"], rid
-
-
-def test_human_decision_set_changed_cleared_and_audited(env):  # noqa: F811
-    client, _, engine = env
-    run_id, _ = _run(client, DATA / "cv_samples" / "JD_001" / "CV_001.pdf")
-    cid = client.get(f"/api/runs/{run_id}", headers=HR).json()["candidates"][0]["candidate_id"]
-    url = f"/api/runs/{run_id}/candidates/{cid}/decision"
-
-    assert client.get(f"/api/runs/{run_id}/decisions", headers=HR).json() == {}  # nothing decided automatically
-    d = client.put(url, headers=HM, json={"status": "interview", "note": "Hỏi thêm về SQL"}).json()["decision"]
-    assert d["status"] == "interview" and d["decided_by_role"] == "hiring_manager" and d["note"] == "Hỏi thêm về SQL"
-    assert client.put(url, headers=HR, json={"status": "maybe"}).status_code == 422
-    assert client.get(f"/api/runs/{run_id}/decisions", headers=HR).json()[cid]["status"] == "interview"
-
-    job_id = client.get(f"/api/runs/{run_id}", headers=HR).json()["job_id"]
-    row = client.get(f"/api/jobs/{job_id}/candidates", headers=HR).json()[0]
-    assert row["decision"]["status"] == "interview"
-
-    assert client.put(url, headers=HR, json={"status": "none"}).json()["decision"] is None
-    with engine.connect() as c:
-        n = c.execute(text("SELECT count(*) FROM audit_events WHERE entity_id=:c AND action LIKE 'candidate_decision:%'"), {"c": cid}).scalar()
-    assert n == 2
 
 
 def test_position_name_and_department(env):  # noqa: F811

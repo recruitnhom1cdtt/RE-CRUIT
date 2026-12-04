@@ -4,11 +4,11 @@ import Link from "next/link";
 import { STAGES, stageIndex, type NextStep, type StageKey } from "@/lib/flow";
 import { ROLE_LABELS, useRole } from "@/lib/role";
 
-/** The 5 steps of the hiring process with the current one highlighted. */
+/** The 4 steps of a position's lifecycle with the current one highlighted. */
 export function Stepper({ stage }: { stage: StageKey }) {
   const cur = stageIndex(stage);
   return (
-    <ol className="grid grid-cols-5 gap-1 rounded-xl bg-surface p-3 shadow-sm ring-1 ring-border" aria-label="Quy trình tuyển dụng">
+    <ol className="grid grid-cols-4 gap-1 rounded-xl bg-surface p-3 shadow-sm ring-1 ring-border" aria-label="Quy trình tuyển dụng">
       {STAGES.map((s, i) => {
         const state = i < cur ? "done" : i === cur ? "current" : "todo";
         return (
@@ -34,18 +34,18 @@ export function Stepper({ stage }: { stage: StageKey }) {
   );
 }
 
-/** Compact version for lists: 5 dots + the name of the current step. */
+/** Compact version for lists: 4 dots + the name of the current step. */
 export function MiniStepper({ stage }: { stage: StageKey }) {
   const cur = stageIndex(stage);
   return (
-    <span className="inline-flex items-center gap-2 text-xs" title={`Bước ${cur + 1}/5: ${STAGES[cur].label}`}>
+    <span className="inline-flex items-center gap-2 text-xs" title={`Bước ${cur + 1}/${STAGES.length}: ${STAGES[cur].label}`}>
       <span className="inline-flex gap-1" aria-hidden>
         {STAGES.map((s, i) => (
           <span key={s.key} className={`h-2 w-4 rounded-full ${i < cur ? "bg-navy" : i === cur ? "bg-orange" : "bg-border"}`} />
         ))}
       </span>
       <span>
-        Bước {cur + 1}/5: <b className="text-navy">{STAGES[cur].label}</b>
+        Bước {cur + 1}/{STAGES.length}: <b className="text-navy">{STAGES[cur].label}</b>
       </span>
     </span>
   );

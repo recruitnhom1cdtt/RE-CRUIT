@@ -234,6 +234,13 @@ def create_position(db: Session, llm: StructuredLLM, req: Requisition, role: Rol
               requisition=req.model_dump(), jd_draft=meta, source_filename=None)
     db.add(job)
     db.flush()
+    from app.services import positions
+
+    questions = [q for q in (meta.get("open_questions") or [])][:3]
+    intro = (f"Tôi đã soạn JD phiên bản 1 cho “{draft.title}” sau {meta['rounds']} vòng tự kiểm tra"
+             + (f"; {len(meta['notes'])} điểm cần HR lưu ý" if meta["notes"] else "") + ". "
+             "HR có thể nhắn để tôi sửa, rồi bấm “Đề xuất rubric” và gửi Hiring Manager phê duyệt.")
+    positions.on_created(db, job, "jd_agent", role, intro, questions)
     n_notes = len(meta["notes"])
     log_action(db, "jd_agent", "jd_drafted", job.id, "job", str(job.id),
                f"Soạn JD sau {meta['rounds']} vòng tự kiểm tra; {n_notes} điểm cần người duyệt lưu ý",
@@ -242,6 +249,7 @@ def create_position(db: Session, llm: StructuredLLM, req: Requisition, role: Rol
     result = {"job_id": job.id, "rubric_id": None, "analysis_error": None}
     try:
         out = workflow.run_job_analysis(db, job.id, llm)
+        positions.attach_rubric(db, job.id, out["rubric_id"])
         result["rubric_id"] = out["rubric_id"]
         log_action(db, "jd_agent", "rubric_drafted", job.id, "rubric", str(out["rubric_id"]),
                    "Phân tích JD và đề xuất rubric v1; chờ HR rà soát")

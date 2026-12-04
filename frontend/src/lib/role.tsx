@@ -14,8 +14,8 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export const ROLE_HINT: Record<Role, string> = {
-  hr: "Tải JD và CV, rà soát rubric, chạy sàng lọc, xem danh tính ứng viên.",
-  hiring_manager: "Phê duyệt và khóa rubric, xem kết quả để quyết định shortlist.",
+  hr: "Soạn JD cùng agent, gửi phê duyệt, quản lý kho ứng viên và quyền dữ liệu, xem đánh giá, ghi nhận liên hệ.",
+  hiring_manager: "Phê duyệt JD và rubric (hoặc yêu cầu chỉnh sửa), xem ứng viên phù hợp và bằng chứng đánh giá.",
 };
 
 const STORAGE_KEY = "recruit.role";

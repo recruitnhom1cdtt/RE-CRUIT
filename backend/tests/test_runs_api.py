@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from app.api import runs as runs_api
 from app.core.config import get_settings
 from app.services.llm import set_llm
+from tests.screening_helper import start_run
 from tests.conftest import DATA
 from tests.fakes import JD_ANALYSIS, RUBRIC_PROPOSAL, FakeLLM
 
@@ -46,7 +47,7 @@ def _files(*paths):
 def test_run_rejected_when_rubric_not_locked(env):
     client, _, _ = env
     rid = _rubric(client, lock=False)
-    r = client.post("/api/runs", headers=HR, data={"rubric_id": rid},
+    r = start_run(client, headers=HR, data={"rubric_id": rid},
                     files=_files(DATA / "cv_samples" / "JD_001" / "CV_001.pdf"))
     assert r.status_code == 409 and r.json()["error"]["code"] == "rubric_not_locked"
 
@@ -54,7 +55,7 @@ def test_run_rejected_when_rubric_not_locked(env):
 def test_only_hr_starts_runs(env):
     client, _, _ = env
     rid = _rubric(client, lock=True)
-    r = client.post("/api/runs", headers=HM, data={"rubric_id": rid}, files=_files(DATA / "cv_samples" / "JD_001" / "CV_001.pdf"))
+    r = start_run(client, headers=HM, data={"rubric_id": rid}, files=_files(DATA / "cv_samples" / "JD_001" / "CV_001.pdf"))
     assert r.status_code == 403
 
 
@@ -64,7 +65,7 @@ def test_run_parses_each_cv_independently_and_keeps_pii_out(env):
     paths = [DATA / "cv_samples" / "JD_001" / "CV_001.pdf", DATA / "cv_samples" / "JD_003" / "CV_003.pdf",
              DATA / "edge_cases" / "corrupt.pdf", DATA / "edge_cases" / "scanned.pdf",
              DATA / "edge_cases" / "prompt_injection.pdf"]
-    r = client.post("/api/runs", headers=HR, data={"rubric_id": rid}, files=_files(*paths))
+    r = start_run(client, headers=HR, data={"rubric_id": rid}, files=_files(*paths))
     assert r.status_code == 200, r.text
     run_id = r.json()["id"]
 
@@ -119,7 +120,7 @@ def test_too_many_files_rejected(env):
     client, _, _ = env
     rid = _rubric(client, lock=True)
     cv = DATA / "cv_samples" / "JD_001" / "CV_001.pdf"
-    r = client.post("/api/runs", headers=HR, data={"rubric_id": rid}, files=_files(*([cv] * 11)))
+    r = start_run(client, headers=HR, data={"rubric_id": rid}, files=_files(*([cv] * 11)))
     assert r.status_code == 400 and r.json()["error"]["code"] == "too_many_files"
 
 
@@ -136,7 +137,7 @@ def test_screening_failure_is_visible_not_hidden(env):
     rid = _rubric(client, lock=True)
     quota = QuotaLLM({"CVStructured": [CV_STRUCT]})
     runs_api.execution_overrides["llm"] = quota
-    r = client.post("/api/runs", headers=HR, data={"rubric_id": rid},
+    r = start_run(client, headers=HR, data={"rubric_id": rid},
                     files=_files(DATA / "cv_samples" / "JD_001" / "CV_001.pdf"))
     run = client.get(f"/api/runs/{r.json()['id']}", headers=HR).json()
     c = run["candidates"][0]
@@ -154,7 +155,7 @@ def test_results_radar_and_questions_endpoints(env):
     llm.responses["LLMVerifyOut"] = [{"verdicts": [{"item_id": "C01#0", "support": "supports", "reason": "ok"}]}]
     llm.responses["LLMQuestionsOut"] = [{"candidates": [{"candidate_id": "PLACEHOLDER", "questions": []}]}]
     paths = [DATA / "cv_samples" / "JD_001" / "CV_001.pdf", DATA / "cv_samples" / "JD_001" / "CV_002.pdf"]
-    run_id = client.post("/api/runs", headers=HR, data={"rubric_id": rid}, files=_files(*paths)).json()["id"]
+    run_id = start_run(client, headers=HR, data={"rubric_id": rid}, files=_files(*paths)).json()["id"]
 
     res = client.get(f"/api/runs/{run_id}/results", headers=HM).json()
     assert len(res["rows"]) == 2 and res["rows"][0]["rank"] == 1
@@ -176,7 +177,7 @@ def test_structure_switch_saves_llm_calls(env, monkeypatch):
     monkeypatch.setattr(get_settings(), "structure_cv_enabled", False)
     rid = _rubric(client, lock=True)
     before = sum(1 for c in llm.calls if c["schema"] == "CVStructured")
-    run_id = client.post("/api/runs", headers=HR, data={"rubric_id": rid},
+    run_id = start_run(client, headers=HR, data={"rubric_id": rid},
                          files=_files(DATA / "cv_samples" / "JD_001" / "CV_001.pdf")).json()["id"]
     run = client.get(f"/api/runs/{run_id}", headers=HR).json()
     assert sum(1 for c in llm.calls if c["schema"] == "CVStructured") == before

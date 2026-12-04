@@ -10,7 +10,7 @@
 4. Stage 2 (one LLM call): the agent picks the fitting positions among the top-k (zero, one or several),
    each with a reason and verbatim CV quotes. Quotes are checked with the screening quote-existence check; unverifiable quotes are dropped
    and a "good" fit without any verified quote is lowered to "partial".
-5. What happens next is decided by the intake agent's policy (services/intake.py), not by the model.
+5. What happens next (evaluate, wait for HR) is decided by Python in services/matching.py, not by the model.
 """
 
 import math
@@ -65,10 +65,14 @@ def _title(db: Session, job: Job) -> str:
     return str((analysis or {}).get("title") or job.custom_title or job.title).strip()
 
 
-def open_positions(db: Session) -> list[dict]:
-    """Non-archived jobs with a locked rubric (latest locked version), as routing profiles."""
+def open_positions(db: Session, only_job_ids: list[int] | None = None) -> list[dict]:
+    """Open positions (BR01: only status `open` takes part in matching) with their latest locked rubric,
+    as routing profiles."""
     out = []
-    for job in db.execute(select(Job).where(Job.archived.is_(False)).order_by(Job.id)).scalars():
+    stmt = select(Job).where(Job.archived.is_(False), Job.status == "open").order_by(Job.id)
+    if only_job_ids is not None:
+        stmt = stmt.where(Job.id.in_(only_job_ids))
+    for job in db.execute(stmt).scalars():
         rubric = db.execute(select(Rubric).where(Rubric.job_id == job.id,
                                                  Rubric.status == RubricStatus.approved_locked)
                             .order_by(Rubric.version.desc())).scalars().first()
@@ -178,11 +182,12 @@ def decide(llm: StructuredLLM, segments: list[CVSegment], shortlist: list[dict])
 
 
 def route_segments(db: Session, segments: list[CVSegment], llm: StructuredLLM | None, embedder=None,
-                   top_k: int | None = None, cv_vec: list[float] | None = None) -> dict:
-    """Routing on an already redacted CV (used by the intake agent and by evals/routing_eval.py)."""
-    positions = open_positions(db)
+                   top_k: int | None = None, cv_vec: list[float] | None = None,
+                   only_job_ids: list[int] | None = None) -> dict:
+    """Matching on an already redacted CV (Candidate Matching Agent; also used by evals/routing_eval.py)."""
+    positions = open_positions(db, only_job_ids)
     if not positions:
-        raise AppError("no_open_positions", "Chưa có vị trí nào có rubric đã khóa để gợi ý.", 409)
+        raise AppError("no_open_positions", "Chưa có vị trí nào đang mở để đối sánh.", 409)
     cv_text = "\n".join(s.text for s in segments)
     ranking, method, vec = rank_positions(cv_text, positions, embedder, cv_vec)
     shortlist = ranking[: top_k or TOP_K]

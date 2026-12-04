@@ -177,6 +177,8 @@ def update(db: Session, rubric_id: int, edit: RubricEdit, role: Role) -> Rubric:
         rubric.status = RubricStatus.draft  # edits invalidate the previous review
         rubric.hr_reviewed_by_role = None
         rubric.hr_reviewed_at = None
+        if job is not None and job.status == "pending_approval":
+            job.status = "draft"  # the submission is withdrawn: HR must submit again
     _audit(db, role, "rubric_edited", rubric.id)
     db.flush()
     return rubric

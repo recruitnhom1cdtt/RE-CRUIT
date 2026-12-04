@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { VStack } from "@astryxdesign/core/VStack";
 import { EvidenceBreakdown, ScoreSummary } from "@/components/EvidenceBreakdown";
-import { DecisionPanel } from "@/components/DecisionPanel";
+import { FeedbackPanel } from "@/components/FeedbackPanel";
 import { Clarifications } from "@/components/Clarifications";
 import { InterviewQuestions, QUESTIONS_ANCHOR } from "@/components/InterviewQuestions";
 import { useAnswers } from "@/lib/answers";
@@ -62,7 +62,7 @@ export default function CandidatePage() {
     <VStack gap={6}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader
-          back={{ href: `/runs/${id}`, label: `Lượt sàng lọc #${id}` }}
+          back={{ href: `/runs/${id}`, label: `Lượt đánh giá #${id}` }}
           title={candidateLabel(ids[cid], cid)}
           subtitle={
             <>
@@ -116,7 +116,7 @@ export default function CandidatePage() {
           <SkillGap assessments={c.assessments} score={c.score} />
           <InterviewQuestions runId={id} candidateId={cid} assessments={c.assessments} answers={answers.byKey} onAnswer={answers.update} summary={answers.summary} />
           <Clarifications runId={id} candidateId={cid} answers={answers.byKey} onAnswer={answers.update} />
-          <DecisionPanel runId={id} candidateId={cid} />
+          <FeedbackPanel evaluationId={cid} />
           <Card title="Đánh giá theo từng tiêu chí">
             <EvidenceBreakdown assessments={c.assessments} />
           </Card>

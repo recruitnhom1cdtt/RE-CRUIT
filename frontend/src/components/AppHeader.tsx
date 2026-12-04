@@ -22,10 +22,12 @@ export function AppHeader() {
   const { role, setRole } = useRole();
   const path = usePathname();
   const items = [
-    { href: "/", label: "Trang chủ", active: path === "/" },
-    { href: "/work", label: "Việc cần làm", active: path.startsWith("/work") },
-    { href: "/jobs", label: "Vị trí tuyển dụng", active: path.startsWith("/jobs") || path.startsWith("/rubrics") || path.startsWith("/runs") || path.startsWith("/requisitions") },
-    ...(role === "hr" ? [{ href: "/inbox", label: "Hộp CV chung", active: path.startsWith("/inbox") }] : []),
+    { href: "/", label: "Tổng quan", active: path === "/" },
+    { href: "/jobs", label: "Vị trí", active: path.startsWith("/jobs") || path.startsWith("/rubrics") || path.startsWith("/requisitions") },
+    ...(role === "hr" ? [{ href: "/candidates", label: "Kho ứng viên", active: path.startsWith("/candidates") }] : []),
+    { href: "/matches", label: "Đối sánh & đánh giá", active: path.startsWith("/matches") || path.startsWith("/runs") },
+    ...(role === "hr" ? [{ href: "/contacts", label: "Liên hệ", active: path.startsWith("/contacts") }] : []),
+    { href: "/workflows", label: "Workflow", active: path.startsWith("/workflows") },
   ];
   return (
     <header className="sticky top-0 z-30">
@@ -43,7 +45,7 @@ export function AppHeader() {
           <Link href="/" aria-label="RE:CRUIT – Trang chủ">
             <Logo />
           </Link>
-          <nav className="order-3 flex w-full items-center gap-6 sm:order-none sm:w-auto" aria-label="Điều hướng chính">
+          <nav className="order-3 flex w-full flex-wrap items-center gap-x-5 gap-y-1 lg:order-none lg:w-auto" aria-label="Điều hướng chính">
             {items.map((it) => (
               <Link
                 key={it.href}
@@ -84,7 +86,7 @@ export function AppFooter() {
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-7 sm:flex-row sm:items-center">
         <div className="space-y-2">
           <Logo light />
-          <p className="text-sm text-white/75">Hệ thống AI Agent hỗ trợ sàng lọc CV dựa trên bằng chứng có thể kiểm chứng.</p>
+          <p className="text-sm text-white/75">Nền tảng điều phối tuyển dụng bằng AI Agent: đối sánh và đánh giá ứng viên dựa trên bằng chứng.</p>
         </div>
         <p className="text-xs text-white/60">RE:CRUIT · Chuyên đề thực tế – Hệ thống thông tin quản lý · 2026</p>
       </div>

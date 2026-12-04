@@ -9,6 +9,10 @@ class CVInput(TypedDict, total=False):
     file_type: str  # "pdf" | "docx" | other (rejected by validation)
     original_filename: str
     candidate_id: str | None
+    # RE:CRUIT 2.0: the evaluation belongs to a pool candidate's CV version and a match
+    link: dict[str, Any]
+    skip_structure: bool
+    structured: dict[str, Any] | None
 
 
 class CandidateResult(TypedDict, total=False):

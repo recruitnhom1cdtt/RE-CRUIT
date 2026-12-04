@@ -76,6 +76,19 @@ def create_run(db: Session, rubric_id: int, files: list[tuple[str, bytes]]) -> t
     return run, cv_inputs
 
 
+def create_pool_run(db: Session, rubric_id: int, cv_inputs: list[dict]) -> ScreeningRun:
+    """A screening run over CV versions already stored in the Candidate Pool (no re-upload)."""
+    rubric = db.get(Rubric, rubric_id)
+    if rubric is None or rubric.status != RubricStatus.approved_locked:
+        raise AppError("rubric_not_locked", "Rubric chưa được Hiring Manager phê duyệt và khóa.", 409)
+    run = ScreeningRun(job_id=rubric.job_id, rubric_id=rubric.id, status=RunStatus.pending,
+                       model_name=get_settings().gemini_model, prompt_versions={},
+                       thread_id=f"run-{uuid.uuid4().hex[:10]}")
+    db.add(run)
+    db.commit()
+    return run
+
+
 def create_retry_run(db: Session, run: ScreeningRun) -> tuple[ScreeningRun, list[dict]]:
     """New run (same locked rubric) for the CVs of `run` that were parsed but not scored. Uses the files
     saved for the original run; if the server lost them (e.g. hosting restart), HR must upload again."""
@@ -103,8 +116,10 @@ def create_retry_run(db: Session, run: ScreeningRun) -> tuple[ScreeningRun, list
 def _persist_candidate(db: Session, run_id: int, cv: dict, data: bytes, outcome) -> str:
     cid = db.execute(text("SELECT next_candidate_id()")).scalar_one()
     parse = outcome.parse
+    link = cv.get("link") or {}
     db.add(Candidate(
-        id=cid, run_id=run_id, file_sha256=hashlib.sha256(data).hexdigest(), file_type=cv.get("file_type", "bin"),
+        id=cid, run_id=run_id, pool_candidate_id=link.get("pool_candidate_id"),
+        cv_version_id=link.get("cv_version_id"), match_id=link.get("match_id"), file_sha256=hashlib.sha256(data).hexdigest(), file_type=cv.get("file_type", "bin"),
         page_count=parse.page_count, parse_status=parse.status,
         parse_warnings=[w.value for w in outcome.warnings], parse_error=parse.error_message or outcome.error,
     ))
@@ -119,7 +134,7 @@ def _persist_candidate(db: Session, run_id: int, cv: dict, data: bytes, outcome)
         db.add(CVDocument(
             candidate_id=cid,
             redacted_segments=[s.model_dump() for s in outcome.redaction.segments],
-            structured=outcome.structured.model_dump() if outcome.structured else None,
+            structured=outcome.structured.model_dump() if outcome.structured else cv.get("structured"),
             injection_suspected=outcome.injection,
         ))
     db.commit()
@@ -164,7 +179,8 @@ def _deps(llm: StructuredLLM | None, session_factory=SessionLocal, rubric_data=N
     def parse_cv(branch):
         cv = branch["cv"]
         data = Path(cv["file_path"]).read_bytes()
-        structuring_llm = llm if get_settings().structure_cv_enabled else None
+        # Pool CVs are already normalized by the Candidate Intelligence Agent: no second structuring call.
+        structuring_llm = llm if get_settings().structure_cv_enabled and not cv.get("skip_structure") else None
         outcome = process_cv(structuring_llm, cv.get("original_filename") or cv["file_path"], data)
         with session_factory() as db:
             cid = _persist_candidate(db, branch["run_id"], cv, data, outcome)

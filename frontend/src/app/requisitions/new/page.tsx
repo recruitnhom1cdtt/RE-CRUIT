@@ -54,19 +54,23 @@ export default function NewRequisitionPage() {
         method: "POST",
         body: JSON.stringify({ ...body, responsibilities: f.responsibilities, must_have: f.must_have }),
       });
-      router.push(`/jobs/${out.job_id}#noi-dung-jd`);
+      router.push(`/jobs/${out.job_id}#jd`);
     } catch (e) {
       setError((e as ApiError).message);
       setBusy(false);
     }
   };
 
+  if (role !== "hr") {
+    return <Hint>Yêu cầu tuyển dụng do HR nhập. Đổi vai trò sang HR ở góc trên bên phải.</Hint>;
+  }
+
   return (
     <VStack gap={4}>
       <PageHeader
         back={{ href: "/jobs", label: "Vị trí tuyển dụng" }}
         title="Yêu cầu tuyển dụng mới"
-        subtitle="Hiring Manager nêu nhu cầu; JD Agent soạn JD và đề xuất rubric. Sau đó HR rà soát, Hiring Manager phê duyệt và khóa."
+        subtitle="HR nhập nhu cầu tuyển dụng (theo đề nghị của bộ phận). Job Creation Agent soạn JD phiên bản 1 và rubric nháp; vị trí ở trạng thái Nháp. HR trao đổi thêm với agent, gửi phê duyệt; Hiring Manager phê duyệt thì vị trí mở."
       />
       <Stepper stage="jd" />
       <Card title="Thông tin vị trí">

@@ -15,7 +15,6 @@ import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } f
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Comparison } from "@/components/Comparison";
-import { DecisionBadge } from "@/components/DecisionPanel";
 import { Button as UiButton, ConfirmButton, ErrorText, Loading } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { candidateLabel, cleanFilename, useIdentities } from "@/lib/identity";
@@ -25,7 +24,6 @@ import {
   PARSE_STATUS_LABEL,
   RUN_STATUS_LABEL,
   WARNING_LABEL,
-  type Decision,
   type ParseStatus,
   type QuestionsResponse,
   type Run,
@@ -65,11 +63,7 @@ export default function RunPage() {
     return () => clearInterval(t);
   }, [run, load]);
   const router = useRouter();
-  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
   const [retrying, setRetrying] = useState(false);
-  useEffect(() => {
-    api<Record<string, Decision>>(`/api/runs/${id}/decisions`, role).then(setDecisions).catch(() => setDecisions({}));
-  }, [id, role]);
 
   const deleteCandidate = async (cid: string) => {
     setError(null);
@@ -164,7 +158,7 @@ export default function RunPage() {
         />
       ) : null}
 
-      <Stepper stage={busy ? "screen" : "decide"} />
+      <Stepper stage={busy ? "open" : "contact"} />
       {!busy && run.candidates.some((c) => c.total_score !== null) ? (
         <div className="flex flex-col gap-3 rounded-xl border-l-4 border-orange bg-orange/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
@@ -198,7 +192,6 @@ export default function RunPage() {
                     </TableHeaderCell>
                     <TableHeaderCell>Cờ Must-have</TableHeaderCell>
                     <TableHeaderCell>Câu hỏi PV</TableHeaderCell>
-                    <TableHeaderCell>Quyết định</TableHeaderCell>
                     <TableHeaderCell>Ghi chú</TableHeaderCell>
                     {role === "hr" && !busy ? <TableHeaderCell> </TableHeaderCell> : null}
                   </TableRow>
@@ -251,9 +244,6 @@ export default function RunPage() {
                             {qCounts[c.candidate_id] ? `${qCounts[c.candidate_id]} câu →` : "Chưa có →"}
                           </Link>
                         )}
-                      </TableCell>
-                      <TableCell>
-                        <DecisionBadge decision={decisions[c.candidate_id]} />
                       </TableCell>
                       <TableCell>
                         {c.parse_status !== "parsed" ? (

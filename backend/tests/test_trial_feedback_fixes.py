@@ -64,9 +64,9 @@ def test_position_stats_and_candidates_endpoint(client):
     hr = {"X-Role": "hr"}
     jd = DATA / "jd_samples" / "JD_002.docx"
     job = client.post("/api/jobs", headers=hr, files={"file": (jd.name, jd.read_bytes())}).json()
-    assert job["run_count"] == 0 and job["cv_count"] == 0 and job["top_score"] is None
-    assert client.get(f"/api/jobs/{job['id']}/candidates", headers={"X-Role": "hiring_manager"}).json() == []
-    assert client.get("/api/jobs/999999/candidates", headers=hr).status_code == 404
+    assert job["status"] == "draft" and job["counts"]["matches"] == 0 and job["jd_version"] == 1
+    assert client.get(f"/api/jobs/{job['id']}/matches", headers={"X-Role": "hiring_manager"}).json() == []
+    assert client.get("/api/jobs/999999/matches", headers=hr).status_code == 404
 
 
 def test_explanation_rounds_half_up_like_the_ui():

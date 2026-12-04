@@ -15,7 +15,7 @@ const brandFont = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: "RE:CRUIT – Sàng lọc CV dựa trên bằng chứng",
+  title: "RE:CRUIT – Điều phối tuyển dụng bằng AI Agent",
   description: "AI đề xuất, hệ thống kiểm chứng, con người quyết định.",
 };
 
