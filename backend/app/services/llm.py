@@ -14,6 +14,8 @@ from typing import Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+import logging
+
 from app.core import tracing
 from app.core.config import get_settings
 
@@ -120,6 +122,39 @@ class StructuredLLM(Protocol):
     ) -> tuple[T, LLMCallMeta]: ...
 
 
+_log = logging.getLogger("recruit.llm")
+
+
+def client_error_reason(exc: Exception) -> str:
+    """Google's own reason for a 4xx (message + reason code), with anything key-like masked."""
+    parts = [str(getattr(exc, "message", "") or "")]
+    details = getattr(exc, "details", None)
+    if isinstance(details, dict):
+        for d in (details.get("error") or {}).get("details") or []:
+            if isinstance(d, dict) and d.get("reason"):
+                parts.append(str(d["reason"]))
+    text = " ".join(p for p in parts if p).strip() or str(exc)
+    return re.sub(r"AIza[0-9A-Za-z_\-]{20,}", "***", text)[:300]
+
+
+def client_error_message(exc: Exception) -> str:
+    """User-facing Vietnamese message for a Gemini 4xx that says what to fix."""
+    code = getattr(exc, "code", None)
+    reason = client_error_reason(exc)
+    low = reason.lower()
+    if "api_key_invalid" in low or "api key not valid" in low or "api key expired" in low or code in (401, 403):
+        hint = "Khóa Gemini API không hợp lệ, đã hết hạn hoặc bị thu hồi. Hãy tạo khóa mới và cập nhật GEMINI_API_KEY."
+    elif "location" in low and "not supported" in low:
+        hint = "Google không cho dùng Gemini API từ khu vực của máy chủ này."
+    elif code == 404 or ("model" in low and "not found" in low):
+        hint = "Tên model Gemini (GEMINI_MODEL) không tồn tại hoặc khóa này không dùng được model đó."
+    elif "token" in low and ("exceed" in low or "too long" in low or "limit" in low):
+        hint = "Nội dung gửi đi quá dài so với giới hạn của model."
+    else:
+        hint = "Kiểm tra khóa GEMINI_API_KEY và tên model GEMINI_MODEL."
+    return f"Gemini từ chối yêu cầu (HTTP {code}). {hint} Chi tiết từ Google: {reason}"
+
+
 class GeminiLLM:
     def __init__(self) -> None:
         settings = get_settings()
@@ -184,7 +219,10 @@ class GeminiLLM:
                     raise LLMError("llm_quota_exceeded",
                                    "Đã hết quota Gemini API (giới hạn lượt gọi). Thử lại sau hoặc nâng cấp gói API.") from exc
                 if isinstance(code, int) and 400 <= code < 500:  # other client errors are not transient
-                    raise LLMError("llm_api_error", f"Gemini từ chối yêu cầu (HTTP {code}).") from exc
+                    reason = client_error_reason(exc)
+                    _log.warning("Gemini HTTP %s (%s, model %s, prompt %s): %s", code, getattr(exc, "status", None),
+                                 model, prompt_name, reason)
+                    raise LLMError("llm_api_error", client_error_message(exc)) from exc
                 fallback = s.gemini_fallback_model
                 if fallback and model != fallback and (code == 503 or attempt > s.schema_max_retry):
                     # The main model is overloaded ("high demand"): switch to the fallback model instead of
