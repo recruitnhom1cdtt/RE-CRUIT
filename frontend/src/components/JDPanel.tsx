@@ -11,8 +11,9 @@ import { LEVEL_LABEL, type JobDetail } from "@/lib/types";
 const NOTE_LABEL: Record<string, string> = {
   added_missing_must_have: "Agent bổ sung lại yêu cầu bắt buộc của Hiring Manager mà bản nháp còn thiếu",
   lowered_ai_must_have: "Agent tự đề xuất yêu cầu này nên chỉ để ở mức mong muốn (không tự thêm yêu cầu bắt buộc)",
-  removed_discriminatory: "Đã bỏ khỏi JD vì có thể mang tính phân biệt đối xử",
-  request_discriminatory: "Yêu cầu tuyển dụng có nội dung có thể vi phạm quy định chống phân biệt đối xử (Bộ luật Lao động 2019, Điều 8); không đưa vào JD",
+  removed_ai_protected: "Đã bỏ: agent tự thêm yêu cầu về thuộc tính cá nhân mà HR không nêu",
+  removed_discriminatory: "Đã bỏ khỏi JD (bản cũ)",
+  request_discriminatory: "Yêu cầu về thuộc tính cá nhân trong yêu cầu tuyển dụng (bản cũ)",
 };
 const PRIORITY_LABEL = { must_have: "Bắt buộc", should_have: "Mong muốn", nice_to_have: "Điểm cộng" } as const;
 

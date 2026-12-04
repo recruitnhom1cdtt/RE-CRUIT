@@ -30,9 +30,9 @@ from app.db.models import Job
 from app.services.agent_log import log_action
 from app.services.llm import DocumentBlock, LLMError, StructuredLLM
 from app.services.normalization import normalize_for_match
-from app.services.protected import ATTRIBUTES, mentions_protected
+from app.services.protected import SpecialRequirement, mentions_protected, normalize as normalize_special
 
-DRAFT_PROMPT = ("draft_jd", "v2")  # v2: 7-section JD structure
+DRAFT_PROMPT = ("draft_jd", "v3")  # v2: 7-section JD; v3: keep HR's own special requirements, never add any
 MAX_ROUNDS = 2  # first draft + one correction round
 
 LEVELS = {"intern": "Thực tập sinh", "fresher": "Fresher", "junior": "Junior", "middle": "Middle",
@@ -42,16 +42,6 @@ PRIORITY_VI = {"must_have": "Yêu cầu bắt buộc", "should_have": "Yêu cầ
 # The 7 sections every JD follows (team feedback 04/12/2026).
 SECTIONS = ("1. Thông tin vị trí", "2. Tổng quan công việc", "3. Trách nhiệm chính", "4. Yêu cầu bắt buộc",
             "5. Yêu cầu ưu tiên", "6. Lương và phúc lợi", "7. Thông tin ứng tuyển")
-
-
-class SpecialRequirement(BaseModel):
-    """A requirement on a protected attribute, allowed only with HR confirmation, a justification tied to the
-    job and the Hiring Manager's approval. Never scored by the AI; HR checks it by hand."""
-
-    attribute: Literal["gender", "age", "appearance", "hometown", "marital_status"]
-    requirement: str = Field(min_length=2, max_length=300)
-    justification: str = Field(min_length=10, max_length=1000)
-    hr_confirmed: bool
 
 
 class Requisition(BaseModel):
@@ -72,7 +62,7 @@ class Requisition(BaseModel):
     application_deadline: str | None = Field(default=None, max_length=100)
     application_documents: str | None = Field(default=None, max_length=1000)
     application_guide: str | None = Field(default=None, max_length=1000)
-    special_requirements: list[SpecialRequirement] = Field(default_factory=list, max_length=5)
+    special_requirements: list[SpecialRequirement] = Field(default_factory=list, max_length=6)
     notes: str | None = Field(default=None, max_length=2000)
     language: Literal["vi", "en"] = "vi"
 
@@ -119,19 +109,29 @@ def covers(item: str, requirement: str) -> bool:
     return bool(ta) and len(ta & _tokens(requirement)) / len(ta) >= 0.6
 
 
+def _request_items(req: Requisition) -> list[str]:
+    return split_items(req.must_have) + split_items(req.nice_to_have) + split_items(req.notes) + split_items(req.responsibilities)
+
+
+def _asked_by_hr(text: str, asked: list[str]) -> bool:
+    """A requirement on a personal attribute is kept only when HR wrote it; the agent never adds one."""
+    return any(covers(m, text) or covers(text, m) for m in asked)
+
+
 def check_draft(req: Requisition, draft: LLMJDDraft) -> dict:
     """Problems that send the draft back to the model, plus the facts later shown to the reviewers."""
-    must_items = [m for m in split_items(req.must_have) if not is_discriminatory(m)]
+    must_items = split_items(req.must_have)
     musts = [r.text for r in draft.requirements if r.priority == "must_have"]
     missing = [m for m in must_items if not any(covers(m, r) for r in musts)]
-    biased = [r.text for r in draft.requirements if is_discriminatory(r.text)]
-    biased += [t for t in draft.responsibilities if is_discriminatory(t)]
+    asked = _request_items(req)
+    biased = [r.text for r in draft.requirements if is_discriminatory(r.text) and not _asked_by_hr(r.text, asked)]
+    biased += [t for t in draft.responsibilities if is_discriminatory(t) and not _asked_by_hr(t, asked)]
     added_musts = [r for r in musts if not any(covers(m, r) for m in must_items)]
     problems = []
     if missing:
         problems.append("Thiếu yêu cầu bắt buộc của Hiring Manager: " + "; ".join(missing))
     if biased:
-        problems.append("Có yêu cầu mang tính phân biệt đối xử, phải bỏ: " + "; ".join(biased))
+        problems.append("Không tự thêm yêu cầu về thuộc tính cá nhân mà HR không nêu, hãy bỏ: " + "; ".join(biased))
     if added_musts:
         problems.append("Không được tự thêm yêu cầu bắt buộc, hãy hạ xuống should_have: " + "; ".join(added_musts))
     if not 4 <= len(draft.requirements) <= 12:
@@ -143,14 +143,16 @@ def check_draft(req: Requisition, draft: LLMJDDraft) -> dict:
 
 
 def finalize(req: Requisition, draft: LLMJDDraft) -> tuple[LLMJDDraft, list[dict]]:
-    """Deterministic last pass (whatever the model did): drop discriminatory text, lower AI-added
-    must-haves, append requested must-haves the model still missed. Returns the notes for reviewers."""
+    """Deterministic last pass (whatever the model did): drop requirements on personal attributes that the
+    agent added on its own (HR's own are kept), lower AI-added must-haves, append requested must-haves the
+    model still missed. Returns the notes for reviewers."""
     chk = check_draft(req, draft)
+    asked = _request_items(req)
     notes = []
     reqs = []
     for r in draft.requirements:
-        if is_discriminatory(r.text):
-            notes.append({"type": "removed_discriminatory", "text": r.text})
+        if is_discriminatory(r.text) and not _asked_by_hr(r.text, asked):
+            notes.append({"type": "removed_ai_protected", "text": r.text})
             continue
         from_request = any(covers(m, r.text) for m in chk["must_items"] + split_items(req.nice_to_have))
         if r.priority == "must_have" and not any(covers(m, r.text) for m in chk["must_items"]):
@@ -160,10 +162,7 @@ def finalize(req: Requisition, draft: LLMJDDraft) -> tuple[LLMJDDraft, list[dict
     for m in chk["missing"]:
         notes.append({"type": "added_missing_must_have", "text": m})
         reqs.append(DraftRequirement(text=m[0].upper() + m[1:], priority="must_have", from_request=True))
-    for m in split_items(req.must_have) + split_items(req.nice_to_have) + split_items(req.notes):
-        if is_discriminatory(m):
-            notes.append({"type": "request_discriminatory", "text": m})
-    duties = [t for t in draft.responsibilities if not is_discriminatory(t)]
+    duties = [t for t in draft.responsibilities if not is_discriminatory(t) or _asked_by_hr(t, asked)]
     order = {"must_have": 0, "should_have": 1, "nice_to_have": 2}
     reqs.sort(key=lambda r: order[r.priority])
     return LLMJDDraft(title=draft.title.strip() or req.title, summary=draft.summary.strip(), responsibilities=duties,
@@ -172,8 +171,8 @@ def finalize(req: Requisition, draft: LLMJDDraft) -> tuple[LLMJDDraft, list[dict
 
 def render_jd(req: Requisition, draft: LLMJDDraft) -> str:
     """The JD in the 7 fixed sections. Salary and application info are HR's own words (the agent never
-    invents them). Special requirements on protected attributes are kept out of the JD text: they live on
-    the position, with their justification and approval, and are never analysed into rubric criteria."""
+    invents them). Special requirements HR declared are listed in section 4; the rubric analysis keeps them
+    out of the rubric (they filter CVs through `protected.check`, not through scoring)."""
     def bullets(items: list[str], empty: str) -> list[str]:
         return [f"- {t}" for t in items] if items else [f"- {empty}"]
 
@@ -183,7 +182,9 @@ def render_jd(req: Requisition, draft: LLMJDDraft) -> str:
     lines = [SECTIONS[0]] + [f"{k}: {v}" for k, v in info if v]
     lines += ["", SECTIONS[1], draft.summary or (req.summary or "").strip()]
     lines += ["", SECTIONS[2]] + bullets(draft.responsibilities, "(HR bổ sung)")
-    lines += ["", SECTIONS[3]] + bullets([r.text for r in draft.requirements if r.priority == "must_have"], "(HR bổ sung)")
+    lines += ["", SECTIONS[3]] + bullets([r.text for r in draft.requirements if r.priority == "must_have"]
+                                         + [f"Yêu cầu đặc thù – {sr['text']}" for sr in special_requirements_for(req)],
+                                         "(HR bổ sung)")
     lines += ["", SECTIONS[4]] + bullets([r.text for r in draft.requirements if r.priority != "must_have"], "Không có")
     lines += ["", SECTIONS[5]] + bullets(split_items(req.salary_benefits), "(HR bổ sung: mức lương, thưởng, chế độ đãi ngộ)")
     apply = [(k, v) for k, v in (("Hạn ứng tuyển", req.application_deadline), ("Hồ sơ", req.application_documents),
@@ -194,15 +195,8 @@ def render_jd(req: Requisition, draft: LLMJDDraft) -> str:
 
 
 def special_requirements_for(req: Requisition) -> list[dict]:
-    """Special requirements declared in the request: only those HR confirmed, waiting for approval."""
-    out = []
-    for sr in req.special_requirements:
-        if not sr.hr_confirmed:
-            continue
-        out.append({"attribute": sr.attribute, "attribute_label": ATTRIBUTES[sr.attribute],
-                    "requirement": sr.requirement.strip(), "justification": sr.justification.strip(),
-                    "hr_confirmed": True, "status": "pending_approval", "approved_at": None})
-    return out
+    """Special requirements HR declared in the request; stored on the position and used to filter CVs."""
+    return normalize_special(req.special_requirements)
 
 
 # ---------------------------------------------------------------- agent

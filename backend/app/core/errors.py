@@ -6,6 +6,7 @@ Messages are Vietnamese because they are shown to users; codes are English.
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -30,7 +31,10 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        errors = jsonable_encoder(exc.errors(), custom_encoder={Exception: str})
+        # Our own validators write Vietnamese messages for the user ("Value error, ..."): show the first one.
+        own = [e["msg"].split(", ", 1)[1] for e in errors if e.get("type") == "value_error" and ", " in e.get("msg", "")]
         return JSONResponse(
             status_code=422,
-            content=_envelope("validation_error", "Dữ liệu đầu vào không hợp lệ.", {"errors": exc.errors()}),
+            content=_envelope("validation_error", own[0] if own else "Dữ liệu đầu vào không hợp lệ.", {"errors": errors}),
         )

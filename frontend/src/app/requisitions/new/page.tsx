@@ -181,10 +181,7 @@ export default function NewRequisitionPage() {
         </Field>
       </Card>
       <Card title="Yêu cầu đặc thù (không bắt buộc)">
-        <Hint>
-          {POLICY_TEXT} Yêu cầu đặc thù không được ghi vào JD và không thành tiêu chí rubric. Nếu viết các yêu cầu này vào những mục trên, agent sẽ loại
-          bỏ và cảnh báo (Bộ luật Lao động 2019, Điều 8).
-        </Hint>
+        <Hint>{POLICY_TEXT}</Hint>
         <SpecialRequirementsEditor value={f.special_requirements ?? []} onChange={(v) => set("special_requirements", v)} />
       </Card>
       <Card>

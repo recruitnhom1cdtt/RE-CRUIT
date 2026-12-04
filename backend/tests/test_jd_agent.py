@@ -41,17 +41,22 @@ def test_finalize_keeps_requested_must_haves_and_lowers_ai_must_haves():
     assert by_text["Viết User Story"] == "must_have"
     assert by_text["Thành thạo Power BI"] == "should_have"  # the agent may not invent a must-have
     assert by_text["Vẽ BPMN"] == "must_have" and by_text["SQL cơ bản"] == "must_have"  # missed ones added back
-    assert not any("Nam giới" in t for t in by_text)
+    assert not any("Nam giới" in t for t in by_text)  # the agent added it on its own: removed
     kinds = {n["type"] for n in notes}
-    assert {"lowered_ai_must_have", "added_missing_must_have", "removed_discriminatory", "request_discriminatory"} <= kinds
+    assert {"lowered_ai_must_have", "added_missing_must_have", "removed_ai_protected"} <= kinds
     jd = jd_agent.render_jd(_req(), final)
     assert "nam" not in jd.lower().replace("năm", "") and "tuổi" not in jd.lower()
     assert "Yêu cầu bắt buộc" in jd and "Số lượng cần tuyển: 2" in jd
 
 
-def test_discriminatory_must_have_in_request_is_not_required():
-    chk = jd_agent.check_draft(_req(must_have="Viết User Story\nNữ, dưới 25 tuổi"), LLMJDDraft(**GOOD))
-    assert chk["must_items"] == ["Viết User Story"] and not chk["missing"]
+def test_hr_own_special_requirement_stays_in_the_jd():
+    req = _req(must_have="Viết User Story\nNữ, dưới 25 tuổi")
+    chk = jd_agent.check_draft(req, LLMJDDraft(**GOOD))
+    assert chk["missing"] == ["Nữ, dưới 25 tuổi"]  # HR wrote it: never removed automatically
+    final, notes = jd_agent.finalize(req, LLMJDDraft(**_draft([("Viết User Story", "must_have"), ("Nữ, dưới 25 tuổi", "must_have"),
+                                                               ("SQL", "should_have"), ("Excel", "should_have")])))
+    assert "Nữ, dưới 25 tuổi" in [r.text for r in final.requirements]
+    assert not any(n["type"] == "removed_ai_protected" for n in notes)
 
 
 def test_agent_corrects_its_draft_once_when_checks_fail():
@@ -96,7 +101,6 @@ def test_requisition_creates_jd_and_rubric_draft_then_waits_for_humans(env):
     assert job["origin"] == "jd_agent" and job["requisition"]["headcount"] == 2
     assert job["status"] == "draft" and job["jd_version"] == 1 and job["conversation"][0]["role"] == "agent"
     assert "Viết User Story" in job["raw_text"] or "User Story" in job["raw_text"]
-    assert any(n["type"] == "request_discriminatory" for n in job["jd_draft"]["notes"])
     rubric = client.get(f"/api/rubrics/{out['rubric_id']}", headers=HR).json()
     assert rubric["status"] == "draft"  # the agent never approves
 
@@ -149,12 +153,43 @@ def test_jd_has_the_seven_sections_and_no_invented_salary():
     assert "HR bổ sung" in bare  # salary/deadline are never made up
 
 
-def test_only_hr_confirmed_special_requirements_are_kept():
-    sr = {"attribute": "gender", "requirement": "Nữ", "justification": "Công việc tư vấn tại phòng thay đồ nữ.",
-          "hr_confirmed": True}
-    out = jd_agent.special_requirements_for(_req(special_requirements=[sr, {**sr, "attribute": "age", "hr_confirmed": False}]))
-    assert [s["attribute"] for s in out] == ["gender"] and out[0]["status"] == "pending_approval"
-    assert "Nữ" not in jd_agent.render_jd(_req(special_requirements=[sr]), jd_agent.finalize(_req(), LLMJDDraft(**GOOD))[0])
+def test_declared_special_requirements_are_listed_in_the_jd():
+    srs = [{"attribute": "gender", "value": "female"}, {"attribute": "height", "min_value": 160}]
+    out = jd_agent.special_requirements_for(_req(special_requirements=srs))
+    assert [s["text"] for s in out] == ["Giới tính: Nữ", "Chiều cao: từ 160 cm"]
+    jd = jd_agent.render_jd(_req(special_requirements=srs), jd_agent.finalize(_req(), LLMJDDraft(**GOOD))[0])
+    section4 = jd[jd.index(jd_agent.SECTIONS[3]):jd.index(jd_agent.SECTIONS[4])]
+    assert "Yêu cầu đặc thù – Giới tính: Nữ" in section4 and "Chiều cao: từ 160 cm" in section4
+
+
+def test_special_requirement_shape_is_checked():
+    from pydantic import ValidationError
+
+    from app.services.protected import SpecialRequirement
+
+    for bad in ({"attribute": "gender", "value": "x"}, {"attribute": "age"}, {"attribute": "age", "min_value": 30, "max_value": 20},
+                {"attribute": "hometown", "value": ""}):
+        with pytest.raises(ValidationError):
+            SpecialRequirement(**bad)
+
+
+def test_attributes_are_read_from_the_cv_by_python_and_checked():
+    from datetime import date
+
+    from app.services.protected import check, extract_attributes, normalize, SpecialRequirement
+
+    cv = ["Họ và tên: Trần Thị Mẫu | Giới tính: Nữ", "Ngày sinh: 15/03/2003", "Chiều cao: 1m65",
+          "Quê quán: Hải Phòng", "Tình trạng hôn nhân: Độc thân", "Kỹ năng: SQL"]
+    found = extract_attributes(cv, today=date(2026, 12, 4))
+    assert found == {"gender": "female", "age": 23, "height": 165.0, "hometown": "Hải Phòng", "marital_status": "single"}
+    reqs = normalize([SpecialRequirement(attribute="gender", value="female"),
+                      SpecialRequirement(attribute="age", min_value=18, max_value=25),
+                      SpecialRequirement(attribute="height", min_value=160),
+                      SpecialRequirement(attribute="hometown", value="Hà Nội, Hải Phòng")])
+    assert check(reqs, found)["result"] == "pass"
+    assert check(reqs, {**found, "height": 155.0})["result"] == "fail"
+    assert check(reqs, {"gender": "female"})["result"] == "unknown"  # not written in the CV: HR checks, never guessed
+    assert extract_attributes(["Kỹ năng: SQL, Excel", "Kinh nghiệm: 2 năm"]) == {}
 
 
 def test_protected_criteria_never_reach_the_rubric():
@@ -167,29 +202,24 @@ def test_protected_criteria_never_reach_the_rubric():
     assert any("Dưới 25 tuổi" in e.requirement for e in draft.excluded_requirements)
 
 
-def test_special_requirements_need_confirmation_and_hm_approval(env):
+def test_special_requirements_are_declared_directly_and_kept_out_of_the_rubric(env):
     client, _ = env
     out = client.post("/api/requisitions", headers=HR, json=REQ).json()
     jid, rid = out["job_id"], out["rubric_id"]
-    sr = {"attribute": "appearance", "requirement": "Chiều cao từ 1m60", "hr_confirmed": False,
-          "justification": "Người mẫu trình diễn đồng phục theo kích cỡ chuẩn của nhà may."}
-    r = client.put(f"/api/jobs/{jid}/special-requirements", headers=HR, json={"items": [sr]})
+    sr = {"attribute": "height", "min_value": 160}
+    assert client.put(f"/api/jobs/{jid}/special-requirements", headers=HM, json={"items": [sr]}).status_code == 403
+    r = client.put(f"/api/jobs/{jid}/special-requirements", headers=HR, json={"items": [{"attribute": "height"}]})
     assert r.status_code == 422
-    assert client.put(f"/api/jobs/{jid}/special-requirements", headers=HM,
-                      json={"items": [{**sr, "hr_confirmed": True}]}).status_code == 403
-    job = client.put(f"/api/jobs/{jid}/special-requirements", headers=HR, json={"items": [{**sr, "hr_confirmed": True}]}).json()
-    assert job["special_requirements"][0]["status"] == "pending_approval"
-    assert "1m60" not in job["raw_text"]  # never in the JD the AI reads for the rubric
-    # A rubric criterion on a protected attribute is refused, even when HR types it in.
+    job = client.put(f"/api/jobs/{jid}/special-requirements", headers=HR, json={"items": [sr]}).json()
+    assert job["special_requirements"][0]["text"] == "Chiều cao: từ 160 cm"  # in force at once, no approval
+    assert "status" not in job["special_requirements"][0]
+    # The rubric scores professional competencies only.
     rub = client.get(f"/api/rubrics/{rid}", headers=HR).json()
     crit = [{k: c[k] for k in ("name", "description", "priority", "competency_group", "weight_raw",
                                "accepted_evidence_types", "level_descriptors") if k in c} for c in rub["criteria"]]
     crit[0]["name"] = "Ngoại hình ưa nhìn"
     r = client.put(f"/api/rubrics/{rid}", headers=HR, json={"competency_groups": rub["competency_groups"], "criteria": crit})
     assert r.status_code == 422 and r.json()["error"]["code"] == "protected_attribute_criterion"
-    client.post(f"/api/jobs/{jid}/submit-approval", headers=HR)
-    job = client.post(f"/api/jobs/{jid}/approve", headers=HM).json()
-    assert job["special_requirements"][0]["status"] == "approved"
 
 
 def test_pii_removes_appearance_fields():

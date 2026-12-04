@@ -345,7 +345,8 @@ def evaluation_context(db: Session, evaluation_id: str, rubric: Rubric) -> dict 
             "pool_candidate_id": m.pool_candidate_id, "candidate_code": pool.code(m.pool_candidate_id),
             "candidate_status": pc.status, "job_id": m.job_id, "job_title": display_title(db, job) if job else None,
             "job_status": job.status if job else None, "rubric_version": rubric.version,
-            "cv_version": ver.version if ver else None, "contact_status": contact.status if contact else None}
+            "cv_version": ver.version if ver else None, "contact_status": contact.status if contact else None,
+            "special_check": m.special_check}
 
 
 def identities(db: Session, run_id: int, role: Role) -> list[dict]:

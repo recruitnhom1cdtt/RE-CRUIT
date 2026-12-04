@@ -82,6 +82,66 @@ def _upsert(db: Session, pc_id: int, job_id: int, origin: str) -> CandidateJobMa
     return m
 
 
+# ---------------------------------------------------------------- special requirements (Python only)
+def _attributes(db: Session, ver: CandidateDocumentVersion) -> dict:
+    """Personal attributes stated in this CV version's original text, read once and kept (HR-only)."""
+    if ver.protected_attributes is not None:
+        return ver.protected_attributes
+    from app import tools
+    from app.services.protected import extract_attributes
+
+    found: dict = {}
+    try:
+        parse = tools.call("parse_document", filename=ver.original_filename or f"cv.{ver.file_type}",
+                           data=Path(ver.file_path).read_bytes())
+        found = extract_attributes([s.text for s in parse.segments])
+    except Exception:  # unreadable file: nothing is assumed, HR checks
+        return {}
+    ver.protected_attributes = found
+    return found
+
+
+def special_check(db: Session, job_id: int, ver: CandidateDocumentVersion | None) -> dict | None:
+    """The position's special requirements against one CV version. None when the position declared none:
+    then the attributes are never read."""
+    from app.services.protected import check
+
+    job = db.get(Job, job_id)
+    reqs = (job.special_requirements or []) if job else []
+    if not reqs or ver is None:
+        return None
+    return check(reqs, _attributes(db, ver))
+
+
+def _filter_reason(chk: dict) -> str:
+    from app.services.protected import failed_text
+
+    return f"Không đạt yêu cầu đặc thù HR khai báo: {failed_text(chk)}."
+
+
+def apply_special_requirements(db: Session, job_id: int) -> dict:
+    """Re-checks every candidate matched to the position after HR changed its special requirements.
+    A clear miss leaves the candidate out (not_matched); a candidate filtered out earlier who now passes goes
+    back to HR's review queue. Evaluations already made are kept."""
+    filtered = restored = 0
+    for m in db.execute(select(CandidateJobMatch).where(CandidateJobMatch.job_id == job_id)).scalars():
+        ver = db.get(CandidateDocumentVersion, m.cv_version_id) if m.cv_version_id else None
+        before = m.special_check or {}
+        chk = special_check(db, job_id, ver)
+        if chk is not None and chk["result"] == "fail":
+            chk["filtered"] = before.get("filtered", False) or m.status not in ("not_matched",)
+            if m.status not in ("not_matched", "matching", "evaluating"):
+                m.status, m.reason = "not_matched", _filter_reason(chk)
+                filtered += 1
+        elif before.get("filtered") and m.status == "not_matched":
+            m.status = "needs_hr_review"
+            m.reason = "Đã đạt yêu cầu đặc thù sau khi HR đổi cấu hình; HR xem để đánh giá."
+            restored += 1
+        m.special_check = chk
+    db.commit()
+    return {"filtered": filtered, "restored": restored}
+
+
 def _already_evaluated(m: CandidateJobMatch, ver_id: int, rubric_id: int | None) -> bool:
     return m.status == "evaluated" and m.cv_version_id == ver_id and m.rubric_id == rubric_id and m.evaluation_id
 
@@ -129,6 +189,13 @@ def match_candidate(db: Session, pc_id: int, c, event_id: int | None, origin: st
                     to_evaluate.append(m.id)
                 else:
                     m.status = "needs_hr_review"
+            chk = special_check(db, job_id, ver)
+            if chk is not None and chk["result"] == "fail" and m.status != "not_matched":
+                chk["filtered"] = True
+                m.status, m.reason = "not_matched", _filter_reason(chk)
+                if m.id in to_evaluate:
+                    to_evaluate.remove(m.id)
+            m.special_check = chk
             summary.append(f"{sim[job_id]['title']}: {MATCH_STATUS_VI[m.status]}")
         run.output_summary = f"{pool.code(pc_id)} ↔ {len(routed['shortlist'])} vị trí. " + "; ".join(summary)
         db.commit()
@@ -151,6 +218,9 @@ def evaluate_matches(db: Session, match_ids: list[int], c, event_id: int | None 
         ver = db.get(CandidateDocumentVersion, m.cv_version_id) if m.cv_version_id else None
         if rubric is None or ver is None or ver.status != "completed":
             m.status, m.error = "error", "Thiếu rubric đã khóa hoặc phiên bản CV đã đối sánh."
+            continue
+        if (m.special_check or {}).get("result") == "fail":
+            m.status, m.reason = "not_matched", _filter_reason(m.special_check)
             continue
         if pool.is_inactive(db.get(PoolCandidate, m.pool_candidate_id)):
             m.status, m.error = "stale", "Hồ sơ bị hạn chế hoặc đã lưu trữ."
@@ -357,6 +427,7 @@ def serialize(db: Session, m: CandidateJobMatch, role: Role) -> dict:
         "cv_version": ver.version if ver else None, "cv_version_id": m.cv_version_id,
         "rubric_id": m.rubric_id, "rubric_version": rubric.version if rubric else None,
         "run_id": m.run_id, "evaluation": _evaluation(db, m.evaluation_id), "error": m.error,
+        "special_check": m.special_check,
         "contact": contact, "updated_at": m.updated_at, "created_at": m.created_at,
     }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { SpecialCheckChip } from "@/components/SpecialRequirements";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, ErrorText, Hint } from "@/components/ui";
@@ -100,6 +101,7 @@ export function MatchTable({ matches, showJob = true, showCandidate = true, onCh
                         độ tương đồng {m.similarity.toFixed(2)}
                       </span>
                     ) : null}
+                    {m.special_check ? <SpecialCheckChip check={m.special_check} /> : null}
                     {m.reason ? <p className="text-muted">{open === m.id ? m.reason : m.reason.slice(0, 140) + (m.reason.length > 140 ? "…" : "")}</p> : null}
                     {m.quotes.length ? (
                       <button type="button" className="text-xs text-accent hover:underline" onClick={() => setOpen(open === m.id ? null : m.id)}>

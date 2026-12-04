@@ -32,7 +32,7 @@ JOB_STATUS_VI = {"draft": "Nháp", "pending_approval": "Chờ phê duyệt", "op
                  "closed": "Đã đóng", "cancelled": "Đã hủy"}
 JD_SOURCE_VI = {"upload": "HR tải lên", "jd_agent": "Agent soạn từ yêu cầu tuyển dụng",
                 "agent_revision": "Agent sửa theo trao đổi với HR", "hr_edit": "HR tự sửa", "legacy": "Hệ thống cũ"}
-REVISE_PROMPT = ("revise_jd", "v2")  # v2: 7-section JD structure
+REVISE_PROMPT = ("revise_jd", "v3")  # v2: 7-section JD; v3: keep HR's special requirements, never add any
 MAX_CONVERSATION = 60
 
 
@@ -112,8 +112,6 @@ class JDRevision(BaseModel):
 def chat(db: Session, job_id: int, message: str, role: Role, llm: StructuredLLM) -> dict:
     """HR talks to the agent; the agent answers, asks what is missing and, when needed, writes a new JD
     version. The rubric is then out of date until HR asks for a new proposal (one button)."""
-    from app.services.jd_agent import is_discriminatory
-
     job = get_job(db, job_id)
     if job.status not in ("draft", "open", "paused"):
         raise AppError("job_not_editable", "Vị trí đang chờ duyệt hoặc đã đóng; không sửa JD được.", 409)
@@ -138,18 +136,13 @@ def chat(db: Session, job_id: int, message: str, role: Role, llm: StructuredLLM)
         except LLMError as exc:
             raise AppError(exc.code, str(exc), 502) from exc
         jd_version = None
-        removed = []
         if out.changed and out.jd_text.strip():
-            lines = out.jd_text.strip().splitlines()
-            kept = [ln for ln in lines if not is_discriminatory(ln)]
-            removed = [ln for ln in lines if is_discriminatory(ln)]
             if job.status != "draft":
                 # The JD of an approved position changes only through a new version that is approved again.
                 new_rubric_version(db, job_id, role, reason="Sửa JD sau khi vị trí đã mở")
-            jd = add_jd_version(db, job, "\n".join(kept), "agent_revision", "job_creation", message[:300])
+            jd = add_jd_version(db, job, out.jd_text.strip(), "agent_revision", "job_creation", message[:300])
             jd_version = jd.version
-        reply = out.reply + (f"\n(Đã bỏ {len(removed)} dòng có yêu cầu có thể phân biệt đối xử.)" if removed else "")
-        say(job, "agent", reply, jd_version, out.questions)
+        say(job, "agent", out.reply, jd_version, out.questions)
         run.output_summary = (f"Sửa JD thành phiên bản {jd_version}." if jd_version else "Trả lời HR, không sửa JD.")
         log_action(db, "job_creation", "jd_revised" if jd_version else "agent_replied", job_id, "job", str(job_id),
                    run.output_summary)
@@ -207,34 +200,22 @@ def new_rubric_version(db: Session, job_id: int, role: Role, reason: str = "") -
 
 # ---------------------------------------------------------------- special requirements
 def set_special_requirements(db: Session, job_id: int, items: list, role: Role) -> dict:
-    """HR declares requirements on protected attributes (services/protected.py). Each one needs HR's
-    confirmation and a job-related justification; it waits for the Hiring Manager's approval (given with the
-    next JD/rubric approval) and is never scored by the AI: HR checks it by hand."""
-    from app.services.protected import ATTRIBUTES
+    """HR declares special requirements on personal attributes directly on the position (no separate
+    approval). They are used at once to filter the CVs matched to it (services/protected.py); the rubric
+    is not touched."""
+    from app.services import matching
+    from app.services.protected import normalize
 
     job = get_job(db, job_id)
     if job.status in ("closed", "cancelled"):
         raise AppError("invalid_transition", "Vị trí đã đóng hoặc đã hủy.", 409)
-    unconfirmed = [ATTRIBUTES[i.attribute] for i in items if not i.hr_confirmed]
-    if unconfirmed:
-        raise AppError("special_requirement_unconfirmed", "HR cần xác nhận từng yêu cầu đặc thù (có căn cứ phù hợp với "
-                       "tính chất công việc) trước khi lưu.", 422, {"errors": unconfirmed})
-    old = {(sr.get("attribute"), sr.get("requirement"), sr.get("justification")): sr for sr in job.special_requirements or []}
-    out = []
-    for i in items:
-        key = (i.attribute, i.requirement.strip(), i.justification.strip())
-        kept = old.get(key)
-        out.append(kept if kept else {
-            "attribute": i.attribute, "attribute_label": ATTRIBUTES[i.attribute], "requirement": key[1],
-            "justification": key[2], "hr_confirmed": True, "status": "pending_approval", "approved_at": None})
-    job.special_requirements = out
-    labels = ", ".join(sr["attribute_label"] for sr in out) or "không có"
-    log_action(db, role.value, "special_requirements_set", job_id, "job", str(job_id),
-               f"HR cập nhật yêu cầu đặc thù: {labels}.")
-    say(job, "hr", f"HR cập nhật yêu cầu đặc thù ({labels}); "
-                   + ("chờ Hiring Manager phê duyệt." if any(sr["status"] != "approved" for sr in out) else "không có thay đổi cần duyệt."))
+    job.special_requirements = normalize(items)
+    text = "; ".join(sr["text"] for sr in job.special_requirements) or "không có"
+    log_action(db, role.value, "special_requirements_set", job_id, "job", str(job_id), f"HR cập nhật yêu cầu đặc thù: {text}.")
+    say(job, "hr", f"HR cập nhật yêu cầu đặc thù: {text}.")
     db.commit()
-    return detail(db, job_id)
+    changed = matching.apply_special_requirements(db, job_id)
+    return {**detail(db, job_id), "special_filter": changed}
 
 
 # ---------------------------------------------------------------- approval
@@ -271,11 +252,6 @@ def approve(db: Session, job_id: int, role: Role) -> dict:
         raise AppError("invalid_transition", "Chưa có JD và rubric nào HR gửi phê duyệt.", 409)
     previous = locked_rubric(db, job_id)
     rubrics.approve(db, rubric.id, role)
-    # Special requirements (protected attributes) are approved together with the JD and rubric.
-    if job.special_requirements:
-        job.special_requirements = [
-            {**sr, "status": "approved", "approved_at": sr.get("approved_at") or _now().isoformat(),
-             "approved_by_role": sr.get("approved_by_role") or role.value} for sr in job.special_requirements]
     first_open = job.status == "pending_approval"
     if job.status in ("pending_approval",):
         job.status = "open"

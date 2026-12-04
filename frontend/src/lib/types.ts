@@ -191,6 +191,7 @@ export type Match = {
   error: string | null;
   contact: { status: string; at: string } | null;
   updated_at: string;
+  special_check?: SpecialCheck | null;
 };
 
 export type Contact = {
@@ -385,6 +386,7 @@ export type EvaluationContext = {
   rubric_version: number;
   cv_version: number | null;
   contact_status: string | null;
+  special_check?: SpecialCheck | null;
 };
 
 export type CandidateDetail = {
@@ -565,11 +567,12 @@ export type Requisition = {
   language: "vi" | "en";
 };
 
-/** Protected attributes: never a criterion for the AI. A position may declare a special requirement on one only
- * with HR's confirmation, a job-related justification and the Hiring Manager's approval; HR checks it by hand. */
+/** Personal attributes. By default nothing uses them; HR may declare special requirements on a position, which
+ * then filter CVs (checked by Python, apart from the rubric score). */
 export const PROTECTED_ATTRIBUTE_LABEL = {
   gender: "Giới tính",
   age: "Độ tuổi",
+  height: "Chiều cao",
   appearance: "Ngoại hình",
   hometown: "Quê quán",
   marital_status: "Tình trạng hôn nhân",
@@ -577,15 +580,17 @@ export const PROTECTED_ATTRIBUTE_LABEL = {
 export type ProtectedAttribute = keyof typeof PROTECTED_ATTRIBUTE_LABEL;
 export type SpecialRequirementInput = {
   attribute: ProtectedAttribute;
-  requirement: string;
-  justification: string;
-  hr_confirmed: boolean;
+  value?: string | null;
+  min_value?: number | null;
+  max_value?: number | null;
+  note?: string | null;
 };
-export type SpecialRequirement = SpecialRequirementInput & {
-  attribute_label: string;
-  status: "pending_approval" | "approved";
-  approved_at: string | null;
-  approved_by_role?: string;
+export type SpecialRequirement = SpecialRequirementInput & { attribute_label: string; text: string };
+export type SpecialCheck = {
+  result: "pass" | "fail" | "unknown";
+  result_label: string;
+  filtered?: boolean;
+  items: { attribute: ProtectedAttribute; requirement: string; value_found: string | null; result: "pass" | "fail" | "unknown"; result_label: string }[];
 };
 
 export const LEVEL_LABEL: Record<Requisition["level"], string> = {

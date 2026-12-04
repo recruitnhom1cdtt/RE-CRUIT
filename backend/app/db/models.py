@@ -70,8 +70,8 @@ class Job(TimestampMixin, Base):
     requisition: Mapped[dict | None] = mapped_column(JSONB)
     # JD agent output kept for review: requirements with their source, checks, open questions for the HM
     jd_draft: Mapped[dict | None] = mapped_column(JSONB)
-    # Requirements on protected attributes (gender, age, ...) with HR confirmation, justification and approval
-    # status. Never part of the JD text or the rubric; never scored by the AI (services/protected.py).
+    # Special requirements on personal attributes (gender, age, height, ...) declared by HR. Used by Python to
+    # filter matched CVs; never part of the rubric, never seen by the LLM (services/protected.py).
     special_requirements: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     # Job Position lifecycle: draft -> pending_approval -> open -> paused / closed / cancelled.
     # Only `open` positions take part in matching (BR01).
@@ -416,6 +416,10 @@ class CandidateDocumentVersion(TimestampMixin, Base):
     injection_suspected: Mapped[bool] = mapped_column(Boolean, default=False)
     parse_warnings: Mapped[list] = mapped_column(JSONB, default=list)
     error: Mapped[str | None] = mapped_column(Text)
+    # Personal attributes read by Python from the original CV text (gender, age, height, hometown, marital
+    # status). Filled only when a position with special requirements checks this CV; HR-only, never sent to
+    # the LLM. None = not read yet.
+    protected_attributes: Mapped[dict | None] = mapped_column(JSONB)
 
 
 class CandidateProfileVersion(TimestampMixin, Base):
@@ -485,6 +489,9 @@ class CandidateJobMatch(TimestampMixin, Base):
     run_id: Mapped[int | None] = mapped_column(ForeignKey("screening_runs.id", ondelete="SET NULL"))
     evaluation_id: Mapped[str | None] = mapped_column(ForeignKey("candidates.id", ondelete="SET NULL"))
     error: Mapped[str | None] = mapped_column(Text)
+    # Result of the position's special requirements on this CV version (protected.check), apart from the
+    # rubric score: {"result": pass|fail|unknown, "items": [...], "filtered": bool}. None = position has none.
+    special_check: Mapped[dict | None] = mapped_column(JSONB)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 

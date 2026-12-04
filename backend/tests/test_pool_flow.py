@@ -364,3 +364,38 @@ def test_hr_edits_contact_details_and_deletes_a_candidate(env):
         assert left == 0
     assert all(m["pool_candidate_id"] != pc for m in client.get(f"/api/jobs/{job_id}/matches", headers=HR).json())
     assert client.delete(f"/api/candidates/{pc}", headers=HR).status_code == 404
+
+
+def test_declared_special_requirements_filter_cvs_and_are_never_read_otherwise(env):
+    client, llm, factory, tmp = env
+    job_id = _open_job(client)
+    llm.responses["RouteDecision"] = [_route(job_id), _route(job_id)]
+    tall = _cv(tmp, "Lê Thị Cao", "cao.le@example.com", "0912 111 222", extra="Chiều cao: 1m68")
+    short = _cv(tmp, "Phạm Thị Thấp", "thap.pham@example.com", "0912 333 444", extra="Chiều cao: 1m52")
+    pcs = [o["pool_candidate_id"] for o in _upload(client, [tall, short])]
+    # No declaration yet: nothing is read or checked, both are evaluated.
+    ms = [client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0] for pc in pcs]
+    assert [m["status"] for m in ms] == ["evaluated", "evaluated"] and all(m["special_check"] is None for m in ms)
+    from app.db.models import CandidateDocumentVersion
+    with factory() as db:
+        assert all(v.protected_attributes is None for v in db.execute(select(CandidateDocumentVersion)).scalars()
+                   if v.id in [m["cv_version_id"] for m in ms])
+
+    # HR declares a height requirement: applied at once, by Python, apart from the score.
+    job = client.put(f"/api/jobs/{job_id}/special-requirements", headers=HR,
+                     json={"items": [{"attribute": "height", "min_value": 160}]}).json()
+    assert job["special_filter"] == {"filtered": 1, "restored": 0}
+    ms = [client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0] for pc in pcs]
+    assert ms[0]["special_check"]["result"] == "pass" and ms[0]["status"] == "evaluated"
+    assert ms[1]["special_check"]["result"] == "fail" and ms[1]["status"] == "not_matched"
+    assert "Chiều cao: từ 160 cm" in ms[1]["reason"]
+    assert ms[1]["evaluation"]["total_score"] is not None  # the earlier evaluation is kept, the score untouched
+    # The LLM never saw the heights.
+    sent = " ".join(d.content for c in llm.calls for d in c["documents"])
+    assert "1m68" not in sent and "1m52" not in sent
+
+    # HR removes the requirement: the filtered candidate goes back to HR's queue.
+    job = client.put(f"/api/jobs/{job_id}/special-requirements", headers=HR, json={"items": []}).json()
+    assert job["special_filter"] == {"filtered": 0, "restored": 1}
+    m = client.get(f"/api/candidates/{pcs[1]}", headers=HR).json()["matches"][0]
+    assert m["status"] == "needs_hr_review" and m["special_check"] is None
