@@ -10,12 +10,16 @@ import { CONTACT_LABEL, type Contact } from "@/lib/types";
 const STATUSES = ["approved_to_contact", "contacted", "interested", "not_interested", "no_response"] as const;
 
 /** Contact history with one candidate (HR contacts the candidate outside the system and records it here). */
-export function ContactPanel({ candidateId, jobs, contacts, onChanged, defaultJobId }: {
+export function ContactPanel({ candidateId, jobs, contacts, onChanged, defaultJobId, fixedJob = false, inactive = false }: {
   candidateId: number;
   jobs: { id: number; title: string | null }[];
   contacts: Contact[];
   onChanged: () => void;
   defaultJobId?: number | null;
+  /** Record contact for one given position only (evaluation page): hide the position selector. */
+  fixedJob?: boolean;
+  /** Profile restricted / archived: no new recruitment contact. */
+  inactive?: boolean;
 }) {
   const { role } = useRole();
   const [status, setStatus] = useState<string>("contacted");
@@ -62,9 +66,12 @@ export function ContactPanel({ candidateId, jobs, contacts, onChanged, defaultJo
       ) : (
         <p className="text-sm text-muted">Chưa liên hệ lần nào.</p>
       )}
-      {role === "hr" ? (
+      {role === "hr" && inactive ? (
+        <Hint>Hồ sơ đang bị hạn chế xử lý hoặc đã lưu trữ, nên không ghi nhận liên hệ tuyển dụng mới.</Hint>
+      ) : null}
+      {role === "hr" && !inactive ? (
         <div className="space-y-2 border-t border-border pt-3">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className={`grid gap-3 ${fixedJob ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
             <label className="text-sm">
               Kết quả
               <select className={inputClass} value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -75,6 +82,7 @@ export function ContactPanel({ candidateId, jobs, contacts, onChanged, defaultJo
                 ))}
               </select>
             </label>
+            {fixedJob ? null : (
             <label className="text-sm">
               Cho vị trí
               <select className={inputClass} value={jobId} onChange={(e) => setJobId(e.target.value)}>
@@ -86,6 +94,7 @@ export function ContactPanel({ candidateId, jobs, contacts, onChanged, defaultJo
                 ))}
               </select>
             </label>
+            )}
             <label className="text-sm">
               Kênh
               <input className={inputClass} placeholder="Điện thoại, email…" value={channel} onChange={(e) => setChannel(e.target.value)} />

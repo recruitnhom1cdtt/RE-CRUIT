@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ContactPanel } from "@/components/ContactPanel";
 import { Button, Card, ErrorText, Hint, inputClass } from "@/components/ui";
@@ -11,8 +10,9 @@ import { FEEDBACK_CATEGORY_LABEL, type Contact, type FeedbackCategory, type HRFe
 
 type Link_ = { evaluation_id: string; stale: boolean; pool_candidate_id: number | null; candidate_code: string | null; match: Match | null; contacts: Contact[] };
 
-/** Under an evaluation: HR agrees / disagrees (never changes rubric or score), then records contact. */
-export function FeedbackPanel({ evaluationId }: { evaluationId: string }) {
+/** Under an evaluation: HR agrees / disagrees (never changes rubric or score), then records contact for this
+ * candidate x position. */
+export function FeedbackPanel({ evaluationId, inactive = false }: { evaluationId: string; inactive?: boolean }) {
   const { role } = useRole();
   const [items, setItems] = useState<HRFeedback[]>([]);
   const [link, setLink] = useState<Link_ | null>(null);
@@ -47,12 +47,7 @@ export function FeedbackPanel({ evaluationId }: { evaluationId: string }) {
 
   return (
     <>
-      {link?.stale ? (
-        <div className="rounded-xl border-l-4 border-border bg-background p-3 text-sm">
-          Kết quả này dựa trên CV hoặc rubric đã có phiên bản mới hơn. Kết quả vẫn được giữ để đối chiếu; xem kết quả mới ở trang đối sánh.
-        </div>
-      ) : null}
-      <Card title="Phản hồi của HR về đánh giá này">
+      <Card title="HR rà soát đánh giá">
         <Hint>Phản hồi được lưu để rà soát chất lượng AI. Nó không thay đổi rubric đã khóa, điểm hay mô hình.</Hint>
         {items.length ? (
           <ul className="space-y-1 text-sm">
@@ -110,20 +105,15 @@ export function FeedbackPanel({ evaluationId }: { evaluationId: string }) {
         ) : null}
       </Card>
       {link?.pool_candidate_id && role === "hr" ? (
-        <>
-          <ContactPanel
-            candidateId={link.pool_candidate_id}
-            jobs={link.match ? [{ id: link.match.job_id, title: link.match.job_title }] : []}
-            defaultJobId={link.match?.job_id}
-            contacts={link.contacts}
-            onChanged={load}
-          />
-          <p className="text-sm">
-            <Link href={`/candidates/${link.pool_candidate_id}`} className="text-accent hover:underline">
-              Xem hồ sơ {link.candidate_code} trong Kho ứng viên →
-            </Link>
-          </p>
-        </>
+        <ContactPanel
+          candidateId={link.pool_candidate_id}
+          jobs={link.match ? [{ id: link.match.job_id, title: link.match.job_title }] : []}
+          defaultJobId={link.match?.job_id}
+          fixedJob={!!link.match}
+          inactive={inactive}
+          contacts={link.match ? link.contacts.filter((x) => x.job_id === link.match!.job_id) : link.contacts}
+          onChanged={load}
+        />
       ) : null}
     </>
   );

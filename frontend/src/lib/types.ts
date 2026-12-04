@@ -206,6 +206,7 @@ export type Contact = {
   role: string | null;
   contacted_at: string | null;
   created_at: string;
+  evaluation_href?: string | null;
 };
 
 export type FeedbackCategory = "cv_missing_data" | "parsing_error" | "wrong_evidence" | "rubric_unsuitable" | "unreasonable_assessment" | "other";
@@ -370,7 +371,24 @@ export type Identity = { candidate_id: string; original_filename: string | null;
 
 export type CVSegment = { segment_id: string; page: number | null; paragraph: number | null; text: string };
 
+export type EvaluationContext = {
+  match_id: number;
+  match_status: string;
+  stale: boolean;
+  pool_candidate_id: number;
+  candidate_code: string;
+  candidate_status: string;
+  job_id: number;
+  job_title: string | null;
+  job_status: JobStatus | null;
+  rubric_version: number;
+  cv_version: number | null;
+  contact_status: string | null;
+};
+
 export type CandidateDetail = {
+  /** Candidate x position this evaluation belongs to; null for legacy batch runs. */
+  context?: EvaluationContext | null;
   candidate_id: string;
   parse_status: ParseStatus;
   parse_warnings: string[];

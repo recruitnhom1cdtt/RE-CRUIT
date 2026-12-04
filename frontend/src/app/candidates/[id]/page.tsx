@@ -16,11 +16,11 @@ const SIGNAL_LABEL: Record<string, string> = { email: "email", phone: "số đi�
 
 const TABS = [
   { key: "tong-quan", label: "Tổng quan" },
-  { key: "tai-lieu", label: "CV và phiên bản" },
-  { key: "ho-so", label: "Hồ sơ chuẩn hóa" },
-  { key: "vi-tri", label: "Vị trí phù hợp" },
-  { key: "lien-he", label: "Lịch sử liên hệ" },
-  { key: "lich-su", label: "Lịch sử thay đổi" },
+  { key: "ho-so", label: "Hồ sơ" },
+  { key: "tai-lieu", label: "CV" },
+  { key: "vi-tri", label: "Vị trí & đánh giá" },
+  { key: "lien-he", label: "Liên hệ" },
+  { key: "lich-su", label: "Lịch sử" },
 ] as const;
 
 const ACTOR_LABEL: Record<string, string> = { hr: "HR", hiring_manager: "Hiring Manager", system: "Hệ thống" };

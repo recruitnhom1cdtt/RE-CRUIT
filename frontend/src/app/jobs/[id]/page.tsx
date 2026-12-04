@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { VStack } from "@astryxdesign/core/VStack";
 import { AgentActivity } from "@/components/AgentActivity";
-import { NextStepCard, Stepper } from "@/components/Flow";
+import { FlowHeader } from "@/components/Flow";
 import { JDPanel } from "@/components/JDPanel";
 import { MatchTable } from "@/components/MatchTable";
 import { PositionAnalytics } from "@/components/PositionAnalytics";
@@ -17,9 +17,9 @@ import { ROLE_LABELS, useRole } from "@/lib/role";
 import type { JobDetail, Match } from "@/lib/types";
 
 const TABS = [
-  { key: "jd", label: "JD và trao đổi với agent" },
-  { key: "rubric", label: "Rubric và phê duyệt" },
-  { key: "ung-vien", label: "Ứng viên phù hợp" },
+  { key: "jd", label: "JD" },
+  { key: "rubric", label: "Tiêu chí & phê duyệt" },
+  { key: "ung-vien", label: "Ứng viên" },
   { key: "lich-su", label: "Lịch sử" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
@@ -40,8 +40,7 @@ export default function PositionPage() {
   const [tab, setTab] = useState<TabKey | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [comment, setComment] = useState("");
-  const [editing, setEditing] = useState(false);
+    const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ title: "", department: "" });
 
   const load = useCallback(() => {
@@ -106,10 +105,8 @@ export default function PositionPage() {
   if (!job) return <Loading />;
 
   const step = nextStep(job);
-  const current: TabKey = tab ?? step.tab ?? "jd";
   const latest = job.latest_rubric;
-  const awaitingApproval = latest?.status === "hr_reviewed";
-  const canSubmit = role === "hr" && latest?.status === "draft" && !job.rubric_outdated && ["draft", "open", "paused"].includes(job.status);
+  const current: TabKey = tab ?? step.tab ?? (["open", "paused", "closed"].includes(job.status) ? "ung-vien" : latest ? "rubric" : "jd");
 
   return (
     <VStack gap={5}>
@@ -161,14 +158,7 @@ export default function PositionPage() {
         </Card>
       ) : null}
 
-      {job.status === "closed" || job.status === "cancelled" ? null : <Stepper stage={stageOf(job)} />}
-      <NextStepCard step={step} jobId={job.id} onTab={(t) => go(t)} />
-
-      {job.review_comment ? (
-        <div className="rounded-xl border-l-4 border-red-400 bg-red-50 p-4 text-sm text-red-900">
-          <b>Hiring Manager yêu cầu chỉnh sửa:</b> {job.review_comment}
-        </div>
-      ) : null}
+      <FlowHeader stage={stageOf(job)} step={step} jobId={job.id} onTab={(t) => go(t)} ended={job.status === "closed" || job.status === "cancelled"} />
 
       <ErrorText message={error} />
 
@@ -191,120 +181,88 @@ export default function PositionPage() {
       {current === "jd" ? <JDPanel key={job.jd_version ?? 0} job={job} onChanged={load} /> : null}
 
       {current === "rubric" ? (
-        <div className="space-y-4">
-          <Card title="Rubric (bộ tiêu chí đánh giá)">
-            {job.rubrics.length === 0 ? (
-              <Hint>Chưa có rubric. Ở tab “JD và trao đổi với agent”, bấm “Đề xuất rubric từ JD”.</Hint>
-            ) : (
-              <ul className="divide-y divide-border">
-                {job.rubrics.map((r) => (
-                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <Link href={`/rubrics/${r.id}`} className="font-medium text-accent hover:underline">
-                      Rubric phiên bản {r.version}
-                      <span className="ml-2 text-xs font-normal text-muted">
-                        {r.jd_version ? `từ JD phiên bản ${r.jd_version} · ` : ""}
-                        {fmtTime(r.created_at)}
-                      </span>
-                    </Link>
-                    <StatusBadge status={r.status} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {latest?.status === "draft" ? (
-              <Hint>Rubric nháp có thể chỉnh trực tiếp: bấm vào phiên bản {latest.version} để sửa tiêu chí, mức ưu tiên, trọng số.</Hint>
-            ) : null}
-            {role === "hr" && latest?.status === "approved_locked" && ["open", "paused"].includes(job.status) ? (
-              <div>
-                <ConfirmButton
-                  variant="secondary"
-                  confirmTitle="Tạo rubric phiên bản mới?"
-                  confirmText="Rubric đã khóa không sửa được. Hệ thống tạo phiên bản nháp mới từ bản đang dùng; sau khi Hiring Manager duyệt, các kết quả theo rubric cũ được giữ lại và đánh dấu “cần đánh giá lại”."
-                  confirmLabel="Tạo phiên bản mới"
-                  loading={busy === "newver"}
-                  onConfirm={() => act("newver", `/api/jobs/${id}/new-rubric-version`)}
-                >
-                  Thay đổi tiêu chí (tạo phiên bản mới)
-                </ConfirmButton>
-              </div>
-            ) : null}
-          </Card>
-
-          <Card title="Phê duyệt">
-            {canSubmit ? (
-              <div className="space-y-2">
-                <p className="text-sm">
-                  JD phiên bản {job.jd_version} và rubric v{latest!.version} đã sẵn sàng. Gửi để Hiring Manager phê duyệt.
+        <Card title="Tiêu chí đánh giá (rubric)">
+          {!latest ? (
+            <Hint>Chưa có rubric. Ở tab “JD”, bấm “Đề xuất rubric từ JD”.</Hint>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background p-3">
+              <div className="space-y-1 text-sm">
+                <p>
+                  <b className="text-navy">Phiên bản {latest.version}</b> <StatusBadge status={latest.status} />
                 </p>
-                <ConfirmButton
-                  loading={busy === "submit"}
-                  confirmTitle="Gửi Hiring Manager phê duyệt?"
-                  confirmText="Sau khi gửi, rubric không sửa được nữa trừ khi Hiring Manager yêu cầu chỉnh sửa."
-                  confirmLabel="Gửi phê duyệt"
-                  onConfirm={() => act("submit", `/api/jobs/${id}/submit-approval`)}
-                >
-                  Gửi Hiring Manager phê duyệt
-                </ConfirmButton>
+                <p className="text-muted">
+                  {latest.status === "draft"
+                    ? job.rubric_outdated
+                      ? "JD đã đổi sau khi đề xuất rubric. Đề xuất lại ở tab JD hoặc tự chỉnh rubric trước khi gửi."
+                      : "Bản nháp. HR rà soát, chỉnh sửa rồi gửi Hiring Manager phê duyệt ngay trên trang rubric."
+                    : latest.status === "hr_reviewed"
+                      ? `Đang chờ ${ROLE_LABELS.hiring_manager} phê duyệt. Phê duyệt hoặc yêu cầu chỉnh sửa trên trang rubric.`
+                      : `Đã phê duyệt và khóa${job.opened_at ? `, vị trí mở từ ${fmtTime(job.opened_at)}` : ""}. Agent dùng bản này để đánh giá.`}
+                </p>
               </div>
-            ) : null}
-            {role === "hr" && latest?.status === "draft" && job.rubric_outdated ? (
-              <Hint>JD đã đổi sau khi đề xuất rubric. Đề xuất lại rubric ở tab JD (hoặc tự chỉnh rubric) trước khi gửi.</Hint>
-            ) : null}
-            {awaitingApproval ? (
-              role === "hiring_manager" ? (
-                <div className="space-y-3">
-                  <p className="text-sm">
-                    HR đã gửi JD phiên bản {job.jd_version} và rubric v{latest!.version}. Mở rubric để xem chi tiết từng tiêu chí trước khi quyết định.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <ConfirmButton
-                      loading={busy === "approve"}
-                      confirmTitle="Phê duyệt và khóa rubric?"
-                      confirmText="Rubric bị khóa vĩnh viễn (muốn đổi phải tạo phiên bản mới). Vị trí chuyển sang Đang mở và agent bắt đầu tìm ứng viên phù hợp trong kho."
-                      confirmLabel="Phê duyệt"
-                      onConfirm={() => act("approve", `/api/jobs/${id}/approve`)}
-                    >
-                      Phê duyệt và mở vị trí
-                    </ConfirmButton>
-                    <Link href={`/rubrics/${latest!.id}`} className="self-center text-sm font-semibold text-accent hover:underline">
-                      Xem rubric chi tiết →
-                    </Link>
-                  </div>
-                  <label className="block text-sm">
-                    Hoặc yêu cầu HR chỉnh sửa (ghi rõ cần sửa gì):
-                    <textarea className={`${inputClass} mt-1 min-h-[4rem]`} value={comment} onChange={(e) => setComment(e.target.value)} />
-                  </label>
-                  <Button
-                    variant="secondary"
-                    disabled={!comment.trim()}
-                    loading={busy === "changes"}
-                    onClick={() => act("changes", `/api/jobs/${id}/request-changes`, { comment }).then(() => setComment(""))}
-                  >
-                    Yêu cầu chỉnh sửa
-                  </Button>
-                </div>
-              ) : (
-                <Hint>Đang chờ {ROLE_LABELS.hiring_manager} phê duyệt rubric v{latest!.version}.</Hint>
-              )
-            ) : null}
-            {!canSubmit && !awaitingApproval && latest?.status === "approved_locked" ? (
-              <Hint>Rubric v{latest.version} đã được phê duyệt và khóa{job.opened_at ? ` (vị trí mở từ ${fmtTime(job.opened_at)})` : ""}.</Hint>
-            ) : null}
-            {!latest ? <Hint>Chưa có gì để phê duyệt.</Hint> : null}
-          </Card>
-        </div>
+              <Link href={`/rubrics/${latest.id}`} className="skew-btn brand-gradient px-5 py-2.5 text-sm text-white shadow-md">
+                <span>
+                  {latest.status === "draft" && role === "hr"
+                    ? "Rà soát và gửi phê duyệt →"
+                    : latest.status === "hr_reviewed" && role === "hiring_manager"
+                      ? "Xem và phê duyệt →"
+                      : "Xem rubric →"}
+                </span>
+              </Link>
+            </div>
+          )}
+          {role === "hr" && latest?.status === "approved_locked" && ["open", "paused"].includes(job.status) ? (
+            <div>
+              <ConfirmButton
+                variant="secondary"
+                confirmTitle="Tạo rubric phiên bản mới?"
+                confirmText="Rubric đã khóa không sửa được. Hệ thống tạo bản nháp mới từ bản đang dùng; sau khi Hiring Manager duyệt, kết quả theo rubric cũ được giữ và đánh dấu “cần đánh giá lại”."
+                confirmLabel="Tạo phiên bản mới"
+                loading={busy === "newver"}
+                onConfirm={() => act("newver", `/api/jobs/${id}/new-rubric-version`)}
+              >
+                Thay đổi tiêu chí (tạo phiên bản mới)
+              </ConfirmButton>
+            </div>
+          ) : null}
+          {job.rubrics.length > 1 ? (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted">Các phiên bản trước ({job.rubrics.length - 1})</summary>
+              <ul className="mt-2 divide-y divide-border">
+                {job.rubrics
+                  .filter((r) => r.id !== latest?.id)
+                  .map((r) => (
+                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <Link href={`/rubrics/${r.id}`} className="text-accent hover:underline">
+                        Phiên bản {r.version}
+                        <span className="ml-2 text-xs text-muted">
+                          {r.jd_version ? `từ JD phiên bản ${r.jd_version} · ` : ""}
+                          {fmtTime(r.created_at)}
+                        </span>
+                      </Link>
+                      <StatusBadge status={r.status} />
+                    </li>
+                  ))}
+              </ul>
+            </details>
+          ) : null}
+        </Card>
       ) : null}
 
       {current === "ung-vien" ? (
         <div className="space-y-4">
-          <Card title="Ứng viên phù hợp từ Kho ứng viên">
-            <Hint>
-              Agent đối sánh ứng viên đang hoạt động trong kho với vị trí này. Phù hợp rõ thì tự đánh giá theo rubric đã khóa; phù hợp một phần thì chờ HR quyết định.
-              Đây là gợi ý, không phải hồ sơ ứng tuyển và không phải quyết định tuyển dụng.
-            </Hint>
+          <Card title="Ứng viên được ghép từ Kho ứng viên">
+            <Hint>Phù hợp rõ thì agent tự đánh giá theo rubric đã khóa; phù hợp một phần thì chờ HR quyết định. Đây là gợi ý, không phải quyết định tuyển dụng.</Hint>
             {matches === null ? <Loading /> : <MatchTable matches={matches} showJob={false} onChanged={load} />}
           </Card>
-          {job.counts.evaluated ? <PositionAnalytics jobId={job.id} /> : null}
+          {job.counts.evaluated ? (
+            <details className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
+              <summary className="cursor-pointer font-semibold text-navy">Thống kê và so sánh ứng viên đã đánh giá</summary>
+              <div className="mt-4">
+                <PositionAnalytics jobId={job.id} />
+              </div>
+            </details>
+          ) : null}
         </div>
       ) : null}
 
@@ -324,8 +282,9 @@ export default function PositionPage() {
         </div>
       ) : null}
 
-      {role === "hr" ? (
+      {role === "hr" && (LIFECYCLE.some((l) => l.from.includes(job.status)) || job.status === "cancelled") ? (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
+          <span className="mr-auto text-xs text-muted">Trạng thái vị trí</span>
           {LIFECYCLE.filter((l) => l.from.includes(job.status)).map((l) => (
             <ConfirmButton
               key={l.action}
@@ -340,6 +299,7 @@ export default function PositionPage() {
               {l.label}
             </ConfirmButton>
           ))}
+          {job.status === "cancelled" ? (
           <ConfirmButton
             variant="ghost"
             actionVariant="destructive"
@@ -349,8 +309,9 @@ export default function PositionPage() {
             loading={busy === "delete"}
             onConfirm={() => act("delete", `/api/jobs/${id}`)}
           >
-            Xóa
+            Xóa vĩnh viễn
           </ConfirmButton>
+          ) : null}
         </div>
       ) : null}
     </VStack>

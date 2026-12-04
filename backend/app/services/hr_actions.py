@@ -154,5 +154,10 @@ def list_contacts(db: Session, status: str | None = None, job_id: int | None = N
     for r in rows:
         ident = db.get(PoolIdentity, r["pool_candidate_id"])
         r["candidate_name"] = ident.full_name if ident else None
+        # Where HR reviews the evidence and records the contact for this candidate x position.
+        m = db.execute(select(CandidateJobMatch).where(CandidateJobMatch.pool_candidate_id == r["pool_candidate_id"],
+                                                       CandidateJobMatch.job_id == r["job_id"])).scalars().first()             if r["job_id"] is not None else None
+        r["evaluation_href"] = (f"/runs/{m.run_id}/candidates/{m.evaluation_id}"
+                                if m is not None and m.run_id and m.evaluation_id else None)
     rows.sort(key=lambda r: r["created_at"] or _now(), reverse=True)
     return rows

@@ -7,7 +7,6 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { Stepper } from "@/components/Flow";
 import { ROLE_LABELS, useRole } from "@/lib/role";
 import {
   EVIDENCE_LABEL,
@@ -41,6 +40,7 @@ export default function RubricPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [comment, setComment] = useState("");
 
   const apply = (r: Rubric) => {
     setRubric(r);
@@ -213,119 +213,125 @@ export default function RubricPage() {
 
   if (!rubric) return error ? <ErrorText message={error} /> : <Loading />;
 
-  const nextStepText = locked ? (
-    <>
-      Rubric đã khóa nên không sửa được nữa; agent dùng nó để đánh giá ứng viên. Muốn thay đổi, hãy tạo phiên bản mới
-      {role === "hr" ? " bằng nút “Tạo phiên bản mới”." : <> (chuyển vai trò sang <b>HR</b> để thấy nút “Tạo phiên bản mới”).</>}
-    </>
-  ) : rubric.status === "hr_reviewed" ? (
-    role === "hiring_manager" ? (
-      <>HR đã rà soát. Bạn kiểm tra yêu cầu chuyên môn, rồi bấm <b>Phê duyệt và khóa rubric</b> (vị trí sẽ mở). Muốn yêu cầu HR sửa, dùng nút ở tab “Rubric và phê duyệt” của vị trí.</>
-    ) : (
-      <>HR đã rà soát. Chờ <b>Hiring Manager</b> phê duyệt và khóa (đổi vai trò ở góc trên bên phải).</>
-    )
-  ) : role === "hr" ? (
-    <>Bản nháp do AI đề xuất. Bạn rà soát, chỉnh sửa, bấm <b>Lưu thay đổi</b>, rồi <b>Gửi Hiring Manager phê duyệt</b>.</>
-  ) : (
-    <>Bản nháp do AI đề xuất, đang chờ <b>HR</b> rà soát.</>
-  );
+  const requestChanges = async () => {
+    if (!rubric || !comment.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/api/jobs/${rubric.job_id}/request-changes`, role, { method: "POST", body: JSON.stringify({ comment }) });
+      setComment("");
+      load();
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const statusText = locked
+    ? "Đã phê duyệt và khóa. Agent dùng bản này để đánh giá ứng viên. Muốn thay đổi, tạo phiên bản mới."
+    : rubric.status === "hr_reviewed"
+      ? role === "hiring_manager"
+        ? "HR đã gửi. Kiểm tra từng tiêu chí, rồi phê duyệt hoặc yêu cầu HR chỉnh sửa."
+        : `Đã gửi, đang chờ ${ROLE_LABELS.hiring_manager} phê duyệt.`
+      : role === "hr"
+        ? "Bản nháp do AI đề xuất. Rà soát, chỉnh sửa, lưu, rồi gửi Hiring Manager phê duyệt."
+        : "Bản nháp, đang chờ HR rà soát và gửi.";
+  const otherTurn = (rubric.status === "hr_reviewed" && role === "hr") || (rubric.status === "draft" && role === "hiring_manager");
 
   return (
     <VStack gap={6}>
       <div>
-        <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}#rubric`)} className="text-sm text-muted hover:text-foreground hover:underline">
-          ← Về vị trí tuyển dụng
-        </button>
-        <PageHeader
-          title={`Rubric phiên bản ${rubric.version}`}
-          badge={<StatusBadge status={rubric.status} />}
-          subtitle={
-            <>
-              {rubric.hr_reviewed_at ? `HR đã rà soát lúc ${new Date(rubric.hr_reviewed_at).toLocaleString("vi-VN")}. ` : ""}
-              {rubric.approved_at ? `Hiring Manager phê duyệt lúc ${new Date(rubric.approved_at).toLocaleString("vi-VN")}.` : ""}
-              <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}#jd`)} className="ml-2 text-accent hover:underline">
-                Đối chiếu với JD
-              </button>
-            </>
-          }
-        />
-      </div>
-
-      <Stepper stage={locked ? "open" : rubric.status === "hr_reviewed" ? "approve" : "jd"} />
-
-      <div className="flex flex-col gap-3 rounded-xl border-l-4 border-orange bg-orange/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-orange">{locked ? "Rubric đã khóa" : "Bước tiếp theo"}</p>
-          <p className="text-sm">{nextStepText}</p>
-        </div>
-        {locked ? (
-          <Link href={`/jobs/${rubric.job_id}#ung-vien`} className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md">
-            <span>Xem ứng viên phù hợp →</span>
-          </Link>
-        ) : rubric.status === "hr_reviewed" && role === "hr" ? (
-          <button type="button" className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md" onClick={() => setRole("hiring_manager")}>
-            <span>Chuyển sang vai trò {ROLE_LABELS.hiring_manager}</span>
-          </button>
-        ) : rubric.status === "draft" && role === "hiring_manager" ? (
-          <button type="button" className="skew-btn brand-gradient shrink-0 px-5 py-2.5 text-sm text-white shadow-md" onClick={() => setRole("hr")}>
-            <span>Chuyển sang vai trò {ROLE_LABELS.hr}</span>
-          </button>
-        ) : null}
+      <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}#rubric`)} className="text-sm text-muted hover:text-foreground hover:underline">
+        ← Về vị trí tuyển dụng
+      </button>
+      <PageHeader
+        title={`Tiêu chí đánh giá · phiên bản ${rubric.version}`}
+        badge={<StatusBadge status={rubric.status} />}
+        subtitle={
+          <>
+            {statusText}
+            <button type="button" onClick={() => leave(`/jobs/${rubric.job_id}#jd`)} className="ml-2 text-accent hover:underline">
+              Đối chiếu với JD
+            </button>
+          </>
+        }
+      />
       </div>
 
       <ErrorText message={error} />
 
       {dirty ? <Banner status="warning" title="Có thay đổi chưa lưu" description="Bấm “Lưu thay đổi” trước khi rời trang hoặc gửi phê duyệt." collapsible={false} /> : null}
 
-      <div className="flex flex-wrap gap-2">
-        {canEdit ? (
-          <Button onClick={save} disabled={!dirty} loading={busy}>
-            Lưu thay đổi
-          </Button>
-        ) : null}
-        {role === "hr" && rubric.status === "draft" ? (
-          <ConfirmButton
-            variant="secondary"
-            disabled={dirty || busy}
-            title={dirty ? "Lưu thay đổi trước" : undefined}
-            confirmTitle="Gửi Hiring Manager phê duyệt?"
-            confirmText="JD và rubric chuyển sang Hiring Manager. HR không sửa được nữa trừ khi Hiring Manager yêu cầu chỉnh sửa."
-            confirmLabel="Gửi phê duyệt"
-            onConfirm={() => transition("/hr-review")}
-          >
-            Gửi Hiring Manager phê duyệt
-          </ConfirmButton>
-        ) : null}
-        {role === "hiring_manager" && rubric.status === "draft" ? (
-          <Button disabled title="HR cần gửi phê duyệt trước, sau đó nút này mới dùng được.">
-            Phê duyệt và khóa rubric
-          </Button>
-        ) : null}
+      <section className="space-y-3 rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit ? (
+            <Button variant="secondary" onClick={save} disabled={!dirty} loading={busy}>
+              Lưu thay đổi
+            </Button>
+          ) : null}
+          {role === "hr" && rubric.status === "draft" ? (
+            <ConfirmButton
+              disabled={dirty || busy}
+              title={dirty ? "Lưu thay đổi trước" : undefined}
+              confirmTitle="Gửi Hiring Manager phê duyệt?"
+              confirmText="JD và rubric chuyển sang Hiring Manager. HR không sửa được nữa trừ khi Hiring Manager yêu cầu chỉnh sửa."
+              confirmLabel="Gửi phê duyệt"
+              onConfirm={() => transition("/hr-review")}
+            >
+              Gửi Hiring Manager phê duyệt
+            </ConfirmButton>
+          ) : null}
+          {role === "hiring_manager" && rubric.status === "hr_reviewed" ? (
+            <ConfirmButton
+              disabled={busy}
+              confirmTitle="Phê duyệt và khóa rubric?"
+              confirmText="Rubric bị khóa, không sửa được nữa (muốn đổi phải tạo phiên bản mới). Vị trí chuyển sang Đang mở và agent bắt đầu ghép ứng viên trong kho."
+              confirmLabel="Phê duyệt và mở vị trí"
+              onConfirm={() => transition("/approve")}
+            >
+              Phê duyệt và mở vị trí
+            </ConfirmButton>
+          ) : null}
+          {role === "hr" && locked ? (
+            <ConfirmButton
+              variant="secondary"
+              disabled={busy}
+              confirmTitle="Tạo phiên bản mới?"
+              confirmText="Hệ thống tạo bản nháp mới, sao chép từ rubric này để chỉnh sửa. Rubric hiện tại và các kết quả đã chấm vẫn giữ nguyên."
+              confirmLabel="Tạo phiên bản mới"
+              onConfirm={() => transition("/new-version")}
+            >
+              Tạo phiên bản mới
+            </ConfirmButton>
+          ) : null}
+          {locked ? (
+            <Link href={`/jobs/${rubric.job_id}#ung-vien`} className="text-sm font-semibold text-accent hover:underline">
+              Xem ứng viên của vị trí →
+            </Link>
+          ) : null}
+          {otherTurn ? (
+            <button
+              type="button"
+              className="rounded-md px-3 py-1.5 text-sm font-semibold text-navy ring-1 ring-border hover:bg-background"
+              onClick={() => setRole(rubric.status === "draft" ? "hr" : "hiring_manager")}
+            >
+              Chuyển sang vai trò {ROLE_LABELS[rubric.status === "draft" ? "hr" : "hiring_manager"]}
+            </button>
+          ) : null}
+        </div>
         {role === "hiring_manager" && rubric.status === "hr_reviewed" ? (
-          <ConfirmButton
-            disabled={busy}
-            confirmTitle="Phê duyệt và khóa rubric?"
-            confirmText="Rubric đã khóa không thể sửa hay mở khóa. Mọi CV sẽ được chấm theo đúng các tiêu chí và trọng số này. Muốn thay đổi sau này phải tạo phiên bản mới."
-            confirmLabel="Phê duyệt và khóa"
-            actionVariant="destructive"
-            onConfirm={() => transition("/approve")}
-          >
-            Phê duyệt và khóa rubric
-          </ConfirmButton>
+          <div className="space-y-2 border-t border-border pt-3">
+            <label className="block text-sm">
+              Hoặc yêu cầu HR chỉnh sửa (ghi rõ cần sửa gì):
+              <textarea className={`${inputClass} mt-1 min-h-[4rem]`} value={comment} onChange={(e) => setComment(e.target.value)} />
+            </label>
+            <Button variant="secondary" size="sm" disabled={!comment.trim()} loading={busy} onClick={requestChanges}>
+              Yêu cầu chỉnh sửa
+            </Button>
+          </div>
         ) : null}
-        {role === "hr" && locked ? (
-          <ConfirmButton
-            variant="secondary"
-            disabled={busy}
-            confirmTitle="Tạo phiên bản mới?"
-            confirmText="Hệ thống tạo bản nháp mới, sao chép từ rubric này để chỉnh sửa. Rubric hiện tại và các kết quả đã chấm vẫn giữ nguyên."
-            confirmLabel="Tạo phiên bản mới"
-            onConfirm={() => transition("/new-version")}
-          >
-            Tạo phiên bản mới
-          </ConfirmButton>
-        ) : null}
-      </div>
+      </section>
 
       <Card title={`Nhóm năng lực (${groups.length} nhóm, cần từ 4 đến 7)`}>
         <div className="flex flex-wrap items-center gap-2">

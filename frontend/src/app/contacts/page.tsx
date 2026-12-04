@@ -29,7 +29,7 @@ function ContactsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Liên hệ ứng viên"
-        subtitle="Trạng thái liên hệ mới nhất theo từng ứng viên và vị trí. HR liên hệ ngoài hệ thống rồi ghi kết quả ở hồ sơ ứng viên hoặc trang đánh giá."
+        subtitle="Kết quả liên hệ mới nhất theo từng ứng viên và vị trí. HR liên hệ ngoài hệ thống, rồi ghi nhận ở trang đánh giá của ứng viên."
       />
       <div className="flex flex-wrap gap-2">
         {["", ...Object.keys(CONTACT_LABEL)].map((k) => (
@@ -58,6 +58,7 @@ function ContactsPage() {
                 <th className="py-2 pr-3">Trạng thái</th>
                 <th className="py-2 pr-3">Ghi chú</th>
                 <th className="py-2 pr-3">Thời gian</th>
+                <th className="py-2 pr-3" />
               </tr>
             </thead>
             <tbody>
@@ -85,6 +86,13 @@ function ContactsPage() {
                     {[r.channel, r.summary].filter(Boolean).join(" · ") || (r.status === "not_contacted" ? "Đã đánh giá, chưa liên hệ" : "–")}
                   </td>
                   <td className="py-2 pr-3 text-xs text-muted">{fmtTime(r.contacted_at ?? r.created_at)}</td>
+                  <td className="py-2 pr-3 text-right">
+                    {r.evaluation_href ? (
+                      <Link href={r.evaluation_href} className="whitespace-nowrap text-xs font-semibold text-accent hover:underline">
+                        {r.status === "not_contacted" ? "Xem và ghi liên hệ →" : "Xem đánh giá →"}
+                      </Link>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>

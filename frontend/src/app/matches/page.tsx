@@ -9,18 +9,18 @@ import { useRole } from "@/lib/role";
 import type { Match } from "@/lib/types";
 
 const FILTERS: { key: string; label: string }[] = [
-  { key: "", label: "Tất cả" },
-  { key: "evaluated", label: "Đã đánh giá" },
-  { key: "needs_hr_review", label: "Cần HR xem" },
-  { key: "evaluating", label: "Đang đánh giá" },
+  { key: "needs_hr_review", label: "Cần HR quyết định" },
   { key: "stale", label: "Cần đánh giá lại" },
+  { key: "evaluated", label: "Đã đánh giá" },
+  { key: "evaluating", label: "Đang đánh giá" },
   { key: "error", label: "Lỗi" },
+  { key: "", label: "Tất cả" },
 ];
 
 function MatchesPage() {
   const { role } = useRole();
   const params = useSearchParams();
-  const [status, setStatus] = useState(params.get("status") ?? "");
+  const [status, setStatus] = useState(params.get("status") ?? "needs_hr_review");
   const [rows, setRows] = useState<Match[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,8 +39,9 @@ function MatchesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Đối sánh và đánh giá"
-        subtitle="Mỗi dòng là một cặp ứng viên – vị trí do Candidate Matching Agent đề xuất. Một ứng viên có thể phù hợp nhiều vị trí; đây không phải hồ sơ ứng tuyển. Điểm do Python tính từ bằng chứng theo rubric đã khóa."
+        back={{ href: "/", label: "Tổng quan" }}
+        title="Hàng chờ rà soát"
+        subtitle="Các cặp ứng viên – vị trí cần HR xem, gộp từ mọi vị trí đang mở. Một ứng viên có thể được ghép với nhiều vị trí."
       />
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (

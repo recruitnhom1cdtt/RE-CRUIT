@@ -316,12 +316,36 @@ def candidate_detail(db: Session, run_id: int, candidate_id: str) -> dict:
                          | {"match_type": e.match_type.value} for e in r.evidence],
         })
     sc = db.get(CandidateScoreRecord, (run_id, candidate_id))
-    return {"candidate_id": c.id, "parse_status": c.parse_status.value, "parse_warnings": c.parse_warnings,
+    return {"context": evaluation_context(db, candidate_id, rubric), "candidate_id": c.id, "parse_status": c.parse_status.value, "parse_warnings": c.parse_warnings,
             "page_count": c.page_count, "segments": d.redacted_segments if d else [],
             "structured": d.structured if d else None, "injection_suspected": d.injection_suspected if d else False,
             "competency_groups": rubric.competency_groups, "assessments": assessments,
             "score": {"total_score": sc.total_score, "group_scores": sc.group_scores,
                       "must_have_flags": sc.must_have_flags, "scoring_version": sc.scoring_version} if sc else None}
+
+
+def evaluation_context(db: Session, evaluation_id: str, rubric: Rubric) -> dict | None:
+    """Which candidate x position this evaluation belongs to (pool flow), so the page can show the position,
+    link the profile and record feedback / contact in one place. None for legacy batch runs."""
+    from app.db.models import CandidateContact, CandidateDocumentVersion, CandidateJobMatch, Job
+    from app.services import pool
+    from app.services.positions import display_title
+
+    m = db.execute(select(CandidateJobMatch).where(CandidateJobMatch.evaluation_id == evaluation_id)).scalars().first()
+    ev = db.get(Candidate, evaluation_id)
+    if m is None:
+        return None
+    job = db.get(Job, m.job_id)
+    pc = pool.get_candidate(db, m.pool_candidate_id)
+    ver = db.get(CandidateDocumentVersion, ev.cv_version_id) if ev is not None and ev.cv_version_id else None
+    contact = db.execute(select(CandidateContact).where(CandidateContact.pool_candidate_id == m.pool_candidate_id,
+                                                        CandidateContact.job_id == m.job_id)
+                         .order_by(CandidateContact.id.desc())).scalars().first()
+    return {"match_id": m.id, "match_status": m.status, "stale": m.status == "stale",
+            "pool_candidate_id": m.pool_candidate_id, "candidate_code": pool.code(m.pool_candidate_id),
+            "candidate_status": pc.status, "job_id": m.job_id, "job_title": display_title(db, job) if job else None,
+            "job_status": job.status if job else None, "rubric_version": rubric.version,
+            "cv_version": ver.version if ver else None, "contact_status": contact.status if contact else None}
 
 
 def identities(db: Session, run_id: int, role: Role) -> list[dict]:

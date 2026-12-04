@@ -54,7 +54,7 @@ export function MatchTable({ matches, showJob = true, showCandidate = true, onCh
               {showCandidate ? <th className="py-2 pr-3">Ứng viên</th> : null}
               {showJob ? <th className="py-2 pr-3">Vị trí</th> : null}
               <th className="py-2 pr-3">Trạng thái</th>
-              <th className="py-2 pr-3">AI đối sánh</th>
+              <th className="py-2 pr-3">Lý do ghép (AI)</th>
               <th className="py-2 pr-3 text-right">Điểm</th>
               <th className="py-2 pr-3">Liên hệ</th>
               <th className="py-2 pr-3" />
@@ -143,7 +143,7 @@ export function MatchTable({ matches, showJob = true, showCandidate = true, onCh
                     ) : null}
                     {ev && ev.total_score !== null ? (
                       <Link href={`/runs/${ev.run_id}/candidates/${ev.id}`} className="block text-xs font-semibold text-accent hover:underline">
-                        Xem bằng chứng →
+                        Xem đánh giá →
                       </Link>
                     ) : null}
                   </td>

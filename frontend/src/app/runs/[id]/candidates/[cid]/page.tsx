@@ -8,7 +8,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { EvidenceBreakdown, ScoreSummary } from "@/components/EvidenceBreakdown";
 import { FeedbackPanel } from "@/components/FeedbackPanel";
 import { Clarifications } from "@/components/Clarifications";
-import { InterviewQuestions, QUESTIONS_ANCHOR } from "@/components/InterviewQuestions";
+import { InterviewQuestions } from "@/components/InterviewQuestions";
 import { useAnswers } from "@/lib/answers";
 import { SkillGap } from "@/components/SkillGap";
 import { Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader } from "@/components/ui";
@@ -44,6 +44,8 @@ export default function CandidatePage() {
     api<CandidateDetail>(`/api/runs/${id}/candidates/${cid}`, role).then(setC).catch((e: ApiError) => setError(e.message));
   }, [id, cid, role]);
 
+  const ctx = c?.context ?? null;
+
   useEffect(() => {
     api<Run>(`/api/runs/${id}`, role)
       .then((r) => setSiblings(r.candidates.filter((x) => x.parse_status === "parsed").map((x) => x.candidate_id)))
@@ -62,18 +64,28 @@ export default function CandidatePage() {
     <VStack gap={6}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader
-          back={{ href: `/runs/${id}`, label: `Lượt đánh giá #${id}` }}
-          title={candidateLabel(ids[cid], cid)}
+          back={ctx ? { href: `/jobs/${ctx.job_id}#ung-vien`, label: ctx.job_title ?? `Vị trí #${ctx.job_id}` } : { href: `/runs/${id}`, label: `Lượt đánh giá #${id}` }}
+          title={candidateLabel(ids[cid], ctx?.candidate_code ?? cid)}
           subtitle={
-            <>
-              <span className="font-mono">{cid}</span>
-              {ids[cid]?.original_filename ? ` · ${cleanFilename(ids[cid]?.original_filename)}` : ""}
-              {ids[cid]?.email ? ` · ${ids[cid]?.email}` : ""}
-              {ids[cid]?.phone ? ` · ${ids[cid]?.phone}` : ""}
-            </>
+            ctx ? (
+              <>
+                Đánh giá cho vị trí <b className="text-navy">{ctx.job_title}</b> · rubric v{ctx.rubric_version}
+                {ctx.cv_version ? ` · CV v${ctx.cv_version}` : ""}
+                {role === "hr" ? (
+                  <Link href={`/candidates/${ctx.pool_candidate_id}`} className="ml-2 text-accent hover:underline">
+                    Hồ sơ ứng viên {ctx.candidate_code} →
+                  </Link>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <span className="font-mono">{cid}</span>
+                {ids[cid]?.original_filename ? ` · ${cleanFilename(ids[cid]?.original_filename)}` : ""}
+              </>
+            )
           }
         />
-        {siblings.length > 1 ? (
+        {!ctx && siblings.length > 1 ? (
           <nav className="flex items-center gap-2" aria-label="Chuyển ứng viên">
             {prev ? (
               <Link href={`/runs/${id}/candidates/${prev}`} className={navLink}>
@@ -92,6 +104,15 @@ export default function CandidatePage() {
         ) : null}
       </div>
 
+      {ctx?.stale ? (
+        <Banner
+          status="warning"
+          title="Kết quả này dựa trên CV hoặc rubric cũ"
+          description="Kết quả vẫn được giữ để tra cứu. Mở danh sách ứng viên của vị trí và bấm “Đánh giá lại” để có kết quả theo bản mới."
+          collapsible={false}
+        />
+      ) : null}
+
       {c.parse_warnings.length ? (
         <Banner
           status="warning"
@@ -103,28 +124,25 @@ export default function CandidatePage() {
 
       {c.score && c.assessments ? (
         <>
-          <Card
-            title="Kết quả đánh giá"
-            actions={
-              <a href={`#${QUESTIONS_ANCHOR}`} className="text-sm text-accent hover:underline">
-                Xem câu hỏi phỏng vấn gợi ý ↓
-              </a>
-            }
-          >
+          <Card title="Kết quả đánh giá">
             <ScoreSummary score={c.score} groups={c.competency_groups ?? []} assessments={c.assessments} />
+            <p className="text-xs text-muted">Điểm do hệ thống tính từ bằng chứng theo rubric đã khóa. Đây là thông tin tham khảo, HR là người quyết định.</p>
           </Card>
+          <Card title="Bằng chứng theo từng tiêu chí">
+            <EvidenceBreakdown assessments={c.assessments} />
+          </Card>
+          <FeedbackPanel evaluationId={cid} inactive={ctx ? ["restricted", "archived"].includes(ctx.candidate_status) : false} />
           <SkillGap assessments={c.assessments} score={c.score} />
           <InterviewQuestions runId={id} candidateId={cid} assessments={c.assessments} answers={answers.byKey} onAnswer={answers.update} summary={answers.summary} />
           <Clarifications runId={id} candidateId={cid} answers={answers.byKey} onAnswer={answers.update} />
-          <FeedbackPanel evaluationId={cid} />
-          <Card title="Đánh giá theo từng tiêu chí">
-            <EvidenceBreakdown assessments={c.assessments} />
-          </Card>
         </>
       ) : c.parse_status === "parsed" ? (
         <Hint>Chưa có kết quả đánh giá cho ứng viên này.</Hint>
       ) : null}
 
+      <details className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
+        <summary className="cursor-pointer font-semibold text-navy">Văn bản CV đã ẩn danh và thông tin trích xuất (để đối chiếu trích dẫn)</summary>
+        <div className="mt-4">
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Thông tin trích xuất từ CV">
           {!s ? (
@@ -189,8 +207,10 @@ export default function CandidatePage() {
           </ol>
         </Card>
       </div>
+        </div>
+      </details>
 
-      {role === "hr" ? (
+      {role === "hr" && !ctx ? (
         <div className="flex justify-end">
           <ConfirmButton
             variant="ghost"

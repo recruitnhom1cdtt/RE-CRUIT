@@ -7,10 +7,11 @@ import { api, type Health } from "@/lib/api";
 import { ROLE_HINT, ROLE_LABELS, useRole } from "@/lib/role";
 
 const STEPS: { who: string; title: string; text: string }[] = [
-  { who: "HR + Job Creation Agent", title: "Soạn JD và rubric", text: "HR nêu nhu cầu tuyển; agent hỏi lại chỗ còn thiếu, soạn JD và đề xuất rubric. Mỗi lần sửa là một phiên bản mới." },
-  { who: "Hiring Manager", title: "Phê duyệt", text: "Phê duyệt thì rubric bị khóa và vị trí mở; chưa ổn thì yêu cầu chỉnh sửa kèm góp ý." },
-  { who: "Agent tự chạy", title: "Đối sánh từ kho ứng viên", text: "CV HR tải lên được tự đọc, chuẩn hóa và đối sánh với mọi vị trí đang mở. Khi mở vị trí mới, agent tìm lại người cũ phù hợp trong kho." },
-  { who: "HR", title: "Xem đánh giá, liên hệ", text: "Xem bằng chứng theo rubric, ghi phản hồi đồng ý/không đồng ý, rồi ghi nhận kết quả liên hệ ứng viên." },
+  { who: "HR + Job Creation Agent", title: "Nhu cầu & JD", text: "HR nhập nhu cầu tuyển dụng hoặc tải JD có sẵn; agent hỏi lại chỗ còn thiếu và soạn JD. Mỗi lần sửa là một phiên bản mới." },
+  { who: "HR + agent", title: "Tiêu chí đánh giá", text: "Agent đề xuất rubric từ JD; HR rà soát, chỉnh tiêu chí, mức ưu tiên, trọng số rồi gửi phê duyệt." },
+  { who: "Hiring Manager", title: "Phê duyệt", text: "Phê duyệt thì rubric bị khóa và vị trí mở; chưa ổn thì yêu cầu HR chỉnh sửa kèm góp ý." },
+  { who: "Agent tự chạy", title: "Tiếp nhận CV, ghép, đánh giá", text: "CV trong kho được đọc, chuẩn hóa, ghép với mọi vị trí đang mở và đánh giá bằng chứng theo rubric đã khóa." },
+  { who: "HR", title: "Rà soát & liên hệ", text: "HR xem bằng chứng, ghi đồng ý hoặc không đồng ý với đánh giá, rồi ghi nhận kết quả liên hệ ứng viên." },
 ];
 
 const AGENTS: { name: string; text: string }[] = [
@@ -131,10 +132,10 @@ export default function Intro() {
 
       {/* WORKFLOW */}
       <section id="quy-trinh" className="scroll-mt-28 space-y-8">
-        <SectionTitle title="Một vị trí, 4 bước, con người duyệt ở các bước then chốt">
+        <SectionTitle title="Một vị trí, 5 bước, con người quyết định ở các bước then chốt">
           Bạn đang ở vai trò <b className="text-navy">{ROLE_LABELS[role]}</b>: {ROLE_HINT[role]} Đổi vai trò ở góc trên bên phải.
         </SectionTitle>
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {STEPS.map((s, i) => (
             <li key={i} className="group flex flex-col overflow-hidden rounded-xl bg-surface shadow-sm ring-1 ring-border transition hover:-translate-y-1 hover:shadow-lg">
               <div className="flex-1 space-y-2 p-5">
@@ -148,7 +149,7 @@ export default function Intro() {
         </ol>
         <div className="flex justify-center">
           <Link href="/requisitions/new" className="skew-btn brand-gradient px-7 py-3 text-sm text-white shadow-md">
-            <span>Mở vị trí mới →</span>
+            <span>Tạo nhu cầu tuyển dụng →</span>
           </Link>
         </div>
       </section>

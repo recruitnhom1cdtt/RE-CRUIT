@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Stepper } from "@/components/Flow";
-import { Card, ConfirmButton, ErrorText, Hint, PageHeader, inputClass } from "@/components/ui";
+import { Button, Card, ConfirmButton, ErrorText, Hint, PageHeader, fileInputClass, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
 import { LEVEL_LABEL, type Requisition } from "@/lib/types";
@@ -42,6 +42,7 @@ export default function NewRequisitionPage() {
   const [f, setF] = useState<Requisition>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"agent" | "upload">("agent");
   const set = <K extends keyof Requisition>(k: K, v: Requisition[K]) => setF((x) => ({ ...x, [k]: v }));
   const ready = f.title.trim().length >= 2 && f.must_have.trim().length >= 2;
 
@@ -69,10 +70,32 @@ export default function NewRequisitionPage() {
     <VStack gap={4}>
       <PageHeader
         back={{ href: "/jobs", label: "Vị trí tuyển dụng" }}
-        title="Yêu cầu tuyển dụng mới"
-        subtitle="HR nhập nhu cầu tuyển dụng (theo đề nghị của bộ phận). Job Creation Agent soạn JD phiên bản 1 và rubric nháp; vị trí ở trạng thái Nháp. HR trao đổi thêm với agent, gửi phê duyệt; Hiring Manager phê duyệt thì vị trí mở."
+        title="Tạo nhu cầu tuyển dụng"
+        subtitle="Vị trí được tạo ở trạng thái Nháp. HR rà soát JD và tiêu chí, rồi gửi Hiring Manager phê duyệt."
       />
       <Stepper stage="jd" />
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Cách tạo JD">
+        {(
+          [
+            ["agent", "Nhập nhu cầu, agent soạn JD"],
+            ["upload", "Đã có file JD"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={mode === k}
+            onClick={() => setMode(k)}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ${mode === k ? "bg-navy text-white ring-navy" : "bg-surface text-muted ring-border hover:text-navy"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === "upload" ? <UploadJD /> : null}
+      {mode === "agent" ? (
+      <>
       <Card title="Thông tin vị trí">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Tên vị trí *">
@@ -142,6 +165,69 @@ export default function NewRequisitionPage() {
           </ConfirmButton>
         </div>
       </Card>
+      </>
+      ) : null}
     </VStack>
+  );
+}
+
+/** Alternative entry: HR already has a JD file. Creates the position (Nháp, JD v1); the rubric is proposed next. */
+function UploadJD() {
+  const { role } = useRole();
+  const router = useRouter();
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cvWarning, setCvWarning] = useState<string | null>(null);
+
+  const upload = async (force = false) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    setCvWarning(null);
+    const form = new FormData();
+    form.append("file", file);
+    if (force) form.append("force", "true");
+    try {
+      const job = await api<{ id: number }>("/api/jobs", role, { method: "POST", body: form });
+      router.push(`/jobs/${job.id}#jd`);
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.code === "looks_like_cv") setCvWarning(err.message);
+      else setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Tải file JD có sẵn">
+      <Hint>PDF hoặc DOCX, tối đa 10 MB. Sau khi tải, bấm “Đề xuất rubric từ JD” để agent đề xuất tiêu chí.</Hint>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="file"
+          accept=".pdf,.docx"
+          aria-label="Chọn file JD"
+          onChange={(e) => {
+            setFile(e.target.files?.[0] ?? null);
+            setCvWarning(null);
+          }}
+          className={fileInputClass}
+        />
+        <Button onClick={() => upload()} disabled={!file} loading={busy}>
+          Tải lên và mở JD
+        </Button>
+      </div>
+      {cvWarning ? (
+        <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <p>
+            <b>Có thể bạn đang tải nhầm CV.</b> {cvWarning}
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => upload(true)} loading={busy}>
+            Đây đúng là JD, vẫn tải lên
+          </Button>
+        </div>
+      ) : null}
+      <ErrorText message={error} />
+    </Card>
   );
 }

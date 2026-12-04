@@ -21,60 +21,54 @@ export function Logo({ light = false }: { light?: boolean }) {
 export function AppHeader() {
   const { role, setRole } = useRole();
   const path = usePathname();
+  // One menu item per task group of the hiring flow. Review queues, logs and the intro page are reached from
+  // the dashboard / footer, not the main menu.
   const items = [
     { href: "/", label: "Tổng quan", active: path === "/" },
-    { href: "/jobs", label: "Vị trí", active: path.startsWith("/jobs") || path.startsWith("/rubrics") || path.startsWith("/requisitions") },
-    ...(role === "hr" ? [{ href: "/candidates", label: "Kho ứng viên", active: path.startsWith("/candidates") }] : []),
-    { href: "/matches", label: "Đối sánh & đánh giá", active: path.startsWith("/matches") || path.startsWith("/runs") },
-    ...(role === "hr" ? [{ href: "/contacts", label: "Liên hệ", active: path.startsWith("/contacts") }] : []),
-    { href: "/workflows", label: "Workflow", active: path.startsWith("/workflows") },
+    { href: "/jobs", label: "Vị trí tuyển dụng", active: path.startsWith("/jobs") || path.startsWith("/rubrics") || path.startsWith("/requisitions") || path.startsWith("/runs") || path.startsWith("/matches") },
+    ...(role === "hr"
+      ? [
+          { href: "/candidates", label: "Kho ứng viên", active: path.startsWith("/candidates") },
+          { href: "/contacts", label: "Liên hệ", active: path.startsWith("/contacts") },
+        ]
+      : []),
   ];
   return (
-    <header className="sticky top-0 z-30">
-      {/* Top strip: principle of the product */}
-      <div className="navy-gradient text-xs text-white/85">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-1.5">
-          <span>
-            AI đề xuất <span className="text-amber">·</span> Hệ thống kiểm chứng <span className="text-amber">·</span> Con người quyết định
-          </span>
-          <span className="hidden sm:inline">Agent tự làm việc thường lệ, con người quyết định ở các bước then chốt</span>
-        </div>
-      </div>
-      <div className="border-b border-border bg-surface/95 shadow-[0_6px_20px_-12px_rgba(11,42,143,0.25)] backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2.5">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
           <Link href="/" aria-label="RE:CRUIT – Trang chủ">
             <Logo />
           </Link>
-          <nav className="order-3 flex w-full flex-wrap items-center gap-x-5 gap-y-1 lg:order-none lg:w-auto" aria-label="Điều hướng chính">
+          <nav className="flex flex-wrap items-center gap-x-5 gap-y-1" aria-label="Điều hướng chính">
             {items.map((it) => (
               <Link
                 key={it.href}
                 href={it.href}
-                className={`relative py-1.5 text-sm font-semibold transition-colors ${
-                  it.active ? "text-navy" : "text-muted hover:text-navy"
-                }`}
+                aria-current={it.active ? "page" : undefined}
+                className={`relative py-1.5 text-sm font-semibold transition-colors ${it.active ? "text-navy" : "text-muted hover:text-navy"}`}
               >
                 {it.label}
-                {it.active ? <span className="absolute -bottom-0.5 left-0 h-[3px] w-full rounded bg-navy" /> : null}
+                {it.active ? <span className="absolute -bottom-[11px] left-0 h-[3px] w-full rounded bg-orange" /> : null}
               </Link>
             ))}
           </nav>
-          <label className="flex items-center gap-2 text-sm" title={ROLE_HINT[role]}>
-            <span className="hidden text-muted md:inline">Vai trò:</span>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as Role)}
-              className="brand-gradient cursor-pointer rounded-md border-0 px-3 py-2 text-sm font-semibold text-white shadow-sm outline-none"
-              aria-label="Chọn vai trò (mô phỏng)"
-            >
-              {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
-                <option key={r} value={r} className="text-foreground">
-                  {ROLE_LABELS[r]}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
+        <label className="flex items-center gap-2 text-sm" title={ROLE_HINT[role]}>
+          <span className="text-xs text-muted">Vai trò (mô phỏng)</span>
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value as Role)}
+            className="cursor-pointer rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm font-semibold text-navy outline-none focus:ring-2 focus:ring-orange/40"
+            aria-label="Chọn vai trò (mô phỏng)"
+          >
+            {(Object.keys(ROLE_LABELS) as Role[]).map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABELS[r]}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
     </header>
   );
@@ -86,9 +80,15 @@ export function AppFooter() {
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-7 sm:flex-row sm:items-center">
         <div className="space-y-2">
           <Logo light />
-          <p className="text-sm text-white/75">Nền tảng điều phối tuyển dụng bằng AI Agent: đối sánh và đánh giá ứng viên dựa trên bằng chứng.</p>
+          <p className="text-sm text-white/75">AI đề xuất · Hệ thống kiểm chứng · Con người quyết định.</p>
         </div>
-        <p className="text-xs text-white/60">RE:CRUIT · Chuyên đề thực tế – Hệ thống thông tin quản lý · 2026</p>
+        <div className="space-y-1 text-sm sm:text-right">
+          <p className="flex flex-wrap gap-x-4 text-white/85 sm:justify-end">
+            <Link href="/gioi-thieu" className="hover:underline">Giới thiệu hệ thống</Link>
+            <Link href="/workflows" className="hover:underline">Nhật ký tự động hóa</Link>
+          </p>
+          <p className="text-xs text-white/60">RE:CRUIT · Chuyên đề thực tế – Hệ thống thông tin quản lý · 2026</p>
+        </div>
       </div>
     </footer>
   );

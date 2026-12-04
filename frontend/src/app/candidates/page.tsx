@@ -89,7 +89,7 @@ function CandidatesPage() {
     return (
       <div className="space-y-4">
         <PageHeader title="Kho ứng viên" />
-        <Hint>Kho ứng viên chứa thông tin cá nhân nên chỉ HR xem và quản lý. Hiring Manager xem ứng viên phù hợp ở trang từng vị trí hoặc “Đối sánh & đánh giá”.</Hint>
+        <Hint>Kho ứng viên chứa thông tin cá nhân nên chỉ HR xem và quản lý. Hiring Manager xem ứng viên ở tab “Ứng viên” của từng vị trí.</Hint>
       </div>
     );
   }

@@ -158,7 +158,7 @@ export default function RunPage() {
         />
       ) : null}
 
-      <Stepper stage={busy ? "open" : "contact"} />
+      <Stepper stage={busy ? "open" : "review"} />
       {!busy && run.candidates.some((c) => c.total_score !== null) ? (
         <div className="flex flex-col gap-3 rounded-xl border-l-4 border-orange bg-orange/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">

@@ -1,26 +1,34 @@
-/** The lifecycle of one position, as one shared model for every page (stepper, next step, lists). */
+/** The lifecycle of one position, as one shared model for every page (stepper, next step, lists).
+ *
+ * Business flow (one line, AI supports, HR decides):
+ *  1 Nhu cầu & JD → 2 Tiêu chí (rubric) → 3 Phê duyệt → 4 Đang mở: tiếp nhận CV, ghép ứng viên, đánh giá bằng chứng
+ *  → 5 HR rà soát, liên hệ và ghi nhận kết quả.
+ */
 import type { Role } from "./role";
 import type { JobStatus, Position } from "./types";
 
-export type StageKey = "jd" | "approve" | "open" | "contact";
+export type StageKey = "jd" | "rubric" | "approve" | "open" | "review";
 
 export const STAGES: { key: StageKey; label: string; who: string }[] = [
-  { key: "jd", label: "Soạn JD và rubric", who: "HR + Job Creation Agent" },
+  { key: "jd", label: "Nhu cầu & JD", who: "HR · agent soạn" },
+  { key: "rubric", label: "Tiêu chí đánh giá", who: "HR · agent đề xuất" },
   { key: "approve", label: "Phê duyệt", who: "Hiring Manager" },
-  { key: "open", label: "Mở – đối sánh từ kho", who: "Agent tự chạy" },
-  { key: "contact", label: "Xem đánh giá, liên hệ", who: "HR" },
+  { key: "open", label: "Đang mở · ghép ứng viên", who: "Agent tự chạy" },
+  { key: "review", label: "Rà soát & liên hệ", who: "HR" },
 ];
 
 export const stageIndex = (k: StageKey) => STAGES.findIndex((s) => s.key === k);
 
-export function stageOf(p: Pick<Position, "status" | "counts">): StageKey {
-  if (p.status === "draft") return "jd";
+export function stageOf(p: Pick<Position, "status" | "counts" | "latest_rubric">): StageKey {
+  if (p.status === "draft") return p.latest_rubric ? "rubric" : "jd";
   if (p.status === "pending_approval") return "approve";
-  if ((p.counts?.evaluated ?? 0) > 0) return "contact";
+  if ((p.counts?.evaluated ?? 0) > 0 || (p.counts?.needs_hr_review ?? 0) > 0) return "review";
   return "open";
 }
 
 export const ENDED: JobStatus[] = ["closed", "cancelled"];
+
+export type JobTab = "jd" | "rubric" | "ung-vien" | "lich-su";
 
 export type NextStep = {
   /** Who must act now; null = nobody is blocked (the agents keep working). */
@@ -28,55 +36,56 @@ export type NextStep = {
   title: string;
   text: string;
   /** Tab of the position page (or a full href) where the action lives. */
-  tab?: "jd" | "rubric" | "ung-vien" | "lich-su";
+  tab?: JobTab;
   href?: string;
   cta: string;
 };
 
 export function nextStep(p: Position): NextStep {
   const latest = p.latest_rubric;
+  const rubricHref = latest ? `/rubrics/${latest.id}` : undefined;
   if (p.status === "closed" || p.status === "cancelled") {
-    return { who: null, title: `Vị trí ${p.status === "closed" ? "đã đóng" : "đã hủy"}`, text: "Kết quả và lịch sử vẫn được giữ để tra cứu.", tab: "lich-su", cta: "Xem lịch sử" };
+    return { who: null, title: `Vị trí ${p.status === "closed" ? "đã đóng" : "đã hủy"}`, text: "Kết quả đánh giá và lịch sử liên hệ vẫn được giữ để tra cứu.", tab: "ung-vien", cta: "Xem ứng viên" };
   }
   if (latest?.status === "hr_reviewed") {
     return {
       who: "hiring_manager",
-      title: "Phê duyệt JD và rubric",
-      text: "HR đã gửi. Kiểm tra JD và tiêu chí. Phê duyệt thì vị trí mở và agent tự tìm ứng viên trong kho; chưa ổn thì yêu cầu chỉnh sửa.",
-      tab: "rubric",
-      cta: "Xem để phê duyệt",
+      title: "Phê duyệt JD và tiêu chí",
+      text: "HR đã gửi. Xem từng tiêu chí, rồi phê duyệt để mở vị trí hoặc yêu cầu HR chỉnh sửa.",
+      href: rubricHref,
+      cta: "Xem và phê duyệt",
     };
   }
   if (p.status === "draft" || latest?.status === "draft") {
     if (p.review_comment) {
-      return { who: "hr", title: "Sửa theo góp ý của Hiring Manager", text: p.review_comment, tab: "jd", cta: "Mở JD và trao đổi với agent" };
+      return { who: "hr", title: "Sửa theo góp ý của Hiring Manager", text: p.review_comment, tab: "jd", cta: "Mở JD" };
     }
     if (!latest) {
-      return { who: "hr", title: "Nhờ agent đề xuất rubric", text: "JD đã có. Trao đổi thêm với agent nếu cần, rồi bấm “Đề xuất rubric từ JD”.", tab: "jd", cta: "Mở JD" };
+      return { who: "hr", title: "Đề xuất tiêu chí từ JD", text: "Kiểm tra JD, trao đổi với agent nếu cần, rồi bấm “Đề xuất rubric từ JD”.", tab: "jd", cta: "Mở JD" };
     }
     if (p.rubric_outdated) {
-      return { who: "hr", title: "Rubric chưa theo JD mới", text: "JD vừa được sửa. Đề xuất lại rubric, hoặc tự chỉnh rubric cho khớp, rồi gửi phê duyệt.", tab: "jd", cta: "Mở JD" };
+      return { who: "hr", title: "Tiêu chí chưa theo JD mới", text: "JD vừa được sửa. Đề xuất lại rubric hoặc tự chỉnh cho khớp, rồi gửi phê duyệt.", tab: "jd", cta: "Mở JD" };
     }
     return {
       who: "hr",
-      title: p.status === "draft" ? "Rà soát rubric và gửi phê duyệt" : "Rubric phiên bản mới chờ gửi duyệt",
-      text: "Xem các tiêu chí agent đề xuất, chỉnh nếu cần, rồi bấm “Gửi Hiring Manager phê duyệt”.",
-      tab: "rubric",
-      cta: "Mở rubric",
+      title: p.status === "draft" ? "Rà soát tiêu chí và gửi phê duyệt" : "Tiêu chí phiên bản mới chờ gửi duyệt",
+      text: "Xem các tiêu chí agent đề xuất, chỉnh nếu cần, rồi gửi Hiring Manager phê duyệt.",
+      href: rubricHref,
+      cta: "Rà soát tiêu chí",
     };
   }
   if (p.status === "paused") {
-    return { who: "hr", title: "Vị trí đang tạm dừng", text: "Agent không đối sánh ứng viên mới cho vị trí này cho tới khi mở lại.", tab: "jd", cta: "Xem vị trí" };
+    return { who: "hr", title: "Vị trí đang tạm dừng", text: "Agent không ghép ứng viên mới cho vị trí này cho tới khi mở lại.", tab: "ung-vien", cta: "Xem ứng viên" };
   }
   const c = p.counts;
   if (c.needs_hr_review > 0) {
-    return { who: "hr", title: `${c.needs_hr_review} ứng viên AI chưa chắc chắn`, text: "Xem lý do AI đưa ra và quyết định có đánh giá chi tiết hay không.", tab: "ung-vien", cta: "Xem ứng viên" };
+    return { who: "hr", title: `${c.needs_hr_review} ứng viên cần HR quyết định`, text: "AI thấy phù hợp một phần. Xem lý do và quyết định có đánh giá chi tiết hay không.", tab: "ung-vien", cta: "Xem ứng viên" };
   }
   if (c.evaluated > c.contacted) {
     return {
       who: "hr",
       title: `${c.evaluated - c.contacted} ứng viên đã đánh giá, chưa liên hệ`,
-      text: "Xem bằng chứng, ghi phản hồi đồng ý/không đồng ý với đánh giá, rồi ghi nhận kết quả liên hệ.",
+      text: "Xem bằng chứng, ghi đồng ý hoặc không đồng ý với đánh giá, rồi ghi nhận kết quả liên hệ.",
       tab: "ung-vien",
       cta: "Xem ứng viên",
     };
@@ -84,8 +93,8 @@ export function nextStep(p: Position): NextStep {
   return {
     who: null,
     title: "Vị trí đang mở",
-    text: "Agent tự đối sánh mỗi khi có CV mới. Tải CV vào Kho ứng viên để có thêm ứng viên.",
+    text: "Agent tự ghép ứng viên mỗi khi có CV mới trong kho.",
     href: "/candidates",
-    cta: "Mở Kho ứng viên",
+    cta: "Tải CV vào kho",
   };
 }

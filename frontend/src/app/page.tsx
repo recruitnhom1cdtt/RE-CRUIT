@@ -6,13 +6,13 @@ import { ErrorText, Loading, PageHeader } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { ROLE_HINT, ROLE_LABELS, useRole } from "@/lib/role";
 import type { Dashboard } from "@/lib/types";
-import { fmtTime } from "@/lib/format";
 
-function Tile({ value, label, href, tone = "navy" }: { value: number | string; label: string; href?: string; tone?: "navy" | "orange" | "red" | "green" }) {
-  const color = { navy: "text-navy", orange: "text-orange", red: "text-red-600", green: "text-emerald-600" }[tone];
+/** One step of the hiring flow with its count; links to where that work is done. */
+function FlowTile({ step, value, label, href, alert = false }: { step: string; value: number; label: string; href?: string; alert?: boolean }) {
   const body = (
-    <div className="h-full rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border transition hover:shadow-md">
-      <p className={`text-3xl font-extrabold ${color}`}>{value}</p>
+    <div className={`h-full rounded-xl bg-surface p-4 shadow-sm ring-1 transition ${href ? "hover:shadow-md" : ""} ${alert && value ? "ring-orange/60" : "ring-border"}`}>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-muted">{step}</p>
+      <p className={`mt-1 text-3xl font-extrabold tabular-nums ${alert && value ? "text-orange" : "text-navy"}`}>{value}</p>
       <p className="mt-1 text-sm leading-snug text-muted">{label}</p>
     </div>
   );
@@ -50,53 +50,42 @@ export default function DashboardPage() {
   const m = data.matches.by_status;
   const cv = data.pool.cv_by_status;
   const failed = data.events.by_status.failed ?? 0;
-  const running = (data.events.by_status.pending ?? 0) + (data.events.by_status.running ?? 0);
+  const hr = role === "hr";
+  const uncontacted = data.tasks.find((t) => t.kind === "contact")?.count ?? 0;
+  const fb = data.feedback;
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeader
-          title="Tổng quan tuyển dụng"
-          subtitle={
-            <>
-              Bạn đang ở vai trò <b className="text-navy">{ROLE_LABELS[role]}</b>. {ROLE_HINT[role]}
-            </>
-          }
-        />
-        <div className="flex flex-wrap gap-3">
-          {role === "hr" ? (
-            <>
-              <Link href="/requisitions/new" className="skew-btn brand-gradient px-5 py-2.5 text-sm text-white shadow-md">
-                <span>+ Mở vị trí mới</span>
-              </Link>
-              <Link href="/candidates" className="skew-btn navy-gradient px-5 py-2.5 text-sm text-white shadow-md">
-                <span>Tải CV vào kho</span>
-              </Link>
-            </>
-          ) : null}
-          <Link href="/gioi-thieu" className="skew-btn bg-white px-5 py-2.5 text-sm text-navy shadow ring-1 ring-border">
-            <span>Giới thiệu hệ thống</span>
-          </Link>
-        </div>
+        <PageHeader title="Tổng quan tuyển dụng" subtitle={<>Vai trò <b className="text-navy">{ROLE_LABELS[role]}</b>. {ROLE_HINT[role]}</>} />
+        {hr ? (
+          <div className="flex flex-wrap gap-3">
+            <Link href="/candidates" className="rounded-md px-4 py-2.5 text-sm font-semibold text-navy ring-1 ring-border hover:bg-surface">
+              Tải CV vào kho
+            </Link>
+            <Link href="/requisitions/new" className="skew-btn brand-gradient px-5 py-2.5 text-sm text-white shadow-md">
+              <span>+ Tạo nhu cầu tuyển dụng</span>
+            </Link>
+          </div>
+        ) : null}
       </div>
       <ErrorText message={error} />
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-navy">Việc của bạn {mine.length ? `(${mine.length})` : ""}</h2>
+        <h2 className="text-lg font-bold text-navy">Việc cần bạn xử lý {mine.length ? `(${mine.length})` : ""}</h2>
         {mine.length === 0 ? (
-          <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 ring-1 ring-emerald-200">
-            Không có việc nào đang chờ bạn. Agent vẫn tự xử lý CV mới và vị trí mới.
-          </p>
+          <p className="rounded-xl bg-surface p-4 text-sm text-muted ring-1 ring-border">Không có việc nào đang chờ bạn. Agent vẫn tự xử lý CV mới và ghép ứng viên.</p>
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2">
+          <ul className="divide-y divide-border rounded-xl bg-surface shadow-sm ring-1 ring-border">
             {mine.map((t, i) => (
               <li key={i}>
-                <Link href={t.href} className="flex h-full items-start gap-3 rounded-xl border-l-4 border-orange bg-surface p-4 shadow-sm ring-1 ring-border transition hover:shadow-md">
-                  <span className="brand-gradient flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-sm font-bold text-white">{t.count}</span>
-                  <span className="min-w-0">
-                    <span className="block font-bold text-navy">{t.title}</span>
-                    <span className="block text-sm text-muted">{t.text}</span>
+                <Link href={t.href} className="flex items-center gap-3 px-4 py-3 transition hover:bg-background">
+                  <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-orange/10 px-2 text-sm font-bold text-orange">{t.count}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-navy">{t.title}</span>
+                    <span className="block truncate text-sm text-muted">{t.text}</span>
                   </span>
+                  <span className="shrink-0 text-sm font-semibold text-accent">Mở →</span>
                 </Link>
               </li>
             ))}
@@ -122,104 +111,74 @@ export default function DashboardPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-navy">Vị trí tuyển dụng</h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tile value={j.open ?? 0} label="Đang mở – agent đang đối sánh" href="/jobs?status=open" tone="green" />
-          <Tile value={j.pending_approval ?? 0} label="Chờ Hiring Manager phê duyệt" href="/jobs?status=pending_approval" tone="orange" />
-          <Tile value={j.draft ?? 0} label="Nháp – đang soạn JD và rubric" href="/jobs?status=draft" />
-          <Tile value={(j.paused ?? 0) + (j.closed ?? 0) + (j.cancelled ?? 0)} label="Tạm dừng / đã đóng / đã hủy" href="/jobs" />
+        <h2 className="text-lg font-bold text-navy">Tiến độ theo quy trình</h2>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <FlowTile step="JD & tiêu chí" value={j.draft ?? 0} label="Vị trí đang soạn JD và tiêu chí" href="/jobs?status=draft" />
+          <FlowTile step="Phê duyệt" value={j.pending_approval ?? 0} label="Chờ Hiring Manager phê duyệt" href="/jobs?status=pending_approval" alert={role === "hiring_manager"} />
+          <FlowTile step="Đang mở" value={j.open ?? 0} label="Vị trí đang mở, agent đang ghép ứng viên" href="/jobs?status=open" />
+          <FlowTile
+            step="HR rà soát"
+            value={(m.needs_hr_review ?? 0) + (m.stale ?? 0)}
+            label="Kết quả cần HR rà soát hoặc đánh giá lại"
+            href={hr ? "/matches?status=needs_hr_review" : undefined}
+            alert={hr}
+          />
+          <FlowTile step="Liên hệ" value={uncontacted} label="Đã đánh giá, chưa ghi nhận liên hệ" href={hr ? "/contacts?status=not_contacted" : undefined} alert={hr} />
         </div>
+        <p className="text-sm text-muted">
+          Kho ứng viên: <b className="text-foreground">{data.pool.total}</b> hồ sơ, <b className="text-foreground">{data.pool.by_status.active ?? 0}</b> đang hoạt động
+          {(cv.queued ?? 0) + (cv.processing ?? 0) + (cv.uploaded ?? 0) ? `, ${(cv.queued ?? 0) + (cv.processing ?? 0) + (cv.uploaded ?? 0)} CV đang chờ hoặc đang xử lý` : ""}
+          {" · "}
+          <b className="text-foreground">{m.evaluated ?? 0}</b> cặp ứng viên – vị trí đã đánh giá.
+          {hr ? (
+            <Link href="/candidates" className="ml-2 font-semibold text-accent hover:underline">
+              Mở kho →
+            </Link>
+          ) : null}
+        </p>
+        {failed ? (
+          <p className="text-sm text-red-700">
+            {failed} bước tự động bị lỗi.{" "}
+            <Link href="/workflows?status=failed" className="font-semibold underline">
+              Xem nhật ký
+            </Link>
+          </p>
+        ) : null}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold text-navy">Kho ứng viên và đối sánh</h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Tile value={data.pool.total} label="Ứng viên trong kho" href={role === "hr" ? "/candidates" : undefined} />
-          <Tile value={data.pool.by_status.active ?? 0} label="Hồ sơ đang hoạt động" href={role === "hr" ? "/candidates?status=active" : undefined} tone="green" />
-          <Tile value={(cv.queued ?? 0) + (cv.processing ?? 0) + (cv.uploaded ?? 0)} label="CV đang chờ hoặc đang xử lý" href={role === "hr" ? "/candidates?cv_status=queued" : undefined} tone="orange" />
-          <Tile value={m.evaluated ?? 0} label="Cặp ứng viên – vị trí đã đánh giá" href="/matches?status=evaluated" />
-          <Tile value={m.needs_hr_review ?? 0} label="Cần HR xem (AI chưa chắc chắn)" href="/matches?status=needs_hr_review" tone="orange" />
-          <Tile value={m.stale ?? 0} label="Kết quả cần đánh giá lại (CV/rubric đã đổi)" href="/matches?status=stale" />
-          <Tile value={running} label="Bước tự động đang chạy" href="/workflows" />
-          <Tile value={failed} label="Bước tự động bị lỗi" href="/workflows?status=failed" tone={failed ? "red" : "navy"} />
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold text-navy">Phản hồi của HR về kết quả AI</h2>
-        <p className="text-sm text-muted">Chỉ dùng để theo dõi chất lượng AI. Phản hồi không tự sửa rubric, điểm hay mô hình.</p>
-        {data.feedback.total === 0 ? (
-          <p className="text-sm text-muted">Chưa có phản hồi nào. HR ghi phản hồi ở trang kết quả đánh giá của từng ứng viên.</p>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="space-y-2 rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
-              <p className="text-sm">
-                <b className="text-2xl text-navy">{Math.round((data.feedback.agree / data.feedback.total) * 100)}%</b> đồng ý với AI
-                <span className="text-muted">
-                  {" "}
-                  ({data.feedback.agree} đồng ý, {data.feedback.disagree} không đồng ý / {data.feedback.total} phản hồi)
-                </span>
-              </p>
-              {data.feedback.weeks.length > 1 ? (
-                <ul className="space-y-1 text-xs text-muted">
-                  {data.feedback.weeks.map((w) => (
-                    <li key={w.week}>
-                      Tuần {w.week.split("-W")[1]}/{w.week.split("-W")[0]}: {w.agree} đồng ý, {w.disagree} không đồng ý
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-            <div className="space-y-2 rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
-              <p className="text-sm font-semibold text-navy">Lý do không đồng ý</p>
-              {data.feedback.by_category.length === 0 ? (
-                <p className="text-sm text-muted">Chưa có.</p>
-              ) : (
-                <ul className="space-y-2 text-sm">
-                  {data.feedback.by_category.map((c) => (
-                    <li key={c.category}>
-                      <div className="flex justify-between gap-2">
-                        <span>{c.label}</span>
-                        <b className="tabular-nums">{c.count}</b>
-                      </div>
-                      <div className="mt-1 h-1.5 rounded-full bg-background">
-                        <div className="h-1.5 rounded-full bg-navy" style={{ width: `${(c.count / Math.max(1, data.feedback.disagree)) * 100}%` }} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+      {hr ? (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-navy">Chất lượng đánh giá của AI</h2>
+          <div className="space-y-3 rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
+            {fb.total === 0 ? (
+              <p className="text-sm text-muted">Chưa có phản hồi. HR ghi đồng ý hoặc không đồng ý ở trang đánh giá của từng ứng viên.</p>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-[auto_1fr]">
+                <p className="text-sm">
+                  <b className="text-3xl text-navy">{Math.round((fb.agree / fb.total) * 100)}%</b>
+                  <span className="block text-muted">
+                    HR đồng ý ({fb.agree}/{fb.total} phản hồi)
+                  </span>
+                </p>
+                {fb.by_category.length ? (
+                  <ul className="space-y-1.5 text-sm">
+                    {fb.by_category.map((c) => (
+                      <li key={c.category} className="grid grid-cols-[10rem_1fr_2rem] items-center gap-2">
+                        <span className="truncate">{c.label}</span>
+                        <span className="h-1.5 rounded-full bg-background">
+                          <span className="block h-1.5 rounded-full bg-navy" style={{ width: `${(c.count / Math.max(1, fb.disagree)) * 100}%` }} />
+                        </span>
+                        <b className="text-right tabular-nums">{c.count}</b>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            )}
+            <p className="text-xs text-muted">Chỉ để theo dõi. Phản hồi không tự sửa rubric, điểm hay mô hình.</p>
           </div>
-        )}
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-navy">Agent vừa làm gì</h2>
-          <Link href="/workflows" className="text-sm font-semibold text-orange hover:underline">
-            Xem tất cả →
-          </Link>
-        </div>
-        {data.recent_agent_runs.length === 0 ? (
-          <p className="text-sm text-muted">Chưa có lượt chạy nào.</p>
-        ) : (
-          <ul className="divide-y divide-border rounded-xl bg-surface shadow-sm ring-1 ring-border">
-            {data.recent_agent_runs.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 px-4 py-3 text-sm">
-                <span className="min-w-0">
-                  <b className="text-navy">{r.agent_label}</b>
-                  <span className="block text-muted">{r.error ?? r.output_summary ?? r.input_ref}</span>
-                </span>
-                <span className={`shrink-0 text-xs ${r.status === "failed" ? "text-red-600" : "text-muted"}`}>
-                  {r.status === "failed" ? "Lỗi · " : r.status === "running" ? "Đang chạy · " : ""}
-                  {fmtTime(r.created_at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        </section>
+      ) : null}
     </div>
   );
 }
