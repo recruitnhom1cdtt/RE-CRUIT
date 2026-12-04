@@ -63,9 +63,10 @@ function AgentChat({ job, onChanged }: { job: JobDetail; onChanged: () => void }
                 {WHO_LABEL[m.role] ?? m.role}
                 {m.jd_version ? ` · JD phiên bản ${m.jd_version}` : ""} · {fmtTime(m.at)}
               </p>
-              <p className="whitespace-pre-wrap">{m.text}</p>
+              {/* Explicit colour: the global paragraph style would otherwise paint dark text on the navy bubble. */}
+              <p className={`whitespace-pre-wrap ${m.role === "hr" ? "text-white" : "text-foreground"}`}>{m.text}</p>
               {m.questions?.length ? (
-                <ul className="mt-1 list-disc pl-5">
+                <ul className={`mt-1 list-disc pl-5 ${m.role === "hr" ? "text-white" : ""}`}>
                   {m.questions.map((q, k) => (
                     <li key={k}>{q}</li>
                   ))}
