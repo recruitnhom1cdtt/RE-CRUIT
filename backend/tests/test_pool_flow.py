@@ -399,3 +399,100 @@ def test_declared_special_requirements_filter_cvs_and_are_never_read_otherwise(e
     assert job["special_filter"] == {"filtered": 0, "restored": 1}
     m = client.get(f"/api/candidates/{pcs[1]}", headers=HR).json()["matches"][0]
     assert m["status"] == "needs_hr_review" and m["special_check"] is None
+
+
+# ---------------------------------------------------------------- review feedback 05/12/2026
+def test_reevaluation_on_a_changed_rubric_or_cv_matches_again_first(env):
+    """Fit, reason, quotes, CV version and rubric of a result always belong together."""
+    from app.db.models import CandidateJobMatch
+
+    client, llm, factory, tmp = env
+    job_id = _open_job(client)
+    llm.responses["RouteDecision"] = [_route(job_id)]
+    pc = _upload(client, [_cv(tmp, "Đinh Lại Đánh", "danh.dinh@example.com", "0961 222 333")])[0]["pool_candidate_id"]
+    m = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]
+    first_eval = m["evaluation"]["id"]
+    with factory() as db:  # the match was made on another rubric than the locked one
+        row = db.get(CandidateJobMatch, m["id"])
+        row.rubric_id, row.reason, row.status = None, "Lý do của lần matching cũ", "stale"
+        db.commit()
+    new_route = _route(job_id)
+    new_route["matches"][0]["reason"] = "Lý do của lần matching mới"
+    llm.responses["RouteDecision"] = [new_route]
+    routes_before = sum(c["schema"] == "RouteDecision" for c in llm.calls)
+    assert client.post(f"/api/matches/{m['id']}/evaluate", headers=HR).status_code == 200
+    m = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]
+    assert sum(c["schema"] == "RouteDecision" for c in llm.calls) == routes_before + 1  # matched again
+    assert m["reason"] == "Lý do của lần matching mới" and m["rubric_version"] == 1
+    assert m["status"] == "evaluated" and m["evaluation"]["id"] != first_eval
+    with factory() as db:
+        ev = db.get(Candidate, m["evaluation"]["id"])
+        assert ev.cv_version_id == m["cv_version_id"]
+
+
+def test_evaluation_never_switches_the_rubric_of_a_match_silently(env):
+    from app.db.models import CandidateJobMatch
+    from app.services import matching
+
+    client, llm, factory, tmp = env
+    job_id = _open_job(client)
+    llm.responses["RouteDecision"] = [_route(job_id)]
+    pc = _upload(client, [_cv(tmp, "Tạ Giữ Bản", "giu.ta@example.com", "0961 444 555")])[0]["pool_candidate_id"]
+    mid = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]["id"]
+    with factory() as db:
+        db.get(CandidateJobMatch, mid).rubric_id = None
+        db.commit()
+        out = matching.evaluate_matches(db, [mid], orchestrator.ctx())
+        m = db.get(CandidateJobMatch, mid)
+        assert out == {"evaluated": []} and m.status == "stale" and m.rubric_id is None and "Rubric" in m.error
+
+
+def test_rediscovery_checks_a_few_and_hr_can_ask_for_more(env, monkeypatch):
+    client, llm, factory, tmp = env
+    monkeypatch.setattr(get_settings(), "rediscovery_top_n", 1)
+    pcs = [_upload(client, [_cv(tmp, f"Ứng Viên Kho {i}", f"kho{i}@example.com", f"0970 000 00{i}")])[0]["pool_candidate_id"]
+           for i in range(3)]  # no open position yet: nothing matched
+    llm.responses["RouteDecision"] = [{"matches": [], "summary": ""}]
+    job_id = _open_job(client)
+    cov = client.get(f"/api/jobs/{job_id}/pool-coverage", headers=HM).json()
+    assert cov == {"checked": 1, "unchecked": 2}  # the rest are "not checked yet", not "not suitable"
+    assert client.post(f"/api/jobs/{job_id}/rediscover", headers=HM, json={"limit": 5}).status_code == 403
+    cov = client.post(f"/api/jobs/{job_id}/rediscover", headers=HR, json={"limit": 5}).json()
+    assert cov == {"checked": 3, "unchecked": 0}
+    found = {m["pool_candidate_id"] for m in client.get(f"/api/jobs/{job_id}/matches", headers=HR).json()}
+    assert set(pcs) <= found
+
+
+def test_cv_file_survives_losing_the_disk_copy(env):
+    from pathlib import Path
+
+    from app.db.models import CandidateDocumentVersion
+    from app.services import pool
+
+    client, llm, factory, tmp = env
+    name, data = _cv(tmp, "Mất Đĩa", "matdia@example.com", "0961 666 777")
+    vid = _upload(client, [(name, data)])[0]["cv_version_id"]
+    with factory() as db:
+        ver = db.get(CandidateDocumentVersion, vid)
+        Path(ver.file_path).unlink()  # the host restarted without a persistent disk
+        assert pool.cv_file(db, ver).read_bytes() == data
+
+
+def test_events_interrupted_by_a_restart_are_recovered(env):
+    from datetime import datetime, timedelta, timezone
+
+    client, llm, factory, tmp = env
+    old = datetime.now(timezone.utc) - timedelta(hours=1)
+    with factory() as db:
+        evs = [WorkflowEvent(type="matching_requested", entity_type="pool_candidate", entity_id="999998", payload={},
+                             idempotency_key=f"test:stuck:{k}", status=s, attempts=a, result={}, started_at=old)
+               for k, (s, a) in enumerate([("running", 1), ("pending", 0), ("running", 3)])]
+        db.add_all(evs)
+        db.commit()
+        ids = [e.id for e in evs]
+    out = orchestrator.recover()
+    assert out["requeued"] >= 2 and out["failed"] >= 1
+    with factory() as db:
+        st = [db.get(WorkflowEvent, i) for i in ids]
+        assert [e.status for e in st] == ["done", "done", "failed"]
+        assert "gián đoạn" in st[2].error

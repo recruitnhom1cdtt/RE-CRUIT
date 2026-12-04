@@ -19,6 +19,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -422,6 +423,15 @@ class CandidateDocumentVersion(TimestampMixin, Base):
     protected_attributes: Mapped[dict | None] = mapped_column(JSONB)
 
 
+class CVFileBlob(Base):
+    """The original CV file, kept in the database so it survives a restart of a host without a persistent disk
+    (Render free). The file on disk (`file_path`) is only a cache, rewritten from here when missing."""
+
+    __tablename__ = "cv_file_blobs"
+    version_id: Mapped[int] = mapped_column(ForeignKey("candidate_document_versions.id", ondelete="CASCADE"), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+
+
 class CandidateProfileVersion(TimestampMixin, Base):
     """Normalized information extracted from one CV version, with its source and time (BR11)."""
 
@@ -540,6 +550,8 @@ class WorkflowEvent(TimestampMixin, Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str | None] = mapped_column(Text)
     result: Mapped[dict] = mapped_column(JSONB, default=dict)
+    # When the current attempt started: a `running` event whose worker is gone (restart) is recovered.
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

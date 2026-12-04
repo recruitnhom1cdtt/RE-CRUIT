@@ -24,6 +24,10 @@ async def lifespan(_: FastAPI):
 
     from app.rag.knowledge import ensure_ingested
     threading.Thread(target=lambda: print("[RAG]", ensure_ingested(), flush=True), daemon=True).start()
+    # Events interrupted by the last restart are queued again (and checked every few minutes).
+    from app.services import orchestrator
+    orchestrator.load_handlers()
+    orchestrator.start_watchdog()
     yield
 
 

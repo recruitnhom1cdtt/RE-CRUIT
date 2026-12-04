@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     max_cv_pages: int = 10
     max_cvs_per_run: int = 10
 
+    # Rediscovery (a position opens): how many pool candidates the matching agent checks automatically.
+    # The rest are not "not suitable", only not checked yet: HR can ask for more from the position page.
+    rediscovery_top_n: int = 5
+    rediscovery_batch_max: int = 20
+    # A `running` workflow event older than this whose worker is gone (restart) is retried.
+    event_stuck_minutes: int = 15
+    event_max_attempts: int = 3
+
     # Retry limits (PROJECT_CONTEXT §7.3, §7.8)
     evidence_max_retry: int = 2
     schema_max_retry: int = 2

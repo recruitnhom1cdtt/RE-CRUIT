@@ -19,6 +19,8 @@ Render và Vercel lấy code từ **GitHub**, nên code phải được đưa l�
 - **Dải cảnh báo** trên mọi trang: chỉ dùng JD/CV mẫu, không tải CV thật.
 - **File mẫu** có sẵn ở trang chủ để người thử tải về.
 - **Góp ý** lưu vào database, xem ở trang **Góp ý** (có nút xuất CSV). Góp ý chứa email hoặc số điện thoại sẽ bị từ chối.
+- **File CV trong Kho ứng viên** được lưu cả trong database (Neon), vì gói Render Free không có ổ đĩa lưu lâu dài: máy chủ khởi động lại thì file trên ổ đĩa mất, hệ thống tự lấy lại từ database. Gói Neon miễn phí 0,5 GB chứa được khoảng vài nghìn CV; khi dùng thật nên chuyển sang object storage (S3, Cloudflare R2...) hoặc gói có ổ đĩa. File của các lượt sàng lọc kiểu cũ (trang Lượt đánh giá) vẫn chỉ nằm trên ổ đĩa.
+- **Việc đang xử lý dở** (đọc CV, matching, đánh giá) khi máy chủ khởi động lại sẽ tự được xếp hàng chạy lại khi máy chủ lên; việc bị gián đoạn quá 3 lần chuyển sang “Lỗi” để HR bấm chạy lại ở màn hình Workflow.
 - Khóa Gemini, mật khẩu database và mật khẩu dùng thử chỉ nằm trong phần cài đặt của Render. **Không** đưa vào code, không dán vào chat.
 
 ## Các bước

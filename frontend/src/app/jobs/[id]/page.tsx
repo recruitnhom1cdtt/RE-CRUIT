@@ -8,6 +8,7 @@ import { AgentActivity } from "@/components/AgentActivity";
 import { FlowHeader } from "@/components/Flow";
 import { JDPanel } from "@/components/JDPanel";
 import { MatchTable } from "@/components/MatchTable";
+import { PoolCoverage } from "@/components/PoolCoverage";
 import { PositionAnalytics } from "@/components/PositionAnalytics";
 import { SpecialRequirementsPanel } from "@/components/SpecialRequirements";
 import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, inputClass } from "@/components/ui";
@@ -280,6 +281,7 @@ export default function PositionPage() {
         <div className="space-y-4">
           <Card title="Ứng viên được ghép từ Kho ứng viên">
             <Hint>Phù hợp rõ thì agent tự đánh giá theo rubric đã khóa; phù hợp một phần thì chờ HR quyết định. Đây là gợi ý, không phải quyết định tuyển dụng.</Hint>
+            <PoolCoverage jobId={job.id} open={job.status === "open"} onRequested={load} />
             {matches === null ? <Loading /> : <MatchTable matches={matches} showJob={false} onChanged={load} />}
           </Card>
           {job.counts.evaluated ? (

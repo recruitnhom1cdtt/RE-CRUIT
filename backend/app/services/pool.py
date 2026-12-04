@@ -32,6 +32,7 @@ from app.db.models import (
     CandidateJobMatch,
     CandidateProfileVersion,
     CandidateScoreRecord,
+    CVFileBlob,
     HRFeedback,
     PoolCandidate,
     PoolIdentity,
@@ -148,6 +149,7 @@ def upload(db: Session, files: list[tuple[str, bytes]], role: Role, source: str 
                                        uploaded_by=role.value)
         db.add(ver)
         db.flush()
+        db.add(CVFileBlob(version_id=ver.id, data=data))
         log_action(db, role.value, "cv_uploaded", None, "cv_version", str(ver.id),
                    f"Tải CV vào kho ứng viên ({code(pc.id)})")
         orchestrator.emit(db, "cv_uploaded", "cv_version", ver.id, {"pool_candidate_id": pc.id},
@@ -231,6 +233,23 @@ def _move_document(db: Session, src_pc: PoolCandidate, dst_pc_id: int) -> None:
     db.flush()
 
 
+def cv_file(db: Session, ver: CandidateDocumentVersion) -> Path:
+    """Path of the original CV file. The disk copy is a cache: when the host lost it (restart without a
+    persistent disk) it is written again from the copy kept in the database."""
+    path = Path(ver.file_path) if ver.file_path else None
+    if path is not None and path.exists():
+        return path
+    blob = db.get(CVFileBlob, ver.id)
+    if blob is None:
+        raise AppError("cv_file_missing", "Máy chủ không còn file CV của phiên bản này; hãy tải lại CV.", 409)
+    if path is None:
+        path = Path(get_settings().upload_dir) / "pool" / "restored" / f"{ver.id}_{ver.file_sha256[:12]}.{ver.file_type}"
+        ver.file_path = str(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(blob.data)
+    return path
+
+
 def latest_version(db: Session, pc_id: int) -> CandidateDocumentVersion | None:
     return db.execute(select(CandidateDocumentVersion)
                       .join(CandidateDocumentRecord, CandidateDocumentRecord.id == CandidateDocumentVersion.document_id)
@@ -252,7 +271,7 @@ def on_cv_uploaded(db: Session, ev, c: orchestrator.Ctx) -> dict:
     ver = db.get(CandidateDocumentVersion, int(ev.entity_id))
     pc_id = candidate_of_version(db, ver.id)
     with orchestrator.agent_run(db, "candidate_intelligence", ev.id, f"cv_version:{ver.id}") as run:
-        outcome = process_cv(None, ver.original_filename or ver.file_path, Path(ver.file_path).read_bytes())
+        outcome = process_cv(None, ver.original_filename or ver.file_path, cv_file(db, ver).read_bytes())
         if outcome.parse.status != ParseStatus.parsed or outcome.redaction is None:
             ver.status, ver.error = "failed", outcome.parse.error_message or "Không đọc được nội dung CV."
             run.output_summary = f"Không đọc được CV: {ver.error}"

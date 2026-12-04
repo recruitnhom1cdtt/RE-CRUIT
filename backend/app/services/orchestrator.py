@@ -6,6 +6,7 @@ each agent run, retries a transient failure once, and leaves failed events visib
 The orchestrator never decides on a candidate: handlers only parse, match and evaluate.
 """
 
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import AgentRun, WorkflowEvent
@@ -24,6 +25,11 @@ from app.db.session import SessionLocal
 _EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="orchestrator")
 # Tests: {"sync": True, "llm": FakeLLM, "embedder": None, "session_factory": factory}
 overrides: dict = {}
+# Events this process has queued or is running. A `running` event that is not here belongs to a worker that is
+# gone (the process restarted): `recover()` puts it back in the queue.
+_LOCK = threading.Lock()
+_QUEUED: set[int] = set()
+_ACTIVE: set[int] = set()
 
 EVENT_LABEL = {
     "recruitment_request_created": "Tạo nhu cầu tuyển dụng",
@@ -42,6 +48,7 @@ EVENT_LABEL = {
     "matching_completed": "Matching hoàn tất",
     "evaluation_requested": "HR yêu cầu đánh giá",
     "evaluation_completed": "Đánh giá hoàn tất",
+    "rediscovery_requested": "HR yêu cầu tìm thêm trong kho",
     "rubric_updated": "Rubric phiên bản mới được khóa",
     "candidate_contact_updated": "Cập nhật liên hệ ứng viên",
 }
@@ -124,21 +131,38 @@ def emit(db: Session, event_type: str, entity_type: str, entity_id, payload: dic
 def schedule(event_id: int) -> None:
     if overrides.get("sync"):
         dispatch(event_id)
-    else:
-        _EXECUTOR.submit(dispatch, event_id)
+        return
+    with _LOCK:
+        if event_id in _QUEUED or event_id in _ACTIVE:
+            return
+        _QUEUED.add(event_id)
+    _EXECUTOR.submit(dispatch, event_id)
 
 
 TRANSIENT = ("llm_api_error", "llm_schema_error")
 
 
 def dispatch(event_id: int) -> None:
+    with _LOCK:
+        _QUEUED.discard(event_id)
+        _ACTIVE.add(event_id)
+    try:
+        _dispatch(event_id)
+    finally:
+        with _LOCK:
+            _ACTIVE.discard(event_id)
+
+
+def _dispatch(event_id: int) -> None:
     factory = _factory()
     with factory() as db:
-        ev = db.get(WorkflowEvent, event_id)
-        if ev is None or ev.status in ("running", "done", "skipped"):
-            return
-        ev.status, ev.attempts, ev.error = "running", ev.attempts + 1, None
+        # Atomic claim: only a `pending` event is taken, so the same event never runs twice.
+        claimed = db.execute(update(WorkflowEvent)
+                             .where(WorkflowEvent.id == event_id, WorkflowEvent.status == "pending")
+                             .values(status="running", attempts=WorkflowEvent.attempts + 1, error=None, started_at=_now()))
         db.commit()
+        if claimed.rowcount != 1:
+            return
     c = ctx()
     while True:
         with factory() as db:
@@ -165,6 +189,58 @@ def dispatch(event_id: int) -> None:
                 return
 
 
+def recover(stuck_minutes: int | None = None) -> dict:
+    """Puts back in the queue the events a restart interrupted: `pending` events nobody queued, and `running`
+    events whose worker is gone (not running in this process and started more than `stuck_minutes` ago, or
+    any of them right after start-up). An event interrupted too many times is marked failed for HR to retry."""
+    from datetime import timedelta
+
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    minutes = settings.event_stuck_minutes if stuck_minutes is None else stuck_minutes
+    cutoff = _now() - timedelta(minutes=minutes)
+    requeue, failed = [], 0
+    with _factory()() as db:
+        with _LOCK:
+            busy = _QUEUED | _ACTIVE
+        for ev in db.execute(select(WorkflowEvent).where(WorkflowEvent.status.in_(("pending", "running")))).scalars():
+            if ev.id in busy:
+                continue
+            if ev.status == "running":
+                if ev.started_at is not None and ev.started_at > cutoff:
+                    continue
+                if ev.attempts >= settings.event_max_attempts:
+                    ev.status, ev.finished_at = "failed", _now()
+                    ev.error = ("Bị gián đoạn nhiều lần (máy chủ khởi động lại khi đang xử lý). "
+                                "Bấm “Chạy lại” ở màn hình Workflow.")
+                    failed += 1
+                    continue
+                ev.status = "pending"
+            requeue.append(ev.id)
+        db.commit()
+    for eid in requeue:
+        schedule(eid)
+    return {"requeued": len(requeue), "failed": failed}
+
+
+def start_watchdog(interval_seconds: int = 300) -> None:
+    """At start-up, then every few minutes: recover interrupted events (single process, in-memory queue)."""
+    def loop():
+        first = True
+        while True:
+            try:
+                out = recover(0 if first else None)
+                if out["requeued"] or out["failed"]:
+                    print("[orchestrator] recovered", out, flush=True)
+            except Exception as exc:  # the database may not be up yet: try again later
+                print("[orchestrator] recover failed:", exc, flush=True)
+            first = False
+            time.sleep(interval_seconds)
+
+    threading.Thread(target=loop, name="orchestrator-watchdog", daemon=True).start()
+
+
 def retry(db: Session, event_id: int) -> WorkflowEvent:
     from app.core.errors import AppError
 
@@ -173,7 +249,7 @@ def retry(db: Session, event_id: int) -> WorkflowEvent:
         raise AppError("event_not_found", "Không tìm thấy sự kiện.", 404)
     if ev.status != "failed":
         raise AppError("event_not_failed", "Chỉ chạy lại được sự kiện bị lỗi.", 409)
-    ev.status = "pending"
+    ev.status, ev.attempts = "pending", 0
     db.commit()
     schedule(ev.id)
     return ev

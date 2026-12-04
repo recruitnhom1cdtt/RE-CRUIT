@@ -160,6 +160,22 @@ def set_special_requirements(job_id: int, body: SpecialRequirementsIn, db: DB,
     return positions.set_special_requirements(db, job_id, body.items, role)
 
 
+@router.get("/{job_id}/pool-coverage")
+def pool_coverage(job_id: int, db: DB, _: Annotated[Role, Depends(current_role)]):
+    """How many pool candidates the matching agent has checked for this position, and how many are left."""
+    return matching.pool_coverage(db, job_id)
+
+
+class RediscoverIn(BaseModel):
+    limit: int = Field(default=5, ge=1, le=50)
+
+
+@router.post("/{job_id}/rediscover")
+def rediscover(job_id: int, body: RediscoverIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """HR asks the matching agent to check the next closest candidates of the pool for this position."""
+    return matching.request_rediscovery(db, job_id, body.limit, role)
+
+
 @router.post("/{job_id}/submit-approval")
 def submit_approval(job_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
     return positions.submit_for_approval(db, job_id, role)
