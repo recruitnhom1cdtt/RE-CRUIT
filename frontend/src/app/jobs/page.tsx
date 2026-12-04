@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { VStack } from "@astryxdesign/core/VStack";
 import { MiniStepper } from "@/components/Flow";
-import { Card, ErrorText, Hint, Loading, PageHeader, inputClass } from "@/components/ui";
+import { ConfirmButton, Card, ErrorText, Hint, Loading, PageHeader, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { nextStep as flowNext, stageOf } from "@/lib/flow";
 import { JOB_TONE, fmtTime, pill } from "@/lib/format";
@@ -45,6 +45,16 @@ function JobsPage() {
   }, [role]);
 
   useEffect(load, [load]);
+
+  const remove = async (j: JobSummary) => {
+    setError(null);
+    try {
+      await api(`/api/jobs/${j.id}`, role, { method: "DELETE" });
+      load();
+    } catch (e) {
+      setError((e as ApiError).message);
+    }
+  };
 
   const term = q.trim().toLowerCase();
   const shown = (jobs ?? []).filter(
@@ -99,6 +109,7 @@ function JobsPage() {
                   <th className="py-2 pr-3 text-right font-semibold">Ứng viên</th>
                   <th className="py-2 pr-3 text-right font-semibold">Đã đánh giá</th>
                   <th className="py-2 pr-3 text-right font-semibold">Đã liên hệ</th>
+                  {role === "hr" ? <th className="py-2 pr-3 text-right font-semibold">Thao tác</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -145,6 +156,26 @@ function JobsPage() {
                       </td>
                       <td className="py-3 pr-3 text-right tabular-nums">{j.counts.evaluated}</td>
                       <td className="py-3 pr-3 text-right tabular-nums">{j.counts.contacted}</td>
+                      {role === "hr" ? (
+                        <td className="py-3 pr-3">
+                          <div className="flex items-center justify-end gap-1">
+                            <Link href={`/jobs/${j.id}?sua=1`} className="rounded-md px-2.5 py-1 text-sm font-semibold text-accent hover:bg-background">
+                              Sửa
+                            </Link>
+                            <ConfirmButton
+                              size="sm"
+                              variant="ghost"
+                              actionVariant="destructive"
+                              confirmTitle={`Xóa vị trí “${j.display_title || j.title}”?`}
+                              confirmText="Xóa vĩnh viễn JD, mọi phiên bản tiêu chí, kết quả ghép và đánh giá của vị trí này. Ứng viên trong kho vẫn giữ. Không thể hoàn tác."
+                              confirmLabel="Xóa vĩnh viễn"
+                              onConfirm={() => remove(j)}
+                            >
+                              Xóa
+                            </ConfirmButton>
+                          </div>
+                        </td>
+                      ) : null}
                     </tr>
                   );
                 })}

@@ -88,6 +88,7 @@ export function ConfirmButton({
   disabled,
   loading,
   title,
+  size,
 }: {
   children: string;
   confirmTitle: string;
@@ -99,11 +100,12 @@ export function ConfirmButton({
   disabled?: boolean;
   loading?: boolean;
   title?: string;
+  size?: "sm" | "md";
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)} disabled={disabled} loading={loading} title={title}>
+      <Button variant={variant} size={size} onClick={() => setOpen(true)} disabled={disabled} loading={loading} title={title}>
         {children}
       </Button>
       <AlertDialog

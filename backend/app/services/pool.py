@@ -658,3 +658,28 @@ def pool_stats(db: Session) -> dict:
     cv = dict(db.execute(select(CandidateDocumentVersion.status, func.count()).group_by(CandidateDocumentVersion.status)).all())
     scored = db.execute(select(func.count()).select_from(CandidateScoreRecord)).scalar() or 0
     return {"by_status": by_status, "cv_by_status": cv, "total": sum(by_status.values()), "evaluations": scored}
+
+
+def edit_identity(db: Session, pc_id: int, data: dict, role: Role) -> None:
+    """HR corrects the name / email / phone of a person (PII, HR only, never sent to the LLM).
+    Only the fields that were sent change. The log keeps which fields changed, not their values."""
+
+    pc = get_candidate(db, pc_id)
+    ident = db.get(PoolIdentity, pc_id)
+    if ident is None:
+        ident = PoolIdentity(pool_candidate_id=pc_id)
+        db.add(ident)
+    changed = []
+    for key, limit in (("full_name", 200), ("email", 200), ("phone", 50)):
+        if key not in data:
+            continue
+        value = (data[key] or "").strip()[:limit] or None
+        if key == "email" and value and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
+            raise AppError("invalid_email", "Email chưa đúng định dạng.", 400)
+        if getattr(ident, key) != value:
+            setattr(ident, key, value)
+            changed.append({"full_name": "họ tên", "email": "email", "phone": "số điện thoại"}[key])
+    if changed:
+        log_action(db, role.value, "identity_updated", None, "pool_candidate", str(pc.id),
+                   f"{code(pc.id)}: HR sửa {', '.join(changed)}")
+    db.commit()

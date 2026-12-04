@@ -68,3 +68,45 @@ def delete_job(db: Session, job_id: int, role: Role) -> dict:
     for rid in run_ids:
         shutil.rmtree(_upload_dir() / f"run_{rid}", ignore_errors=True)
     return {"job_id": job_id, "runs": len(run_ids), "cvs": len(n_cands), "rubrics": len(rubric_ids)}
+
+
+def delete_pool_candidate(db: Session, pc_id: int, role: Role) -> dict:
+    """Permanently deletes one person from the Candidate Pool: identity (PII), every CV version and stored file,
+    normalized profiles, matches, evaluations (with their assessments, scores, feedback), contact history.
+    Waiting automation for this person is skipped. The audit row keeps only the id and counts."""
+    from app.db.models import (CandidateDocumentRecord, CandidateDocumentVersion, CandidateJobMatch, PoolCandidate,
+                               WorkflowEvent)
+
+    pc = db.get(PoolCandidate, pc_id)
+    if pc is None:
+        raise AppError("candidate_not_found", "Không tìm thấy ứng viên.", 404)
+    busy = db.execute(select(CandidateJobMatch.id).where(CandidateJobMatch.pool_candidate_id == pc_id,
+                                                         CandidateJobMatch.status.in_(("matching", "evaluating")))).first()
+    if busy:
+        raise AppError("candidate_busy", "Agent đang ghép hoặc đánh giá ứng viên này; chờ xong rồi hãy xóa.", 409)
+    files = [p for (p,) in db.execute(
+        select(CandidateDocumentVersion.file_path)
+        .join(CandidateDocumentRecord, CandidateDocumentRecord.id == CandidateDocumentVersion.document_id)
+        .where(CandidateDocumentRecord.pool_candidate_id == pc_id)).all() if p]
+    evaluations = db.execute(select(Candidate).where(Candidate.pool_candidate_id == pc_id)).scalars().all()
+    for ev in evaluations:
+        db.delete(ev)
+    for ev in db.execute(select(WorkflowEvent).where(WorkflowEvent.entity_type == "pool_candidate",
+                                                     WorkflowEvent.entity_id == str(pc_id),
+                                                     WorkflowEvent.status == "pending")).scalars():
+        ev.status = "skipped"
+    db.delete(pc)  # identity, documents, versions, profiles, matches, contacts cascade
+    db.add(AuditEvent(actor_role=role.value, action="pool_candidate_deleted", entity_type="pool_candidate",
+                      entity_id=str(pc_id)))
+    db.commit()
+    root = _upload_dir().resolve()
+    for p in files:
+        f = Path(p)
+        try:
+            if f.resolve().is_relative_to(root):
+                f.unlink(missing_ok=True)
+                if f.parent.resolve() != root and not any(f.parent.iterdir()):
+                    f.parent.rmdir()
+        except OSError:
+            pass
+    return {"deleted": pc_id, "evaluations": len(evaluations), "files": len(files)}

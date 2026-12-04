@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ContactPanel } from "@/components/ContactPanel";
 import { MatchTable } from "@/components/MatchTable";
@@ -36,6 +36,10 @@ export default function CandidatePage() {
   const [tab, setTab] = useState<TabKey>("tong-quan");
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const router = useRouter();
+  const [editInfo, setEditInfo] = useState(false);
+  const [info, setInfo] = useState({ full_name: "", email: "", phone: "" });
+  const [infoError, setInfoError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!/^\d+$/.test(id)) return;
@@ -44,6 +48,43 @@ export default function CandidatePage() {
       .catch((e: ApiError) => setError(e.message));
   }, [id, role]);
   useEffect(load, [load]);
+  const startEditInfo = useCallback((d: PoolCandidateDetail) => {
+    setInfo({ full_name: d.full_name ?? "", email: d.email ?? "", phone: d.phone ?? "" });
+    setInfoError(null);
+    setEditInfo(true);
+  }, []);
+  // "Sửa" from the candidates list opens the edit form directly.
+  useEffect(() => {
+    if (!c || editInfo || !new URLSearchParams(window.location.search).has("sua")) return;
+    startEditInfo(c);
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }, [c, editInfo, startEditInfo]);
+
+  const saveInfo = async () => {
+    setBusy("info");
+    setInfoError(null);
+    try {
+      const out = await api<PoolCandidateDetail>(`/api/candidates/${id}`, role, { method: "PATCH", body: JSON.stringify(info) });
+      setC(out);
+      setEditInfo(false);
+    } catch (e) {
+      setInfoError((e as ApiError).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removeCandidate = async () => {
+    setBusy("delete");
+    setError(null);
+    try {
+      await api(`/api/candidates/${id}`, role, { method: "DELETE" });
+      router.push("/candidates");
+    } catch (e) {
+      setError((e as ApiError).message);
+      setBusy(null);
+    }
+  };
   useEffect(() => {
     if (!c) return;
     const working = ["uploaded", "queued", "processing"].includes(c.cv_status ?? "") || c.matches.some((m) => ["evaluation_pending", "evaluating", "queued"].includes(m.status));
@@ -101,6 +142,7 @@ export default function CandidatePage() {
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
       <PageHeader
         back={{ href: "/candidates", label: "Kho ứng viên" }}
         title={c.full_name || c.code}
@@ -113,7 +155,55 @@ export default function CandidatePage() {
           </span>
         }
       />
+        {!editInfo ? (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => startEditInfo(c)}>
+              Sửa thông tin
+            </Button>
+            <ConfirmButton
+              variant="ghost"
+              actionVariant="destructive"
+              confirmTitle={`Xóa ứng viên ${c.full_name || c.code}?`}
+              confirmText="Xóa vĩnh viễn thông tin cá nhân, mọi phiên bản CV và file, hồ sơ chuẩn hóa, kết quả ghép, đánh giá và lịch sử liên hệ của ứng viên này. Không thể hoàn tác. Muốn giữ lại thì dùng “Lưu trữ”."
+              confirmLabel="Xóa vĩnh viễn"
+              loading={busy === "delete"}
+              onConfirm={removeCandidate}
+            >
+              Xóa ứng viên
+            </ConfirmButton>
+          </div>
+        ) : null}
+      </div>
       <ErrorText message={error} />
+
+      {editInfo ? (
+        <Card title="Sửa thông tin ứng viên">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-sm">
+              Họ và tên
+              <input className={inputClass} value={info.full_name} onChange={(e) => setInfo({ ...info, full_name: e.target.value })} />
+            </label>
+            <label className="text-sm">
+              Email
+              <input type="email" className={inputClass} value={info.email} onChange={(e) => setInfo({ ...info, email: e.target.value })} />
+            </label>
+            <label className="text-sm">
+              Số điện thoại
+              <input className={inputClass} value={info.phone} onChange={(e) => setInfo({ ...info, phone: e.target.value })} />
+            </label>
+          </div>
+          <Hint>Thông tin liên lạc chỉ HR thấy, không gửi cho AI. Kỹ năng, kinh nghiệm, học vấn sửa ở tab “Hồ sơ”; muốn cập nhật CV thì tải CV mới ở danh sách ứng viên.</Hint>
+          <ErrorText message={infoError} />
+          <div className="flex gap-2">
+            <Button size="sm" onClick={saveInfo} loading={busy === "info"}>
+              Lưu thay đổi
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setEditInfo(false)}>
+              Hủy
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       {pendingIdentity.map((m) => (
         <div key={m.id} className="space-y-2 rounded-xl border-l-4 border-orange bg-orange/5 p-4">

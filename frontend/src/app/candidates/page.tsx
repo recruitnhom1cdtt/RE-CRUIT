@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { Button, Card, ErrorText, Hint, Loading, PageHeader, fileInputClass, inputClass } from "@/components/ui";
+import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, fileInputClass, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { CANDIDATE_TONE, fmtTime, pill } from "@/lib/format";
 import { useRole } from "@/lib/role";
@@ -66,6 +66,16 @@ function CandidatesPage() {
     return () => clearInterval(t);
   }, [rows, load]);
 
+  const remove = async (id: number) => {
+    setError(null);
+    try {
+      await api(`/api/candidates/${id}`, role, { method: "DELETE" });
+      load();
+    } catch (e) {
+      setError((e as ApiError).message);
+    }
+  };
+
   const upload = async () => {
     setBusy(true);
     setError(null);
@@ -102,12 +112,12 @@ function CandidatesPage() {
       />
       <div>
         <Button onClick={() => setShowUpload((v) => !v)} variant={showUpload ? "secondary" : "primary"}>
-          {showUpload ? "Đóng" : "+ Tải CV vào kho"}
+          {showUpload ? "Đóng" : "+ Thêm ứng viên (tải CV)"}
         </Button>
       </div>
 
       {showUpload ? (
-        <Card title="Tải CV vào kho">
+        <Card title="Thêm ứng viên bằng CV">
           <Hint>PDF hoặc DOCX, tối đa 20 file mỗi lần. Thông tin cá nhân được tách ra trước khi AI đọc. CV của người đã có trong kho (trùng email và số điện thoại) trở thành phiên bản mới, không ghi đè bản cũ.</Hint>
           <input
             type="file"
@@ -192,6 +202,7 @@ function CandidatesPage() {
                   <th className="py-2 pr-3">CV mới nhất</th>
                   <th className="py-2 pr-3 text-right">Vị trí phù hợp</th>
                   <th className="py-2 pr-3">Cập nhật</th>
+                  <th className="py-2 pr-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -212,6 +223,24 @@ function CandidatesPage() {
                     <td className="py-2 pr-3 text-xs">{r.cv_status_label ?? "–"}</td>
                     <td className="py-2 pr-3 text-right">{r.match_count}</td>
                     <td className="py-2 pr-3 text-xs text-muted">{fmtTime(r.updated_at)}</td>
+                    <td className="py-2 pr-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <Link href={`/candidates/${r.id}?sua=1`} className="rounded-md px-2.5 py-1 text-sm font-semibold text-accent hover:bg-background">
+                          Sửa
+                        </Link>
+                        <ConfirmButton
+                          size="sm"
+                          variant="ghost"
+                          actionVariant="destructive"
+                          confirmTitle={`Xóa ứng viên ${r.full_name || r.code}?`}
+                          confirmText="Xóa vĩnh viễn thông tin cá nhân, mọi phiên bản CV và file, hồ sơ chuẩn hóa, kết quả ghép, đánh giá và lịch sử liên hệ của ứng viên này. Không thể hoàn tác."
+                          confirmLabel="Xóa vĩnh viễn"
+                          onConfirm={() => remove(r.id)}
+                        >
+                          Xóa
+                        </ConfirmButton>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

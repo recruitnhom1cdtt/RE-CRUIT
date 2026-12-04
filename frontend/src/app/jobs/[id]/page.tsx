@@ -50,6 +50,13 @@ export default function PositionPage() {
   }, [id, role]);
 
   useEffect(load, [load]);
+  // "Sửa" from the positions list opens the edit form directly.
+  useEffect(() => {
+    if (!job || editing || !new URLSearchParams(window.location.search).has("sua")) return;
+    setForm({ title: job.custom_title ?? job.display_title ?? "", department: job.department ?? "" });
+    setEditing(true);
+    window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }, [job, editing]);
   // While agents work on this position (matching / evaluating), refresh every few seconds.
   useEffect(() => {
     if (!job || job.counts.in_progress === 0) return;
@@ -110,6 +117,7 @@ export default function PositionPage() {
 
   return (
     <VStack gap={5}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
       <PageHeader
         back={{ href: "/jobs", label: "Danh sách vị trí" }}
         title={job.display_title || job.title}
@@ -119,24 +127,37 @@ export default function PositionPage() {
             {job.department ? `${job.department} · ` : ""}JD phiên bản {job.jd_version ?? 1}
             {job.locked_rubric ? ` · rubric v${job.locked_rubric.version} đã khóa` : ""}
             {job.opened_at ? ` · mở từ ${fmtTime(job.opened_at)}` : ""}
-            {role === "hr" && !editing ? (
-              <button
-                type="button"
-                className="ml-2 text-accent hover:underline"
-                onClick={() => {
-                  setForm({ title: job.custom_title ?? "", department: job.department ?? "" });
-                  setEditing(true);
-                }}
-              >
-                Sửa tên / bộ phận
-              </button>
-            ) : null}
           </span>
         }
       />
+        {role === "hr" && !editing ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setForm({ title: job.custom_title ?? job.display_title ?? "", department: job.department ?? "" });
+                setEditing(true);
+              }}
+            >
+              Sửa thông tin
+            </Button>
+            <ConfirmButton
+              variant="ghost"
+              actionVariant="destructive"
+              confirmTitle="Xóa vĩnh viễn vị trí này?"
+              confirmText="Xóa JD, mọi phiên bản tiêu chí, kết quả ghép và đánh giá của vị trí. Ứng viên trong kho vẫn giữ. Không thể hoàn tác. Muốn giữ lịch sử thì dùng “Đóng vị trí”."
+              confirmLabel="Xóa vĩnh viễn"
+              loading={busy === "delete"}
+              onConfirm={() => act("delete", `/api/jobs/${id}`)}
+            >
+              Xóa vị trí
+            </ConfirmButton>
+          </div>
+        ) : null}
+      </div>
 
       {editing ? (
-        <Card title="Thông tin vị trí">
+        <Card title="Sửa thông tin vị trí">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm">
               Tên vị trí
@@ -147,9 +168,10 @@ export default function PositionPage() {
               <input className={inputClass} value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
             </label>
           </div>
+          <Hint>Nội dung JD sửa ở tab “JD”; tiêu chí đánh giá sửa ở tab “Tiêu chí & phê duyệt”.</Hint>
           <div className="flex gap-2">
             <Button size="sm" onClick={savePosition}>
-              Lưu
+              Lưu thay đổi
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
               Hủy
@@ -282,7 +304,7 @@ export default function PositionPage() {
         </div>
       ) : null}
 
-      {role === "hr" && (LIFECYCLE.some((l) => l.from.includes(job.status)) || job.status === "cancelled") ? (
+      {role === "hr" && LIFECYCLE.some((l) => l.from.includes(job.status)) ? (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
           <span className="mr-auto text-xs text-muted">Trạng thái vị trí</span>
           {LIFECYCLE.filter((l) => l.from.includes(job.status)).map((l) => (
@@ -299,19 +321,6 @@ export default function PositionPage() {
               {l.label}
             </ConfirmButton>
           ))}
-          {job.status === "cancelled" ? (
-          <ConfirmButton
-            variant="ghost"
-            actionVariant="destructive"
-            confirmTitle="Xóa vĩnh viễn vị trí này?"
-            confirmText="Xóa JD, mọi phiên bản rubric, mọi lượt đánh giá của vị trí. Không thể hoàn tác. Thông thường nên dùng “Đóng” hoặc “Hủy” để giữ lịch sử."
-            confirmLabel="Xóa vĩnh viễn"
-            loading={busy === "delete"}
-            onConfirm={() => act("delete", `/api/jobs/${id}`)}
-          >
-            Xóa vĩnh viễn
-          </ConfirmButton>
-          ) : null}
         </div>
       ) : null}
     </VStack>

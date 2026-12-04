@@ -56,6 +56,27 @@ def get_candidate(pc_id: int, db: DB, role: ANY):
     return pool.detail(db, pc_id, role)
 
 
+class IdentityEditIn(BaseModel):
+    full_name: str | None = Field(default=None, max_length=200)
+    email: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=50)
+
+
+@router.patch("/api/candidates/{pc_id}")
+def edit_candidate(pc_id: int, body: IdentityEditIn, db: DB, role: HR):
+    """Edit the candidate's contact details (name, email, phone). Only the fields sent are changed."""
+    pool.edit_identity(db, pc_id, body.model_dump(exclude_unset=True), role)
+    return pool.detail(db, pc_id, role)
+
+
+@router.delete("/api/candidates/{pc_id}")
+def delete_candidate(pc_id: int, db: DB, role: HR):
+    """Permanently delete a candidate and all of their CVs, profiles, matches, evaluations and contacts."""
+    from app.services import deletion
+
+    return deletion.delete_pool_candidate(db, pc_id, role)
+
+
 class StatusIn(BaseModel):
     action: str  # restrict | archive | reactivate
     reason: str | None = Field(default=None, max_length=1000)

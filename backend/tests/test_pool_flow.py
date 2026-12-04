@@ -329,3 +329,38 @@ def test_hr_corrects_profile_with_history_and_conflicts_are_flagged(env):
                           {"skills": ["sql"], "experience": []})
     assert c == {"skills": ["Excel"], "experience": ["BA · ABC"]}
     assert profile_conflicts({"skills": ["SQL"]}, {"skills": ["SQL", "Excel"]}) is None
+
+
+def test_hr_edits_contact_details_and_deletes_a_candidate(env):
+    client, llm, factory, tmp = env
+    job_id = _open_job(client)
+    llm.responses["RouteDecision"] = [_route(job_id)]
+    pc = _upload(client, [_cv(tmp, "Lê Văn Xóa", "xoa.le@example.com", "0933 111 222")])[0]["pool_candidate_id"]
+    detail = client.get(f"/api/candidates/{pc}", headers=HR).json()
+    ev_id = detail["matches"][0]["evaluation"]["id"]
+    client.post(f"/api/candidates/{pc}/contacts", headers=HR, json={"status": "contacted", "job_id": job_id})
+
+    # Edit: only the fields sent change; bad email refused; Hiring Manager cannot edit.
+    r = client.patch(f"/api/candidates/{pc}", headers=HR, json={"phone": "0999 000 111"})
+    assert r.status_code == 200 and r.json()["phone"] == "0999 000 111" and r.json()["email"] == "xoa.le@example.com"
+    assert client.patch(f"/api/candidates/{pc}", headers=HR, json={"email": "khong-hop-le"}).status_code == 400
+    assert client.patch(f"/api/candidates/{pc}", headers=HM, json={"full_name": "X"}).status_code == 403
+
+    # Delete: HR only; removes the person, CV files, evaluations and contacts.
+    with factory() as db:
+        from app.db.models import CandidateDocumentRecord, CandidateDocumentVersion
+        paths = [v.file_path for v in db.execute(
+            select(CandidateDocumentVersion).join(CandidateDocumentRecord)
+            .where(CandidateDocumentRecord.pool_candidate_id == pc)).scalars()]
+    assert paths and all(__import__("os").path.exists(p) for p in paths)
+    assert client.delete(f"/api/candidates/{pc}", headers=HM).status_code == 403
+    out = client.delete(f"/api/candidates/{pc}", headers=HR)
+    assert out.status_code == 200 and out.json()["evaluations"] >= 1
+    assert client.get(f"/api/candidates/{pc}", headers=HR).status_code == 404
+    assert not any(__import__("os").path.exists(p) for p in paths)
+    with factory() as db:
+        assert db.get(Candidate, ev_id) is None
+        left = db.execute(text("SELECT count(*) FROM candidate_contacts WHERE pool_candidate_id = :p"), {"p": pc}).scalar()
+        assert left == 0
+    assert all(m["pool_candidate_id"] != pc for m in client.get(f"/api/jobs/{job_id}/matches", headers=HR).json())
+    assert client.delete(f"/api/candidates/{pc}", headers=HR).status_code == 404
