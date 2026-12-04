@@ -84,7 +84,7 @@ export function nextStep(p: Position): NextStep {
   return {
     who: null,
     title: "Vị trí đang mở",
-    text: "Agent tự đối sánh mỗi khi có CV mới được đồng ý xử lý dữ liệu. Tải CV vào Kho ứng viên để có thêm ứng viên.",
+    text: "Agent tự đối sánh mỗi khi có CV mới. Tải CV vào Kho ứng viên để có thêm ứng viên.",
     href: "/candidates",
     cta: "Mở Kho ứng viên",
   };

@@ -95,6 +95,11 @@ export function MatchTable({ matches, showJob = true, showCandidate = true, onCh
                   </td>
                   <td className="max-w-sm py-2 pr-3">
                     {m.fit_label ? <b className={m.fit === "good" ? "text-emerald-700" : m.fit === "partial" ? "text-orange" : "text-muted"}>{m.fit_label}</b> : null}
+                    {m.similarity !== null && m.similarity !== undefined ? (
+                      <span className="ml-2 text-xs text-muted" title="Chỉ dùng để tìm và xếp thứ tự ứng viên; không phải xác suất trúng tuyển, không phải điểm đánh giá.">
+                        độ tương đồng {m.similarity.toFixed(2)}
+                      </span>
+                    ) : null}
                     {m.reason ? <p className="text-muted">{open === m.id ? m.reason : m.reason.slice(0, 140) + (m.reason.length > 140 ? "…" : "")}</p> : null}
                     {m.quotes.length ? (
                       <button type="button" className="text-xs text-accent hover:underline" onClick={() => setOpen(open === m.id ? null : m.id)}>

@@ -1,9 +1,11 @@
-"""Candidate Pool (process B): CV upload, data-processing permissions, identity resolution, CV versions and
-normalized profiles (Candidate Intelligence Agent).
+"""Candidate Pool (process B): CV upload, identity resolution, CV versions and normalized profiles
+(Candidate Intelligence Agent), plus restricting / archiving a candidate.
 
-Rules kept here: an upload is not consent (BR05); Pending/Declined/Expired/Revoked CVs are never matched
-(BR04, BR06); a name alone never merges two people (BR09); a new CV is a new version (BR10); the profile keeps
-its source version and time (BR11). Only redacted text ever reaches the LLM.
+RE:CRUIT is an internal recruiting tool: HR uploads CVs received in a valid recruiting process and the system
+processes them under company data policy; there is no per-CV permission workflow. Rules kept here: a name
+alone never merges two people (BR09); a new CV is a new version (BR10); the profile keeps its source version
+and time (BR11); a restricted or archived candidate is never matched, evaluated or contacted. Only redacted
+text ever reaches the LLM.
 """
 
 import hashlib
@@ -14,7 +16,7 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import Text, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.agents.nodes.cv_parsing import process_cv, structure_cv
@@ -28,11 +30,9 @@ from app.db.models import (
     CandidateDocumentVersion,
     CandidateIdentityMatch,
     CandidateJobMatch,
-    CandidatePermission,
     CandidateProfileVersion,
     CandidateScoreRecord,
     HRFeedback,
-    Job,
     PoolCandidate,
     PoolIdentity,
 )
@@ -43,14 +43,10 @@ from app.services.agent_log import log_action
 from app.services.normalization import normalize_for_match
 
 MAX_FILES = 20
-PERMISSION_STATUSES = ("pending", "granted", "declined", "expired", "revoked")
-SCOPES = ("current_openings", "talent_pool")
-PERMISSION_VI = {"pending": "Chờ xác nhận", "granted": "Đã đồng ý", "declined": "Từ chối", "expired": "Hết hạn",
-                 "revoked": "Đã rút lại"}
-SCOPE_VI = {"current_openings": "Các vị trí đang mở", "talent_pool": "Cả vị trí trong tương lai (Talent Pool)"}
 CANDIDATE_STATUS_VI = {"incomplete": "Chưa đủ dữ liệu", "active": "Hoạt động", "needs_review": "Cần HR xác minh",
                        "restricted": "Hạn chế xử lý", "archived": "Lưu trữ"}
-VERSION_STATUS_VI = {"uploaded": "Đã tải lên", "pending_permission": "Chờ xác nhận quyền", "queued": "Chờ xử lý",
+INACTIVE = ("restricted", "archived")  # never matched, evaluated or contacted
+VERSION_STATUS_VI = {"uploaded": "Đã tải lên", "queued": "Chờ xử lý",
                      "processing": "Đang xử lý", "completed": "Hoàn tất", "needs_review": "Cần HR xem",
                      "failed": "Không đọc được", "restricted": "Hạn chế", "deleted": "Đã xóa"}
 
@@ -63,73 +59,52 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-# ---------------------------------------------------------------- permissions
-def current_permission(db: Session, pc_id: int) -> CandidatePermission | None:
-    return db.execute(select(CandidatePermission).where(CandidatePermission.pool_candidate_id == pc_id)
-                      .order_by(CandidatePermission.id.desc()).limit(1)).scalar_one_or_none()
+def is_inactive(pc: PoolCandidate | None) -> bool:
+    return pc is None or pc.status in INACTIVE
 
 
-def permission_state(perm: CandidatePermission | None) -> str:
-    if perm is None:
-        return "pending"
-    if perm.status == "granted" and perm.expires_at and perm.expires_at < _now():
-        return "expired"
-    return perm.status
+def ensure_active(pc: PoolCandidate, what: str) -> None:
+    if pc.status in INACTIVE:
+        raise AppError("candidate_restricted", f"Hồ sơ đang {CANDIDATE_STATUS_VI[pc.status].lower()}; không {what}.", 409)
 
 
-def can_match(perm: CandidatePermission | None, job: Job) -> bool:
-    """Matching is allowed only inside the recorded purpose: `talent_pool` covers any open position;
-    `current_openings` covers positions that were already open when the permission was given."""
-    if permission_state(perm) != "granted":
-        return False
-    if perm.scope == "talent_pool":
-        return True
-    opened = job.opened_at or job.created_at
-    return perm.scope == "current_openings" and perm.granted_at is not None and opened <= perm.granted_at
+STATUS_ACTIONS = {"restrict": "restricted", "archive": "archived", "reactivate": None}
 
 
-def record_permission(db: Session, pc_id: int, status: str, role: Role, scope: str | None = None,
-                      method: str | None = None, evidence: str | None = None,
-                      expires_at: datetime | None = None, emit: bool = True) -> CandidatePermission:
+def change_status(db: Session, pc_id: int, action: str, reason: str | None, role: Role) -> PoolCandidate:
+    """Restrict (valid request or company policy), archive, or make active again. Restricting / archiving
+    stops matches still waiting; results already produced are kept for audit."""
     pc = get_candidate(db, pc_id)
-    if status not in PERMISSION_STATUSES:
-        raise AppError("invalid_permission", "Trạng thái quyền không hợp lệ.", 400)
-    if status == "granted":
-        if scope not in SCOPES:
-            raise AppError("scope_required", "Cần chọn phạm vi mục đích được đồng ý.", 400)
-        if not (method or "").strip():
-            raise AppError("method_required", "Cần ghi phương thức ứng viên đồng ý (email, biểu mẫu...).", 400)
-    before = permission_state(current_permission(db, pc_id))
-    perm = CandidatePermission(pool_candidate_id=pc_id, status=status, scope=scope if status == "granted" else None,
-                               method=(method or "").strip()[:100] or None, evidence=(evidence or "").strip() or None,
-                               granted_at=_now() if status == "granted" else None, expires_at=expires_at,
-                               recorded_by=role.value)
-    db.add(perm)
-    db.flush()
-    log_action(db, role.value, "permission_recorded", None, "pool_candidate", str(pc_id),
-               f"{code(pc_id)}: quyền xử lý dữ liệu → {PERMISSION_VI[status]}"
-               + (f" ({SCOPE_VI[scope]})" if status == "granted" else ""))
-    if status in ("declined", "revoked", "expired"):
-        pc.status = "restricted"
-    elif pc.status == "restricted":
-        pc.status = "active" if pc.profile else "incomplete"
-    if not emit:
-        db.commit()
-        return perm
-    if status == "granted":
-        orchestrator.emit(db, "permission_granted", "pool_candidate", pc_id, {"permission_id": perm.id},
-                          key=f"permission_granted:{perm.id}")
-    elif before == "granted" and status != "granted":
-        orchestrator.emit(db, "permission_revoked", "pool_candidate", pc_id, {"status": status},
-                          key=f"permission_revoked:{perm.id}")
+    if action not in STATUS_ACTIONS:
+        raise AppError("invalid_action", "Thao tác không hợp lệ.", 400)
+    reason = (reason or "").strip()
+    if action != "reactivate" and len(reason) < 3:
+        raise AppError("reason_required", "Hãy ghi lý do hạn chế hoặc lưu trữ hồ sơ.", 400)
+    before = pc.status
+    if action == "reactivate":
+        if pc.status not in INACTIVE:
+            raise AppError("not_inactive", "Hồ sơ đang hoạt động.", 409)
+        pending = db.execute(select(func.count()).select_from(CandidateIdentityMatch).where(
+            CandidateIdentityMatch.new_candidate_id == pc_id, CandidateIdentityMatch.status == "pending")).scalar()
+        pc.status = "needs_review" if pending else ("active" if pc.profile else "incomplete")
+        pc.restricted_at, pc.restricted_reason = None, None
     else:
-        db.commit()
-    return perm
+        pc.status = STATUS_ACTIONS[action]
+        pc.restricted_at, pc.restricted_reason = _now(), reason[:1000]
+        n = 0
+        for m in db.execute(select(CandidateJobMatch).where(CandidateJobMatch.pool_candidate_id == pc_id)).scalars():
+            if m.status not in ("evaluated", "not_matched", "stale"):
+                m.status, m.error = "stale", f"Hồ sơ bị {CANDIDATE_STATUS_VI[pc.status].lower()}."
+                n += 1
+    log_action(db, role.value, f"candidate_{action}", None, "pool_candidate", str(pc_id),
+               f"{code(pc_id)}: {CANDIDATE_STATUS_VI.get(before, before)} → {CANDIDATE_STATUS_VI[pc.status]}"
+               + (f". Lý do: {reason[:300]}" if reason else ""))
+    orchestrator.emit(db, "candidate_status_changed", "pool_candidate", pc_id, {"from": before, "to": pc.status})
+    return pc
 
 
 # ---------------------------------------------------------------- upload
-def upload(db: Session, files: list[tuple[str, bytes]], role: Role, source: str | None,
-           permission: dict | None) -> list[dict]:
+def upload(db: Session, files: list[tuple[str, bytes]], role: Role, source: str | None) -> list[dict]:
     """Stores each file as a new CV version of a provisional candidate and emits `cv_uploaded`; the
     Candidate Intelligence Agent then reads it and resolves who it belongs to."""
     settings = get_settings()
@@ -169,15 +144,10 @@ def upload(db: Session, files: list[tuple[str, bytes]], role: Role, source: str 
         db.add(doc)
         db.flush()
         ver = CandidateDocumentVersion(document_id=doc.id, version=1, file_path=str(path), file_sha256=sha,
-                                       file_type=ext, original_filename=name[:300], status="uploaded")
+                                       file_type=ext, original_filename=name[:300], status="uploaded",
+                                       uploaded_by=role.value)
         db.add(ver)
         db.flush()
-        if permission and permission.get("status") == "granted":
-            record_permission(db, pc.id, "granted", role, permission.get("scope"), permission.get("method"),
-                              permission.get("evidence"), emit=False)
-        else:
-            db.add(CandidatePermission(pool_candidate_id=pc.id, status="pending", recorded_by=role.value,
-                                       evidence="Chưa ghi nhận quyền khi tải CV."))
         log_action(db, role.value, "cv_uploaded", None, "cv_version", str(ver.id),
                    f"Tải CV vào kho ứng viên ({code(pc.id)})")
         orchestrator.emit(db, "cv_uploaded", "cv_version", ver.id, {"pool_candidate_id": pc.id},
@@ -253,12 +223,6 @@ def _move_document(db: Session, src_pc: PoolCandidate, dst_pc_id: int) -> None:
             v.document_id, v.version = dst_doc.id, last
         db.flush()
         db.delete(doc)
-    # A permission recorded at upload is about this person: keep it on the existing candidate.
-    perm = current_permission(db, src_pc.id)
-    if perm is not None and perm.status == "granted":
-        db.add(CandidatePermission(pool_candidate_id=dst_pc_id, status=perm.status, scope=perm.scope, method=perm.method,
-                                   evidence=perm.evidence, granted_at=perm.granted_at, expires_at=perm.expires_at,
-                                   recorded_by=perm.recorded_by))
     for model in (Candidate, CandidateContact, CandidateJobMatch, CandidateProfileVersion):
         for row in db.execute(select(model).where(model.pool_candidate_id == src_pc.id)).scalars():
             row.pool_candidate_id = dst_pc_id
@@ -331,13 +295,13 @@ def on_cv_uploaded(db: Session, ev, c: orchestrator.Ctx) -> dict:
 
 
 def _after_identity(db: Session, pc_id: int, c) -> dict:
-    perm = current_permission(db, pc_id)
+    pc = db.get(PoolCandidate, pc_id)
     ver = latest_version(db, pc_id)
-    if permission_state(perm) != "granted":
-        if ver is not None:
-            ver.status = "pending_permission"
+    if is_inactive(pc):
+        if ver is not None and ver.status != "failed":
+            ver.status = "restricted"
         db.commit()
-        return {"status": "pending_permission", "pool_candidate_id": pc_id}
+        return {"status": "restricted", "pool_candidate_id": pc_id}
     if ver is not None:
         ver.status = "queued"
     db.commit()
@@ -345,7 +309,7 @@ def _after_identity(db: Session, pc_id: int, c) -> dict:
 
 
 def analyze(db: Session, pc_id: int, c, event_id: int | None = None) -> dict:
-    """Candidate Intelligence, step 2 (permission granted): normalize the latest CV with the LLM (redacted text),
+    """Candidate Intelligence, step 2: normalize the latest CV with the LLM (redacted text),
     store a profile version with its source, embed it, then hand over to matching."""
     ver = latest_version(db, pc_id)
     if ver is None:
@@ -450,11 +414,18 @@ def _clean_profile(data: dict) -> dict:
                     out.append(row)
         return out
 
-    return {"summary": str(data.get("summary") or "").strip()[:3000],
-            "skills": strs(data.get("skills")),
-            "experience": items(data.get("experience"), ("title", "organization", "period")),
-            "education": items(data.get("education"), ("degree", "institution", "period")),
-            "projects": items(data.get("projects"), ("name",))}
+    # Only the fields HR actually sent are taken: a field left out keeps its previous value, a field sent
+    # empty is cleared on purpose.
+    out: dict = {}
+    if "summary" in data:
+        out["summary"] = str(data.get("summary") or "").strip()[:3000]
+    if "skills" in data:
+        out["skills"] = strs(data.get("skills"))
+    for key, keys in (("experience", ("title", "organization", "period")), ("education", ("degree", "institution", "period")),
+                      ("projects", ("name",))):
+        if key in data:
+            out[key] = items(data.get(key), keys)
+    return out
 
 
 def edit_profile(db: Session, pc_id: int, structured: dict, note: str, role: Role) -> CandidateProfileVersion:
@@ -467,7 +438,8 @@ def edit_profile(db: Session, pc_id: int, structured: dict, note: str, role: Rol
     if not (note or "").strip():
         raise AppError("note_required", "Hãy ghi lý do sửa để lưu lịch sử.", 400)
     data = _clean_profile(structured)
-    # Fields HR did not send (other keys the AI extracted) are kept from the previous version.
+    if not data:
+        raise AppError("no_change", "Không có trường nào được gửi để sửa.", 400)
     merged = {**(prev.structured or {}), **data}
     if merged == (prev.structured or {}):
         raise AppError("no_change", "Không có thay đổi nào so với phiên bản hiện tại.", 400)
@@ -503,8 +475,9 @@ def review_conflicts(db: Session, pc_id: int, role: Role) -> None:
     db.commit()
 
 
-@orchestrator.handler("permission_granted")
-def on_permission_granted(db: Session, ev, c) -> dict:
+@orchestrator.handler("cv_processing_requested")
+def on_processing_requested(db: Session, ev, c) -> dict:
+    """Continue a CV that waits (after HR verified a possible duplicate, or HR pressed "process")."""
     pc_id = int(ev.entity_id)
     pc = db.get(PoolCandidate, pc_id)
     if pc is None:
@@ -512,30 +485,17 @@ def on_permission_granted(db: Session, ev, c) -> dict:
     if pc.status == "needs_review":
         return {"status": "waiting_identity_review"}
     ver = latest_version(db, pc_id)
-    if ver is not None and ver.status in ("uploaded",):
-        return {"status": "waiting_parse"}  # cv_uploaded will continue once the file is read
-    if ver is not None and ver.status in ("pending_permission", "queued"):
-        ver.status = "queued"
-        db.commit()
-    return analyze(db, pc_id, c, ev.id)
+    if ver is not None and ver.status == "uploaded":
+        return {"status": "waiting_parse"}  # cv_uploaded continues once the file is read
+    return _after_identity(db, pc_id, c)
 
 
-@orchestrator.handler("permission_revoked")
-def on_permission_revoked(db: Session, ev, c) -> dict:
-    """Stop using the CV: open matches are stopped, nothing new is matched (BR06, BR23)."""
-    pc_id = int(ev.entity_id)
-    n = 0
-    for m in db.execute(select(CandidateJobMatch).where(CandidateJobMatch.pool_candidate_id == pc_id)).scalars():
-        if m.status not in ("evaluated", "not_matched", "stale"):
-            m.status, m.error = "stale", "Quyền xử lý dữ liệu không còn hiệu lực."
-            n += 1
-    for v in db.execute(select(CandidateDocumentVersion)
-                        .join(CandidateDocumentRecord, CandidateDocumentRecord.id == CandidateDocumentVersion.document_id)
-                        .where(CandidateDocumentRecord.pool_candidate_id == pc_id,
-                               CandidateDocumentVersion.status.in_(("queued", "pending_permission", "completed")))).scalars():
-        v.status = "restricted"
-    db.commit()
-    return {"stopped_matches": n}
+def request_processing(db: Session, pc_id: int, role: Role) -> None:
+    pc = get_candidate(db, pc_id)
+    ensure_active(pc, "xử lý CV")
+    log_action(db, role.value, "cv_processing_requested", None, "pool_candidate", str(pc_id),
+               f"HR yêu cầu xử lý CV của {code(pc_id)}")
+    orchestrator.emit(db, "cv_processing_requested", "pool_candidate", pc_id, {"role": role.value})
 
 
 def resolve_identity_match(db: Session, match_id: int, same_person: bool, role: Role) -> CandidateIdentityMatch:
@@ -563,13 +523,8 @@ def resolve_identity_match(db: Session, match_id: int, same_person: bool, role: 
     if ver is not None and ver.status == "needs_review":
         ver.status = "uploaded"
     db.commit()
-    if permission_state(current_permission(db, pc_id)) == "granted":
-        orchestrator.emit(db, "permission_granted", "pool_candidate", pc_id, {"after": "identity_review"},
-                          key=f"permission_granted:identity:{im.id}")
-    else:
-        if ver is not None:
-            ver.status = "pending_permission"
-        db.commit()
+    orchestrator.emit(db, "cv_processing_requested", "pool_candidate", pc_id, {"after": "identity_review"},
+                      key=f"cv_processing_requested:identity:{im.id}")
     return im
 
 
@@ -590,7 +545,6 @@ def _contact_status(db: Session, pc_id: int, job_id: int | None = None) -> dict 
 
 
 def summary(db: Session, pc: PoolCandidate, ident: PoolIdentity | None, role: Role) -> dict:
-    perm = current_permission(db, pc.id)
     ver = latest_version(db, pc.id)
     skills = ((pc.profile or {}).get("structured") or {}).get("skills", [])
     n_matches = db.execute(select(func.count()).select_from(CandidateJobMatch).where(
@@ -600,43 +554,46 @@ def summary(db: Session, pc: PoolCandidate, ident: PoolIdentity | None, role: Ro
         "full_name": ident.full_name if ident else None,
         "email": ident.email if ident and role == Role.hr else None,
         "phone": ident.phone if ident and role == Role.hr else None,
-        "permission": permission_state(perm), "permission_label": PERMISSION_VI[permission_state(perm)],
-        "permission_scope": perm.scope if perm and permission_state(perm) == "granted" else None,
+        "restricted_at": pc.restricted_at, "restricted_reason": pc.restricted_reason,
         "cv_status": ver.status if ver else None, "cv_status_label": VERSION_STATUS_VI.get(ver.status, ver.status) if ver else None,
         "skills": skills[:8], "match_count": n_matches, "contact": _contact_status(db, pc.id),
         "created_at": pc.created_at, "updated_at": pc.updated_at,
     }
 
 
-def _matches_text(values, needle: str) -> bool:
-    return needle in normalize_for_match(" ".join(values))
+def _json_like(path: list[str], needle: str):
+    col = PoolCandidate.profile["structured"]
+    for k in path:
+        col = col[k]
+    return func.lower(cast(col, Text)).like(f"%{needle.lower()}%")
 
 
-def list_candidates(db: Session, role: Role, status: str | None = None, permission: str | None = None,
-                    q: str | None = None, skill: str | None = None, experience: str | None = None,
-                    education: str | None = None) -> list[dict]:
-    rows = db.execute(select(PoolCandidate, PoolIdentity).outerjoin(PoolIdentity, PoolIdentity.pool_candidate_id == PoolCandidate.id)
-                      .order_by(PoolCandidate.id.desc())).all()
-    out = []
-    needle = normalize_for_match(q or "").strip()
-    filters = {k: normalize_for_match(v or "").strip() for k, v in
-               (("skills", skill), ("experience", experience), ("education", education))}
-    for pc, ident in rows:
-        structured = (pc.profile or {}).get("structured") or {}
-        if any(f and not _matches_text([_item_label(i) for i in structured.get(k) or []], f) for k, f in filters.items()):
-            continue
-        s = summary(db, pc, ident, role)
-        if status and s["status"] != status:
-            continue
-        if permission and s["permission"] != permission:
-            continue
-        if needle:
-            hay = normalize_for_match(" ".join([s["code"], s["full_name"] or "", " ".join(s["skills"]),
-                                               " ".join(((pc.profile or {}).get("structured") or {}).get("skills", []))]))
-            if needle not in hay:
-                continue
-        out.append(s)
-    return out
+def list_candidates(db: Session, role: Role, status: str | None = None, q: str | None = None,
+                    skill: str | None = None, experience: str | None = None, education: str | None = None,
+                    page: int = 1, page_size: int = 20, cv_status: str | None = None) -> tuple[list[dict], int]:
+    """Filter, count and page in PostgreSQL; only the page's rows are serialized."""
+    stmt = select(PoolCandidate, PoolIdentity).outerjoin(PoolIdentity, PoolIdentity.pool_candidate_id == PoolCandidate.id)
+    if status:
+        stmt = stmt.where(PoolCandidate.status == status)
+    if cv_status:
+        stmt = stmt.where(select(CandidateDocumentVersion.id)
+                          .join(CandidateDocumentRecord, CandidateDocumentRecord.id == CandidateDocumentVersion.document_id)
+                          .where(CandidateDocumentRecord.pool_candidate_id == PoolCandidate.id,
+                                 CandidateDocumentVersion.status == cv_status).exists())
+    if (q or "").strip():
+        needle = q.strip().lower()
+        m = re.fullmatch(r"(?:uv-?)?0*(\d+)", needle)
+        conds = [func.lower(PoolIdentity.full_name).like(f"%{needle}%"), _json_like(["skills"], needle)]
+        if m:
+            conds.append(PoolCandidate.id == int(m.group(1)))
+        stmt = stmt.where(or_(*conds))
+    for path, val in ((["skills"], skill), (["experience"], experience), (["education"], education)):
+        if (val or "").strip():
+            stmt = stmt.where(_json_like(path, val.strip()))
+    total = db.execute(select(func.count()).select_from(stmt.subquery())).scalar() or 0
+    rows = db.execute(stmt.order_by(PoolCandidate.updated_at.desc(), PoolCandidate.id.desc())
+                      .offset((page - 1) * page_size).limit(page_size)).all()
+    return [summary(db, pc, ident, role) for pc, ident in rows], total
 
 
 def detail(db: Session, pc_id: int, role: Role) -> dict:
@@ -649,7 +606,7 @@ def detail(db: Session, pc_id: int, role: Role) -> dict:
                           .order_by(CandidateDocumentVersion.created_at.desc(), CandidateDocumentVersion.id.desc())).all()
     out["cv_versions"] = [{"id": v.id, "version": v.version, "status": v.status, "status_label": VERSION_STATUS_VI.get(v.status, v.status),
                            "original_filename": v.original_filename if role == Role.hr else None, "source": d.source,
-                           "file_type": v.file_type, "injection_suspected": v.injection_suspected,
+                           "file_type": v.file_type, "uploaded_by": v.uploaded_by, "injection_suspected": v.injection_suspected,
                            "parse_warnings": v.parse_warnings, "error": v.error, "created_at": v.created_at}
                           for v, d in versions]
     profiles = db.execute(select(CandidateProfileVersion).where(CandidateProfileVersion.pool_candidate_id == pc_id)
@@ -658,12 +615,11 @@ def detail(db: Session, pc_id: int, role: Role) -> dict:
                                 "structured": p.structured, "created_by": p.created_by, "note": p.note,
                                 "conflicts": p.conflicts, "created_at": p.created_at}
                                for p in profiles]
-    perms = db.execute(select(CandidatePermission).where(CandidatePermission.pool_candidate_id == pc_id)
-                       .order_by(CandidatePermission.id.desc())).scalars().all()
-    out["permissions"] = [{"id": p.id, "status": p.status, "status_label": PERMISSION_VI.get(p.status, p.status),
-                           "scope": p.scope, "scope_label": SCOPE_VI.get(p.scope) if p.scope else None, "method": p.method,
-                           "evidence": p.evidence, "granted_at": p.granted_at, "expires_at": p.expires_at,
-                           "recorded_by": p.recorded_by, "created_at": p.created_at} for p in perms]
+    from app.db.models import AgentAction
+    from app.services.agent_log import serialize as serialize_action
+    out["history"] = [serialize_action(a) for a in db.execute(
+        select(AgentAction).where(AgentAction.entity_type == "pool_candidate", AgentAction.entity_id == str(pc_id))
+        .order_by(AgentAction.id.desc()).limit(100)).scalars()]
     ims = db.execute(select(CandidateIdentityMatch).where(
         ((CandidateIdentityMatch.new_candidate_id == pc_id) | (CandidateIdentityMatch.existing_candidate_id == pc_id)))
         .order_by(CandidateIdentityMatch.id.desc())).scalars().all()
@@ -698,11 +654,7 @@ def pending_identity_matches(db: Session, role: Role) -> list[dict]:
 
 
 def pool_stats(db: Session) -> dict:
-    by_status: dict[str, int] = {}
-    by_permission: dict[str, int] = {}
-    for pc in db.execute(select(PoolCandidate)).scalars():
-        by_status[pc.status] = by_status.get(pc.status, 0) + 1
-        st = permission_state(current_permission(db, pc.id))
-        by_permission[st] = by_permission.get(st, 0) + 1
+    by_status = dict(db.execute(select(PoolCandidate.status, func.count()).group_by(PoolCandidate.status)).all())
+    cv = dict(db.execute(select(CandidateDocumentVersion.status, func.count()).group_by(CandidateDocumentVersion.status)).all())
     scored = db.execute(select(func.count()).select_from(CandidateScoreRecord)).scalar() or 0
-    return {"by_status": by_status, "by_permission": by_permission, "total": sum(by_status.values()), "evaluations": scored}
+    return {"by_status": by_status, "cv_by_status": cv, "total": sum(by_status.values()), "evaluations": scored}

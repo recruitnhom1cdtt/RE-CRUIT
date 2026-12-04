@@ -1,10 +1,11 @@
 """Candidate Matching Agent + Evidence Evaluation Agent (processes C, D, F).
 
-Matching: one candidate against many open positions (a match is not an application, BR08), only inside the
-recorded data-processing permission (BR04). Evaluation: the existing evidence workflow on the approved rubric;
-each result references the CV version and the rubric version (BR12) and a superseded result is marked stale,
-never overwritten (BR13). Rediscovery: when a position opens, earlier candidates who agreed to be kept for
-future positions are re-matched (BR16). Nothing here decides on a candidate.
+Matching: one candidate against many open positions with a locked rubric (a match is not an application,
+BR08); restricted or archived candidates are never matched. Similarity only retrieves and orders candidates;
+it is not a hiring probability. Evaluation: the existing evidence workflow on the approved rubric, on exactly
+the CV version stored on the match; each result references the CV version and the rubric version (BR12) and a
+superseded result is marked stale, never overwritten (BR13). Rediscovery: when a position opens, active
+candidates of the pool are re-matched (BR16). Nothing here decides on a candidate.
 """
 
 from datetime import datetime, timezone
@@ -37,8 +38,8 @@ MATCH_STATUS_VI = {
     "needs_hr_review": "Cần HR xem", "error": "Lỗi", "stale": "Cần đánh giá lại",
 }
 FIT_VI = {"good": "Phù hợp", "partial": "Phù hợp một phần", "none": "Không phù hợp"}
-ORIGIN_VI = {"intake": "Khi nhận CV", "rediscovery": "Tìm lại khi mở vị trí", "manual": "HR yêu cầu",
-             "legacy": "Hệ thống cũ"}
+ORIGIN_VI = {"intake": "CV mới tải lên", "rediscovery": "Vị trí mới mở (tìm lại trong kho)",
+             "manual": "HR yêu cầu matching lại", "legacy": "Hệ thống cũ"}
 
 
 def _now() -> datetime:
@@ -55,9 +56,20 @@ def _locked_rubric(db: Session, job_id: int) -> Rubric | None:
 
 
 def allowed_jobs(db: Session, pc_id: int) -> list[int]:
-    perm = pool.current_permission(db, pc_id)
+    """Open positions with an approved, locked rubric; none for a restricted or archived candidate."""
+    if pool.is_inactive(db.get(PoolCandidate, pc_id)):
+        return []
     jobs = db.execute(select(Job).where(Job.status == "open", Job.archived.is_(False))).scalars().all()
-    return [j.id for j in jobs if pool.can_match(perm, j)]
+    return [j.id for j in jobs if _locked_rubric(db, j.id) is not None]
+
+
+def _profile_for_version(db: Session, pc_id: int, ver_id: int) -> dict | None:
+    """The latest normalized profile built from this CV version (HR corrections included)."""
+    from app.db.models import CandidateProfileVersion
+    p = db.execute(select(CandidateProfileVersion).where(CandidateProfileVersion.pool_candidate_id == pc_id,
+                                                         CandidateProfileVersion.source_version_id == ver_id)
+                   .order_by(CandidateProfileVersion.version.desc()).limit(1)).scalar_one_or_none()
+    return p.structured if p is not None and p.structured else None
 
 
 def _upsert(db: Session, pc_id: int, job_id: int, origin: str) -> CandidateJobMatch:
@@ -87,7 +99,7 @@ def match_candidate(db: Session, pc_id: int, c, event_id: int | None, origin: st
         allowed = [j for j in allowed if j in only_job_ids]
     if not allowed:
         log_action(db, "candidate_matching", "matching_skipped", None, "pool_candidate", str(pc_id),
-                   f"{pool.code(pc_id)}: không có vị trí đang mở nằm trong phạm vi quyền xử lý dữ liệu.")
+                   f"{pool.code(pc_id)}: không có vị trí đang mở có rubric đã khóa (hoặc hồ sơ bị hạn chế).")
         db.commit()
         return {"status": "no_allowed_jobs"}
     with orchestrator.agent_run(db, "candidate_matching", event_id, f"pool_candidate:{pc_id}") as run:
@@ -135,12 +147,13 @@ def evaluate_matches(db: Session, match_ids: list[int], c, event_id: int | None 
         if m is None:
             continue
         rubric = _locked_rubric(db, m.job_id)
-        ver = pool.latest_version(db, m.pool_candidate_id)
-        if rubric is None or ver is None:
-            m.status, m.error = "error", "Thiếu rubric đã khóa hoặc CV."
+        # Exactly the CV version the match was made on, never "whatever is latest now".
+        ver = db.get(CandidateDocumentVersion, m.cv_version_id) if m.cv_version_id else None
+        if rubric is None or ver is None or ver.status != "completed":
+            m.status, m.error = "error", "Thiếu rubric đã khóa hoặc phiên bản CV đã đối sánh."
             continue
-        if pool.permission_state(pool.current_permission(db, m.pool_candidate_id)) != "granted":
-            m.status, m.error = "stale", "Quyền xử lý dữ liệu không còn hiệu lực."
+        if pool.is_inactive(db.get(PoolCandidate, m.pool_candidate_id)):
+            m.status, m.error = "stale", "Hồ sơ bị hạn chế hoặc đã lưu trữ."
             continue
         if not Path(ver.file_path).exists():
             m.status, m.error = "error", "Máy chủ không còn file CV của phiên bản này; hãy tải lại CV."
@@ -154,12 +167,11 @@ def evaluate_matches(db: Session, match_ids: list[int], c, event_id: int | None 
             inputs = []
             for m in ms:
                 ver = db.get(CandidateDocumentVersion, m.cv_version_id)
-                pc = db.get(PoolCandidate, m.pool_candidate_id)
                 inputs.append({"file_path": ver.file_path, "file_type": ver.file_type,
                                "original_filename": ver.original_filename,
                                "link": {"pool_candidate_id": m.pool_candidate_id, "cv_version_id": ver.id, "match_id": m.id},
                                "skip_structure": True,
-                               "structured": ((pc.profile or {}).get("structured") or None)})
+                               "structured": _profile_for_version(db, m.pool_candidate_id, ver.id)})
             run = runs.create_pool_run(db, rubric_id, inputs)
             for m in ms:
                 m.status, m.run_id = "evaluating", run.id
@@ -242,8 +254,8 @@ def _job_vector(db: Session, job_id: int, embedder) -> tuple[dict | None, list[f
 
 @orchestrator.handler("job_approved")
 def on_job_approved(db: Session, ev, c) -> dict:
-    """Rediscovery: earlier candidates whose permission covers future positions are re-ranked for the new
-    position by their stored profile (no new upload); the top few are checked by the matching agent."""
+    """Rediscovery: active candidates of the pool are re-ranked for the new position by their stored profile
+    (no new upload); the top few are checked by the matching agent."""
     job_id = int(ev.entity_id)
     job = db.get(Job, job_id)
     position, jvec = _job_vector(db, job_id, c.embedder)
@@ -252,8 +264,6 @@ def on_job_approved(db: Session, ev, c) -> dict:
     with orchestrator.agent_run(db, "candidate_matching", ev.id, f"job:{job_id}") as run:
         scored = []
         for pc in db.execute(select(PoolCandidate).where(PoolCandidate.status == "active")).scalars().all():
-            if not pool.can_match(pool.current_permission(db, pc.id), job):
-                continue
             ver = pool.latest_version(db, pc.id)
             if ver is None or ver.status != "completed":
                 continue
@@ -269,7 +279,7 @@ def on_job_approved(db: Session, ev, c) -> dict:
             scored.append((s, pc.id))
         scored.sort(key=lambda x: (-x[0], x[1]))
         top = scored[:REDISCOVERY_TOP_N]
-        run.output_summary = (f"Tìm lại trong kho cho vị trí #{job_id}: {len(scored)} ứng viên đủ điều kiện quyền dữ liệu; "
+        run.output_summary = (f"Tìm lại trong kho cho vị trí #{job_id}: {len(scored)} ứng viên đang hoạt động có CV đã xử lý; "
                               f"xem kỹ {len(top)} người có hồ sơ gần nhất.")
         db.commit()
     results = []
@@ -288,11 +298,18 @@ def request_evaluation(db: Session, match_id: int, role: Role) -> CandidateJobMa
     m = db.get(CandidateJobMatch, match_id)
     if m is None:
         raise AppError("match_not_found", "Không tìm thấy cặp ứng viên – vị trí.", 404)
-    if pool.permission_state(pool.current_permission(db, m.pool_candidate_id)) != "granted":
-        raise AppError("permission_required", "Ứng viên chưa đồng ý cho xử lý dữ liệu; chưa thể đánh giá.", 409)
+    pool.ensure_active(db.get(PoolCandidate, m.pool_candidate_id), "đánh giá")
     job = db.get(Job, m.job_id)
     if job.status != "open":
         raise AppError("job_not_open", "Vị trí không ở trạng thái đang mở.", 409)
+    if _locked_rubric(db, m.job_id) is None:
+        raise AppError("rubric_not_locked", "Vị trí chưa có rubric đã khóa.", 409)
+    latest = pool.latest_version(db, m.pool_candidate_id)
+    if latest is None or latest.status != "completed":
+        raise AppError("cv_not_ready", "CV của ứng viên chưa xử lý xong.", 409)
+    if m.cv_version_id != latest.id:
+        # HR re-evaluates a stale result after a new CV: the match moves to the current CV version, explicitly.
+        m.cv_version_id = latest.id
     m.status, m.error = "evaluation_pending", None
     log_action(db, role.value, "evaluation_requested", m.job_id, "match", str(m.id),
                f"HR yêu cầu đánh giá {pool.code(m.pool_candidate_id)} cho vị trí #{m.job_id}")
@@ -301,9 +318,7 @@ def request_evaluation(db: Session, match_id: int, role: Role) -> CandidateJobMa
 
 
 def request_matching(db: Session, pc_id: int, role: Role) -> None:
-    pool.get_candidate(db, pc_id)
-    if pool.permission_state(pool.current_permission(db, pc_id)) != "granted":
-        raise AppError("permission_required", "Ứng viên chưa đồng ý cho xử lý dữ liệu; chưa thể matching.", 409)
+    pool.ensure_active(pool.get_candidate(db, pc_id), "matching")
     log_action(db, role.value, "matching_requested", None, "pool_candidate", str(pc_id),
                f"HR yêu cầu matching lại {pool.code(pc_id)}")
     orchestrator.emit(db, "matching_requested", "pool_candidate", pc_id, {"role": role.value})

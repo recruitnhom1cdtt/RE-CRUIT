@@ -127,20 +127,6 @@ export type JobDetail = Position & {
 };
 
 // ---------------------------------------------------------------- Candidate Pool
-export type PermissionStatus = "pending" | "granted" | "declined" | "expired" | "revoked";
-export type PermissionScope = "current_openings" | "talent_pool";
-
-export const PERMISSION_LABEL: Record<PermissionStatus, string> = {
-  pending: "Chờ xác nhận",
-  granted: "Đã đồng ý",
-  declined: "Từ chối",
-  expired: "Hết hạn",
-  revoked: "Đã rút lại",
-};
-export const SCOPE_LABEL: Record<PermissionScope, string> = {
-  current_openings: "Các vị trí đang mở",
-  talent_pool: "Cả vị trí trong tương lai (Talent Pool)",
-};
 export const CONTACT_LABEL: Record<string, string> = {
   not_contacted: "Chưa liên hệ",
   approved_to_contact: "Được duyệt để liên hệ",
@@ -158,9 +144,8 @@ export type PoolCandidateSummary = {
   full_name: string | null;
   email: string | null;
   phone: string | null;
-  permission: PermissionStatus;
-  permission_label: string;
-  permission_scope: PermissionScope | null;
+  restricted_at: string | null;
+  restricted_reason: string | null;
   cv_status: string | null;
   cv_status_label: string | null;
   skills: string[];
@@ -260,9 +245,9 @@ export type IdentityMatch = {
 };
 
 export type PoolCandidateDetail = PoolCandidateSummary & {
-  cv_versions: { id: number; version: number; status: string; status_label: string; original_filename: string | null; source: string | null; file_type: string; injection_suspected: boolean; parse_warnings: string[]; error: string | null; created_at: string }[];
+  cv_versions: { id: number; version: number; status: string; status_label: string; original_filename: string | null; source: string | null; file_type: string; uploaded_by: string | null; injection_suspected: boolean; parse_warnings: string[]; error: string | null; created_at: string }[];
   profile_versions: ProfileVersion[];
-  permissions: { id: number; status: PermissionStatus; status_label: string; scope: PermissionScope | null; scope_label: string | null; method: string | null; evidence: string | null; granted_at: string | null; expires_at: string | null; recorded_by: string; created_at: string }[];
+  history: AgentAction[];
   identity_matches: IdentityMatch[];
   matches: Match[];
   contacts: Contact[];
@@ -301,7 +286,7 @@ export type DashTask = { kind: string; who: "hr" | "hiring_manager"; title: stri
 
 export type Dashboard = {
   jobs: { by_status: Partial<Record<JobStatus, number>> };
-  pool: { total: number; by_status: Record<string, number>; by_permission: Record<string, number>; evaluations: number };
+  pool: { total: number; by_status: Record<string, number>; cv_by_status: Record<string, number>; evaluations: number };
   matches: { by_status: Record<string, number> };
   events: { by_status: Record<string, number> };
   feedback: {

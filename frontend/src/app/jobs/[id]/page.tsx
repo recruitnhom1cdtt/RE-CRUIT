@@ -299,7 +299,7 @@ export default function PositionPage() {
         <div className="space-y-4">
           <Card title="Ứng viên phù hợp từ Kho ứng viên">
             <Hint>
-              Agent đối sánh ứng viên đã đồng ý xử lý dữ liệu với vị trí này. Phù hợp rõ thì tự đánh giá theo rubric đã khóa; phù hợp một phần thì chờ HR quyết định.
+              Agent đối sánh ứng viên đang hoạt động trong kho với vị trí này. Phù hợp rõ thì tự đánh giá theo rubric đã khóa; phù hợp một phần thì chờ HR quyết định.
               Đây là gợi ý, không phải hồ sơ ứng tuyển và không phải quyết định tuyển dụng.
             </Hint>
             {matches === null ? <Loading /> : <MatchTable matches={matches} showJob={false} onChanged={load} />}

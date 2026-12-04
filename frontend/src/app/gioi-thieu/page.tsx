@@ -9,14 +9,14 @@ import { ROLE_HINT, ROLE_LABELS, useRole } from "@/lib/role";
 const STEPS: { who: string; title: string; text: string }[] = [
   { who: "HR + Job Creation Agent", title: "Soạn JD và rubric", text: "HR nêu nhu cầu tuyển; agent hỏi lại chỗ còn thiếu, soạn JD và đề xuất rubric. Mỗi lần sửa là một phiên bản mới." },
   { who: "Hiring Manager", title: "Phê duyệt", text: "Phê duyệt thì rubric bị khóa và vị trí mở; chưa ổn thì yêu cầu chỉnh sửa kèm góp ý." },
-  { who: "Agent tự chạy", title: "Đối sánh từ kho ứng viên", text: "CV đã được đồng ý xử lý dữ liệu được đối sánh với mọi vị trí đang mở. Khi mở vị trí mới, agent tìm lại người cũ phù hợp." },
+  { who: "Agent tự chạy", title: "Đối sánh từ kho ứng viên", text: "CV HR tải lên được tự đọc, chuẩn hóa và đối sánh với mọi vị trí đang mở. Khi mở vị trí mới, agent tìm lại người cũ phù hợp trong kho." },
   { who: "HR", title: "Xem đánh giá, liên hệ", text: "Xem bằng chứng theo rubric, ghi phản hồi đồng ý/không đồng ý, rồi ghi nhận kết quả liên hệ ứng viên." },
 ];
 
 const AGENTS: { name: string; text: string }[] = [
   { name: "Job Creation Agent", text: "Trao đổi với HR, soạn và sửa JD theo phiên bản, loại yêu cầu phân biệt đối xử, đề xuất rubric." },
   { name: "Candidate Intelligence Agent", text: "Đọc CV, tách thông tin cá nhân, nhận ra người đã có trong kho, chuẩn hóa hồ sơ theo từng phiên bản CV." },
-  { name: "Candidate Matching Agent", text: "Đối sánh một ứng viên với nhiều vị trí đang mở, chỉ trong phạm vi quyền dữ liệu đã ghi nhận." },
+  { name: "Candidate Matching Agent", text: "Đối sánh một ứng viên với nhiều vị trí đang mở. Độ tương đồng chỉ để tìm và xếp thứ tự, không phải xác suất trúng tuyển." },
   { name: "Evidence Evaluation Agent", text: "Đánh giá theo rubric đã khóa: 4 trạng thái kèm trích dẫn kiểm chứng; điểm do Python tính." },
 ];
 
@@ -160,7 +160,7 @@ export default function Intro() {
             <p className="text-5xl font-extrabold text-amber">4</p>
             <p className="mt-2 text-xl font-bold text-white">agent AI, một bộ điều phối theo sự kiện</p>
             <p className="mt-3 text-sm text-white/80">
-              Mỗi sự kiện (CV mới, quyền dữ liệu được xác nhận, vị trí được duyệt...) được ghi lại, xử lý một lần, tự thử lại khi lỗi tạm thời và hiện trên màn hình Workflow. Agent không bao giờ quyết định thay con người.
+              Mỗi sự kiện (CV mới, hồ sơ được chuẩn hóa, vị trí được duyệt...) được ghi lại, xử lý một lần, tự thử lại khi lỗi tạm thời và hiện trên màn hình Workflow. Agent không bao giờ quyết định thay con người.
             </p>
           </div>
           <div className="space-y-6">

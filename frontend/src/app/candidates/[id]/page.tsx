@@ -5,11 +5,10 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ContactPanel } from "@/components/ContactPanel";
 import { MatchTable } from "@/components/MatchTable";
-import { EMPTY_PERMISSION, PermissionForm, type PermissionValue } from "@/components/PermissionForm";
 import { ConflictNotice, ProfileEditor, ProfileView, VersionCompare, conflictCount, createdByLabel, type Structured } from "@/components/ProfileTools";
-import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader } from "@/components/ui";
+import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { CONTACT_TONE, PERMISSION_TONE, fmtTime, pill } from "@/lib/format";
+import { CANDIDATE_TONE, CONTACT_TONE, fmtTime, pill } from "@/lib/format";
 import { useRole } from "@/lib/role";
 import { CONTACT_LABEL, type PoolCandidateDetail } from "@/lib/types";
 
@@ -17,12 +16,14 @@ const SIGNAL_LABEL: Record<string, string> = { email: "email", phone: "số đi�
 
 const TABS = [
   { key: "tong-quan", label: "Tổng quan" },
-  { key: "ho-so", label: "Kinh nghiệm, kỹ năng, học vấn" },
-  { key: "tai-lieu", label: "Tài liệu CV và phiên bản" },
-  { key: "quyen", label: "Quyền dữ liệu" },
-  { key: "vi-tri", label: "Vị trí phù hợp và đánh giá" },
+  { key: "tai-lieu", label: "CV và phiên bản" },
+  { key: "ho-so", label: "Hồ sơ chuẩn hóa" },
+  { key: "vi-tri", label: "Vị trí phù hợp" },
   { key: "lien-he", label: "Lịch sử liên hệ" },
+  { key: "lich-su", label: "Lịch sử thay đổi" },
 ] as const;
+
+const ACTOR_LABEL: Record<string, string> = { hr: "HR", hiring_manager: "Hiring Manager", system: "Hệ thống" };
 type TabKey = (typeof TABS)[number]["key"];
 
 export default function CandidatePage() {
@@ -30,7 +31,7 @@ export default function CandidatePage() {
   const { role } = useRole();
   const [c, setC] = useState<PoolCandidateDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [perm, setPerm] = useState<PermissionValue>({ ...EMPTY_PERMISSION, status: "granted" });
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("tong-quan");
   const [editing, setEditing] = useState(false);
@@ -94,15 +95,8 @@ export default function CandidatePage() {
   const jobs = [...new Map(c.matches.map((m) => [m.job_id, { id: m.job_id, title: m.job_title }])).values()];
   const cvVersionOf = (vid: number | null) => c.cv_versions.find((v) => v.id === vid)?.version ?? "?";
   const openConflicts = latest?.conflicts && !latest.conflicts.reviewed_at && conflictCount(latest.conflicts) > 0;
-  const blocked = c.permission !== "granted";
-  const stopping = perm.status === "revoked" || perm.status === "declined" || perm.status === "expired";
-  const permBody = {
-    status: perm.status,
-    scope: perm.status === "granted" ? perm.scope : null,
-    method: perm.method || null,
-    evidence: perm.evidence || null,
-    expires_at: perm.expires_at ? new Date(perm.expires_at).toISOString() : null,
-  };
+  const blocked = c.status === "restricted" || c.status === "archived";
+  const waiting = c.cv_status === "queued";
   const evaluated = c.matches.filter((m) => m.evaluation);
 
   return (
@@ -110,7 +104,7 @@ export default function CandidatePage() {
       <PageHeader
         back={{ href: "/candidates", label: "Kho ứng viên" }}
         title={c.full_name || c.code}
-        badge={<span className={pill(c.status === "active" ? "green" : c.status === "needs_review" ? "orange" : c.status === "restricted" ? "red" : "gray")}>{c.status_label}</span>}
+        badge={<span className={pill(CANDIDATE_TONE[c.status] ?? "gray")}>{c.status_label}</span>}
         subtitle={
           <span>
             <span className="font-mono">{c.code}</span>
@@ -150,11 +144,16 @@ export default function CandidatePage() {
 
       {blocked ? (
         <div className="rounded-xl border-l-4 border-red-600 bg-red-50 p-3 text-sm">
-          <b>Không được đối sánh hồ sơ này.</b> Quyền xử lý dữ liệu: {c.permission_label.toLowerCase()}. AI không đọc, không đối sánh và không
-          đánh giá cho tới khi có xác nhận đồng ý mới.{" "}
-          <button type="button" className="font-semibold text-accent hover:underline" onClick={() => go("quyen")}>
-            Ghi nhận quyền →
-          </button>
+          <b>Hồ sơ đang {c.status_label.toLowerCase()}.</b> Không đối sánh, không đánh giá và không ghi nhận liên hệ tuyển dụng mới. Kết quả cũ vẫn được giữ để tra cứu.
+          {c.restricted_reason ? <span className="block">Lý do: {c.restricted_reason}{c.restricted_at ? ` (${fmtTime(c.restricted_at)})` : ""}</span> : null}
+        </div>
+      ) : null}
+      {waiting && !blocked ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-l-4 border-orange bg-orange/5 p-3 text-sm">
+          <span>CV này đang chờ xử lý (chuyển từ quy trình cũ). Bấm để agent đọc, chuẩn hóa và đối sánh. Việc này dùng lượt gọi AI.</span>
+          <Button size="sm" loading={busy === "process"} onClick={() => post("process", `/api/candidates/${id}/process`, {})}>
+            Xử lý CV
+          </Button>
         </div>
       ) : null}
 
@@ -173,6 +172,7 @@ export default function CandidatePage() {
             {t.key === "tai-lieu" ? <span className="ml-1 text-xs text-muted">({c.cv_versions.length})</span> : null}
             {t.key === "vi-tri" && c.matches.length ? <span className="ml-1 text-xs text-muted">({c.matches.length})</span> : null}
             {t.key === "lien-he" && c.contacts.length ? <span className="ml-1 text-xs text-muted">({c.contacts.length})</span> : null}
+            {t.key === "lich-su" && c.history.length ? <span className="ml-1 text-xs text-muted">({c.history.length})</span> : null}
           </button>
         ))}
       </nav>
@@ -183,11 +183,6 @@ export default function CandidatePage() {
             <dl className="grid grid-cols-[10rem_1fr] gap-x-3 gap-y-2 text-sm">
               <dt className="text-muted">Hồ sơ</dt>
               <dd>{c.status_label}</dd>
-              <dt className="text-muted">Quyền dữ liệu</dt>
-              <dd>
-                <span className={pill(PERMISSION_TONE[c.permission] ?? "gray")}>{c.permission_label}</span>
-                {c.permission_scope ? <span className="ml-2 text-muted">{c.permission_scope === "talent_pool" ? "Cả vị trí trong tương lai" : "Các vị trí đang mở"}</span> : null}
-              </dd>
               <dt className="text-muted">CV mới nhất</dt>
               <dd>
                 {c.cv_versions[0] ? `Phiên bản ${c.cv_versions[0].version} · ${c.cv_versions[0].status_label}` : "–"}
@@ -222,12 +217,63 @@ export default function CandidatePage() {
                   </button>
                 </li>
               ) : null}
-              {blocked ? <li>Chưa đủ quyền xử lý dữ liệu nên không được đối sánh.</li> : null}
+              {blocked ? <li>Hồ sơ đang {c.status_label.toLowerCase()} nên không được đối sánh.</li> : null}
               {!pendingIdentity.length && !openConflicts && !blocked && !c.matches.some((m) => m.status === "stale") && !c.cv_versions.some((v) => v.injection_suspected) ? (
                 <li className="list-none text-muted">Không có gì cần xử lý.</li>
               ) : null}
             </ul>
             {profile.summary ? <p className="text-sm text-muted">{profile.summary}</p> : null}
+          </Card>
+          <Card title="Quản trị dữ liệu hồ sơ">
+            <Hint>Dữ liệu ứng viên chỉ dùng cho tuyển dụng, theo chính sách lưu trữ của công ty. Hạn chế khi có yêu cầu hợp lệ hoặc theo chính sách; lưu trữ khi không còn dùng. Mọi thao tác được ghi vào lịch sử.</Hint>
+            {blocked ? (
+              <ConfirmButton
+                variant="secondary"
+                loading={busy === "status"}
+                confirmTitle="Mở lại hồ sơ?"
+                confirmText="Hồ sơ trở lại hoạt động và có thể được đối sánh với các vị trí đang mở."
+                confirmLabel="Mở lại"
+                onConfirm={() => post("status", `/api/candidates/${id}/status`, { action: "reactivate" })}
+              >
+                Mở lại hồ sơ
+              </ConfirmButton>
+            ) : (
+              <div className="space-y-2">
+                <label className="block text-sm">
+                  Lý do (bắt buộc)
+                  <input className={inputClass} placeholder="Ví dụ: ứng viên yêu cầu ngừng xử lý; hết thời hạn lưu trữ" value={reason} onChange={(e) => setReason(e.target.value)} />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <ConfirmButton
+                    variant="secondary"
+                    actionVariant="destructive"
+                    disabled={reason.trim().length < 3}
+                    loading={busy === "status"}
+                    confirmTitle="Hạn chế xử lý hồ sơ?"
+                    confirmText="Hệ thống dừng đối sánh và đánh giá hồ sơ này, các cặp đang chờ chuyển sang dừng, và không ghi nhận liên hệ tuyển dụng mới. Lịch sử vẫn được giữ."
+                    confirmLabel="Hạn chế"
+                    onConfirm={async () => {
+                      if (await post("status", `/api/candidates/${id}/status`, { action: "restrict", reason })) setReason("");
+                    }}
+                  >
+                    Hạn chế xử lý
+                  </ConfirmButton>
+                  <ConfirmButton
+                    variant="secondary"
+                    disabled={reason.trim().length < 3}
+                    loading={busy === "status"}
+                    confirmTitle="Lưu trữ hồ sơ?"
+                    confirmText="Hồ sơ không còn được đối sánh với vị trí mới. Có thể mở lại sau. Lịch sử vẫn được giữ."
+                    confirmLabel="Lưu trữ"
+                    onConfirm={async () => {
+                      if (await post("status", `/api/candidates/${id}/status`, { action: "archive", reason })) setReason("");
+                    }}
+                  >
+                    Lưu trữ
+                  </ConfirmButton>
+                </div>
+              </div>
+            )}
           </Card>
         </div>
       ) : null}
@@ -250,7 +296,7 @@ export default function CandidatePage() {
                   <Button size="sm" variant="secondary" onClick={() => { setEditError(null); setEditing(true); }}>
                     Sửa dữ liệu
                   </Button>
-                  {c.permission === "granted" && c.status === "active" ? (
+                  {c.status === "active" ? (
                     <Button size="sm" variant="secondary" loading={busy === "match"} onClick={() => post("match", `/api/candidates/${id}/matching`, {})}>
                       Đối sánh lại với vị trí đang mở
                     </Button>
@@ -261,9 +307,7 @@ export default function CandidatePage() {
           >
             {!latest ? (
               <Hint>
-                {c.permission === "granted"
-                  ? "Agent đang chuẩn hóa hồ sơ hoặc chưa đọc được CV."
-                  : "Chưa chuẩn hóa: cần ghi nhận ứng viên đồng ý xử lý dữ liệu trước khi AI đọc nội dung CV."}
+                {waiting ? "CV đang chờ xử lý; bấm “Xử lý CV” ở trên." : blocked ? "Hồ sơ bị hạn chế nên không chuẩn hóa." : "Agent đang chuẩn hóa hồ sơ hoặc chưa đọc được CV."}
               </Hint>
             ) : editing ? (
               <ProfileEditor
@@ -310,11 +354,12 @@ export default function CandidatePage() {
                   <span>
                     <b>Phiên bản {v.version}</b> · {v.original_filename ?? v.file_type.toUpperCase()}
                     {v.source ? <span className="text-muted"> · nguồn: {v.source}</span> : null}
+                    {v.uploaded_by ? <span className="text-muted"> · {ACTOR_LABEL[v.uploaded_by] ?? v.uploaded_by} tải lên</span> : null}
                     <span className="text-muted"> · {fmtTime(v.created_at)}</span>
                     {v.injection_suspected ? <span className="block text-orange">CV có dấu hiệu chứa câu lệnh nhắm vào AI; HR cần xem.</span> : null}
                     {v.error ? <span className="block text-red-600">{v.error}</span> : null}
                   </span>
-                  <span className={pill(v.status === "completed" ? "green" : v.status === "failed" ? "red" : v.status === "pending_permission" || v.status === "needs_review" ? "orange" : "gray")}>
+                  <span className={pill(v.status === "completed" ? "green" : v.status === "failed" ? "red" : v.status === "queued" || v.status === "needs_review" ? "orange" : "gray")}>
                     {v.status_label}
                   </span>
                 </li>
@@ -325,47 +370,6 @@ export default function CandidatePage() {
             <VersionCompare versions={c.profile_versions} cvVersionOf={cvVersionOf} />
           </Card>
         </div>
-      ) : null}
-
-      {tab === "quyen" ? (
-        <Card title="Quyền xử lý dữ liệu">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={pill(PERMISSION_TONE[c.permission] ?? "gray")}>{c.permission_label}</span>
-            {c.permission_scope ? <span className="text-sm text-muted">{c.permission_scope === "talent_pool" ? "Cả vị trí trong tương lai (Talent Pool)" : "Các vị trí đang mở"}</span> : null}
-            {c.permissions[0]?.expires_at ? <span className="text-sm text-muted">· hết hạn {fmtTime(c.permissions[0].expires_at)}</span> : null}
-          </div>
-          <PermissionForm value={perm} onChange={setPerm} />
-          {stopping ? (
-            <ConfirmButton
-              loading={busy === "perm"}
-              actionVariant="destructive"
-              confirmTitle={`Ghi nhận "${perm.status === "revoked" ? "rút lại quyền" : perm.status === "declined" ? "từ chối" : "hết hạn"}"?`}
-              confirmText="Hệ thống sẽ dừng đối sánh và đánh giá hồ sơ này, các kết quả đang chờ chuyển sang dừng, và HR không ghi được liên hệ tuyển dụng mới. Lịch sử vẫn được giữ."
-              confirmLabel="Ghi nhận"
-              onConfirm={() => post("perm", `/api/candidates/${id}/permissions`, permBody)}
-            >
-              Ghi nhận quyền
-            </ConfirmButton>
-          ) : (
-            <Button loading={busy === "perm"} disabled={perm.status === "granted" && !perm.method.trim()} onClick={() => post("perm", `/api/candidates/${id}/permissions`, permBody)}>
-              Ghi nhận quyền
-            </Button>
-          )}
-          <div className="text-sm">
-            <p className="font-semibold">Lịch sử ghi nhận ({c.permissions.length})</p>
-            <ul className="mt-2 divide-y divide-border">
-              {c.permissions.map((p) => (
-                <li key={p.id} className="py-1.5">
-                  <b>{p.status_label}</b>
-                  {p.scope_label ? ` · ${p.scope_label}` : ""}
-                  {p.method ? ` · ${p.method}` : ""} · {p.recorded_by === "hr" ? "HR" : p.recorded_by} ghi lúc {fmtTime(p.created_at)}
-                  {p.expires_at ? ` · hết hạn ${fmtTime(p.expires_at)}` : ""}
-                  {p.evidence ? <span className="block text-muted">Bằng chứng: {p.evidence}</span> : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Card>
       ) : null}
 
       {tab === "vi-tri" ? (
@@ -398,6 +402,26 @@ export default function CandidatePage() {
       ) : null}
 
       {tab === "lien-he" ? <ContactPanel candidateId={c.id} jobs={jobs} contacts={c.contacts} onChanged={load} /> : null}
+
+      {tab === "lich-su" ? (
+        <Card title="Lịch sử thay đổi">
+          <Hint>Ai đã làm gì với hồ sơ này: tải CV, agent xử lý, gộp hồ sơ, sửa dữ liệu, hạn chế / lưu trữ, liên hệ.</Hint>
+          {c.history.length === 0 ? (
+            <Hint>Chưa có thao tác nào được ghi.</Hint>
+          ) : (
+            <ul className="divide-y divide-border text-sm">
+              {c.history.map((h) => (
+                <li key={h.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                  <span className="min-w-0">
+                    <b className="text-navy">{h.is_agent ? "Agent" : ACTOR_LABEL[h.actor] ?? h.actor}</b> · {h.summary}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted">{fmtTime(h.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      ) : null}
     </div>
   );
 }

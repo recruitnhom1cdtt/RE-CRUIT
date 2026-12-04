@@ -1,6 +1,6 @@
 """Recruitment Orchestrator: business events -> the agent that handles them.
 
-A service emits an event (`cv_uploaded`, `permission_granted`, `job_approved`, ...). The orchestrator stores
+A service emits an event (`cv_uploaded`, `candidate_profile_created`, `job_approved`, ...). The orchestrator stores
 it (idempotency key: the same event is never processed twice), runs its handler in the background, records
 each agent run, retries a transient failure once, and leaves failed events visible for HR/Admin to retry.
 The orchestrator never decides on a candidate: handlers only parse, match and evaluate.
@@ -32,8 +32,10 @@ EVENT_LABEL = {
     "job_changes_requested": "Hiring Manager yêu cầu chỉnh sửa",
     "job_closed": "Vị trí đóng / tạm dừng / hủy",
     "cv_uploaded": "Tải CV vào kho",
-    "permission_granted": "Quyền xử lý dữ liệu được xác nhận",
-    "permission_revoked": "Quyền xử lý dữ liệu bị rút / từ chối / hết hạn",
+    "permission_granted": "Quyền xử lý dữ liệu được xác nhận (quy trình cũ)",
+    "permission_revoked": "Quyền xử lý dữ liệu bị rút (quy trình cũ)",
+    "cv_processing_requested": "Tiếp tục xử lý CV",
+    "candidate_status_changed": "Đổi trạng thái hồ sơ (hạn chế / lưu trữ / mở lại)",
     "candidate_profile_created": "Hồ sơ ứng viên đã chuẩn hóa",
     "candidate_profile_updated": "HR sửa dữ liệu hồ sơ ứng viên",
     "matching_requested": "Yêu cầu matching thủ công",

@@ -1,7 +1,7 @@
 """Dashboard: what is waiting for a human, per role, and the state of the whole process.
 
 Computed from the database on every call. The agents run the routine steps; people are asked only at the
-business gates: HR submits JD + rubric, the Hiring Manager approves, HR records permissions, verifies possible
+business gates: HR submits JD + rubric, the Hiring Manager approves, HR verifies possible
 duplicates, looks at uncertain matches, gives feedback and records contact.
 """
 
@@ -44,11 +44,15 @@ def tasks(db: Session, role: Role) -> list[dict]:
                 add("submit", "hr", f"Rà soát và gửi phê duyệt: {title}",
                     f"Rubric v{r.version} đang là nháp. Chỉnh nếu cần rồi gửi Hiring Manager.", href)
     if role == Role.hr:
-        pending = [s for s in pool.list_candidates(db, role, permission="pending") if s["cv_status"] != "failed"]
-        if pending:
-            add("permission", "hr", "Ghi nhận quyền xử lý dữ liệu",
-                f"{len(pending)} ứng viên chưa có xác nhận đồng ý. Chưa xác nhận thì AI không đối sánh hay đánh giá.",
-                "/candidates?permission=pending", len(pending))
+        cv = pool.pool_stats(db)["cv_by_status"]
+        if cv.get("failed"):
+            add("cv_failed", "hr", "CV không đọc được",
+                f"{cv['failed']} file CV không đọc được nội dung. Xem lý do và tải lại bản khác nếu cần.",
+                "/candidates?cv_status=failed", cv["failed"])
+        if cv.get("queued"):
+            add("cv_queued", "hr", "CV chờ xử lý",
+                f"{cv['queued']} CV đang chờ xử lý (chuyển từ quy trình cũ). Mở hồ sơ và bấm “Xử lý CV”.",
+                "/candidates?cv_status=queued", cv["queued"])
         n_ident = db.execute(select(func.count()).select_from(CandidateIdentityMatch)
                              .where(CandidateIdentityMatch.status == "pending")).scalar() or 0
         if n_ident:

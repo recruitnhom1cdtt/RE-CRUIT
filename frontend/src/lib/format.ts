@@ -21,8 +21,8 @@ export function pill(tone: "green" | "orange" | "red" | "navy" | "gray"): string
 export const JOB_TONE: Record<string, Parameters<typeof pill>[0]> = {
   draft: "gray", pending_approval: "orange", open: "green", paused: "navy", closed: "gray", cancelled: "red",
 };
-export const PERMISSION_TONE: Record<string, Parameters<typeof pill>[0]> = {
-  pending: "orange", granted: "green", declined: "red", expired: "gray", revoked: "red",
+export const CANDIDATE_TONE: Record<string, Parameters<typeof pill>[0]> = {
+  active: "green", needs_review: "orange", incomplete: "gray", restricted: "red", archived: "gray",
 };
 export const MATCH_TONE: Record<string, Parameters<typeof pill>[0]> = {
   queued: "gray", matching: "navy", matched: "green", not_matched: "gray", evaluation_pending: "navy", evaluating: "navy",

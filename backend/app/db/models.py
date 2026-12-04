@@ -372,6 +372,9 @@ class PoolCandidate(TimestampMixin, Base):
     # Latest normalized profile (redacted, no PII) + its embedding, for matching.
     profile: Mapped[dict | None] = mapped_column(JSONB)
     embedding: Mapped[list | None] = mapped_column(JSONB)
+    # Restricted on a valid request or by company policy: never matched, evaluated or contacted.
+    restricted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    restricted_reason: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
@@ -393,8 +396,8 @@ class CandidateDocumentRecord(TimestampMixin, Base):
 
 
 class CandidateDocumentVersion(TimestampMixin, Base):
-    """One uploaded file. Status: uploaded | pending_permission | queued | processing | completed |
-    needs_review | failed | restricted | deleted. A new CV never overwrites an old one (BR10)."""
+    """One uploaded file. Status: uploaded | queued | processing | completed | needs_review | failed |
+    restricted | deleted. A new CV never overwrites an old one (BR10)."""
 
     __tablename__ = "candidate_document_versions"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -404,6 +407,7 @@ class CandidateDocumentVersion(TimestampMixin, Base):
     file_sha256: Mapped[str] = mapped_column(String(64))
     file_type: Mapped[str] = mapped_column(String(10))
     original_filename: Mapped[str | None] = mapped_column(String(300))  # identity data: HR only
+    uploaded_by: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(30), default="uploaded")
     redacted_segments: Mapped[list] = mapped_column(JSONB, default=list)
     injection_suspected: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -429,7 +433,8 @@ class CandidateProfileVersion(TimestampMixin, Base):
 
 
 class CandidatePermission(TimestampMixin, Base):
-    """Data-processing permission history (latest row = current). status: pending | granted | declined |
+    """LEGACY (no longer used: the per-CV permission workflow was removed; kept for history only).
+    Data-processing permission history (latest row = current). status: pending | granted | declined |
     expired | revoked. scope: current_openings (positions open now) | talent_pool (also future positions)."""
 
     __tablename__ = "candidate_permissions"

@@ -1,6 +1,5 @@
 """Candidate Pool, matches, HR feedback and contact history."""
 
-from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
@@ -21,30 +20,23 @@ ANY = Annotated[Role, Depends(current_role)]
 # ---------------------------------------------------------------- candidates
 @router.post("/api/candidates/upload")
 async def upload(db: DB, role: HR, files: Annotated[list[UploadFile], File()],
-                 source: Annotated[str | None, Form()] = None,
-                 permission_status: Annotated[str, Form()] = "pending",
-                 permission_scope: Annotated[str | None, Form()] = None,
-                 permission_method: Annotated[str | None, Form()] = None,
-                 permission_evidence: Annotated[str | None, Form()] = None):
-    """HR uploads CVs into the pool. Uploading is not consent: unless HR records a granted permission (with
-    scope and method), the CVs wait as `pending_permission` and are never matched."""
+                 source: Annotated[str | None, Form()] = None):
+    """HR uploads CVs received in a recruiting process; the agents read, normalize and match them."""
     payload = [(f.filename or "cv", await f.read()) for f in files]
-    perm = {"status": permission_status, "scope": permission_scope, "method": permission_method,
-            "evidence": permission_evidence}
-    return pool.upload(db, payload, role, source, perm)
+    return pool.upload(db, payload, role, source)
 
 
 @router.get("/api/candidates")
-def list_candidates(db: DB, role: HR, status: str | None = None, permission: str | None = None, q: str | None = None,
+def list_candidates(db: DB, role: HR, status: str | None = None, q: str | None = None,
                     skill: str | None = None, experience: str | None = None, education: str | None = None,
-                    page: int = 1, page_size: int = 20):
-    """Search and filter the pool (keyword, skill, experience, education, status, permission), paged."""
+                    page: int = 1, page_size: int = 20, cv_status: str | None = None):
+    """Search and filter the pool (keyword, skill, experience, education, status), paged in the database."""
     db.add(AuditEvent(actor_role=role.value, action="pii_mapping_viewed", entity_type="pool", entity_id="list"))
     db.commit()
     page, page_size = max(1, page), min(max(1, page_size), 100)
-    rows = pool.list_candidates(db, role, status, permission, q, skill=skill, experience=experience, education=education)
-    return {"items": rows[(page - 1) * page_size: page * page_size], "total": len(rows), "page": page,
-            "page_size": page_size}
+    rows, total = pool.list_candidates(db, role, status, q, skill=skill, experience=experience, education=education,
+                                       page=page, page_size=page_size, cv_status=cv_status)
+    return {"items": rows, "total": total, "page": page, "page_size": page_size}
 
 
 @router.get("/api/candidates/stats")
@@ -64,17 +56,22 @@ def get_candidate(pc_id: int, db: DB, role: ANY):
     return pool.detail(db, pc_id, role)
 
 
-class PermissionIn(BaseModel):
-    status: str
-    scope: str | None = None
-    method: str | None = Field(default=None, max_length=100)
-    evidence: str | None = Field(default=None, max_length=2000)
-    expires_at: datetime | None = None
+class StatusIn(BaseModel):
+    action: str  # restrict | archive | reactivate
+    reason: str | None = Field(default=None, max_length=1000)
 
 
-@router.post("/api/candidates/{pc_id}/permissions")
-def record_permission(pc_id: int, body: PermissionIn, db: DB, role: HR):
-    pool.record_permission(db, pc_id, body.status, role, body.scope, body.method, body.evidence, body.expires_at)
+@router.post("/api/candidates/{pc_id}/status")
+def change_status(pc_id: int, body: StatusIn, db: DB, role: HR):
+    """Restrict (valid request / company policy), archive, or reactivate a candidate."""
+    pool.change_status(db, pc_id, body.action, body.reason, role)
+    return pool.detail(db, pc_id, role)
+
+
+@router.post("/api/candidates/{pc_id}/process")
+def process(pc_id: int, db: DB, role: HR):
+    """Process a CV that is waiting (queued)."""
+    pool.request_processing(db, pc_id, role)
     return pool.detail(db, pc_id, role)
 
 

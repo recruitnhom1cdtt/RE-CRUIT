@@ -48,7 +48,7 @@ export default function DashboardPage() {
   const others = data.tasks.filter((t) => t.who !== role);
   const j = data.jobs.by_status;
   const m = data.matches.by_status;
-  const perm = data.pool.by_permission;
+  const cv = data.pool.cv_by_status;
   const failed = data.events.by_status.failed ?? 0;
   const running = (data.events.by_status.pending ?? 0) + (data.events.by_status.running ?? 0);
 
@@ -135,8 +135,8 @@ export default function DashboardPage() {
         <h2 className="text-lg font-bold text-navy">Kho ứng viên và đối sánh</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Tile value={data.pool.total} label="Ứng viên trong kho" href={role === "hr" ? "/candidates" : undefined} />
-          <Tile value={perm.granted ?? 0} label="Đã đồng ý xử lý dữ liệu" href={role === "hr" ? "/candidates?permission=granted" : undefined} tone="green" />
-          <Tile value={perm.pending ?? 0} label="Chờ xác nhận quyền (chưa được đối sánh)" href={role === "hr" ? "/candidates?permission=pending" : undefined} tone="orange" />
+          <Tile value={data.pool.by_status.active ?? 0} label="Hồ sơ đang hoạt động" href={role === "hr" ? "/candidates?status=active" : undefined} tone="green" />
+          <Tile value={(cv.queued ?? 0) + (cv.processing ?? 0) + (cv.uploaded ?? 0)} label="CV đang chờ hoặc đang xử lý" href={role === "hr" ? "/candidates?cv_status=queued" : undefined} tone="orange" />
           <Tile value={m.evaluated ?? 0} label="Cặp ứng viên – vị trí đã đánh giá" href="/matches?status=evaluated" />
           <Tile value={m.needs_hr_review ?? 0} label="Cần HR xem (AI chưa chắc chắn)" href="/matches?status=needs_hr_review" tone="orange" />
           <Tile value={m.stale ?? 0} label="Kết quả cần đánh giá lại (CV/rubric đã đổi)" href="/matches?status=stale" />

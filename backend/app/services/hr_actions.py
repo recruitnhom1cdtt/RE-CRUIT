@@ -99,15 +99,14 @@ def feedback_for(db: Session, evaluation_id: str) -> list[dict]:
 
 def add_contact(db: Session, pc_id: int, job_id: int | None, status: str, role: Role, channel: str | None = None,
                 summary: str | None = None) -> dict:
-    pool.get_candidate(db, pc_id)
     if status not in CONTACT_STATUSES:
         raise AppError("invalid_contact_status", "Trạng thái liên hệ không hợp lệ.", 400)
     if job_id is not None and db.get(Job, job_id) is None:
         raise AppError("job_not_found", "Không tìm thấy vị trí.", 404)
-    perm = pool.permission_state(pool.current_permission(db, pc_id))
-    if perm in ("declined", "revoked") and status != "not_contacted":
-        raise AppError("contact_restricted", "Ứng viên đã từ chối hoặc rút lại quyền xử lý dữ liệu; không liên hệ "
-                       "cho mục đích tuyển dụng.", 409)
+    pc = pool.get_candidate(db, pc_id)
+    if pool.is_inactive(pc) and status != "not_contacted":
+        raise AppError("contact_restricted", "Hồ sơ đang bị hạn chế xử lý hoặc đã lưu trữ; không ghi nhận liên hệ "
+                       "tuyển dụng mới.", 409)
     c = CandidateContact(pool_candidate_id=pc_id, job_id=job_id, status=status, channel=(channel or "").strip()[:50] or None,
                          summary=(summary or "").strip() or None, role=role.value,
                          contacted_at=_now() if status in ("contacted", "interested", "not_interested", "no_response") else None)
