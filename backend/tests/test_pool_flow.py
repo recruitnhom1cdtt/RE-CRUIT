@@ -213,9 +213,16 @@ def test_feedback_never_changes_the_score_and_contacts_are_recorded(env):
         before = db.get(CandidateScoreRecord, (ev["run_id"], ev["id"])).total_score
 
     r = client.post(f"/api/evaluations/{ev['id']}/feedback", headers=HR, json={"agree": False})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "reason_category_required"
+    r = client.post(f"/api/evaluations/{ev['id']}/feedback", headers=HR,
+                    json={"agree": False, "reason_category": "wrong_evidence"})
     assert r.status_code == 400 and r.json()["error"]["code"] == "reason_required"
-    assert client.post(f"/api/evaluations/{ev['id']}/feedback", headers=HM,
-                       json={"agree": False, "reason": "Thiếu kinh nghiệm thực tế"}).status_code == 200
+    r = client.post(f"/api/evaluations/{ev['id']}/feedback", headers=HM,
+                    json={"agree": False, "reason_category": "unreasonable_assessment", "reason": "Thiếu kinh nghiệm thực tế"})
+    assert r.status_code == 200 and r.json()["reason_category_label"] == "Đánh giá chưa hợp lý"
+    assert r.json()["cv_version"] == 1 and r.json()["rubric_version"] == 1  # traceable to the versions judged
+    fb = client.get("/api/dashboard", headers=HR).json()["feedback"]
+    assert fb["disagree"] >= 1 and any(c["category"] == "unreasonable_assessment" for c in fb["by_category"])
     with factory() as db:
         assert db.get(CandidateScoreRecord, (ev["run_id"], ev["id"])).total_score == before  # BR18
 
@@ -243,3 +250,50 @@ def test_failed_event_is_visible_and_can_be_retried(env):
         assert db.get(WorkflowEvent, eid).status == "done"  # unknown candidate: matching reports not_ready
     assert client.get("/api/matches", headers=HM).status_code == 200
 
+
+
+def test_upload_checks_real_file_content(env):
+    client, llm, factory, tmp = env
+    out = _upload(client, [("fake.pdf", b"not a pdf at all"), ("fake.docx", b"PK broken zip")])
+    assert [o["status"] for o in out] == ["rejected", "rejected"]
+    assert "không phải PDF" in out[0]["message"]
+
+
+def test_pool_filters_and_paging(env):
+    client, llm, factory, tmp = env
+    _open_job(client)
+    a = _upload(client, [_cv(tmp, "Mai Lọc Một", "loc1@example.com", "0961 000 001")], **GRANT)[0]["pool_candidate_id"]
+    b = _upload(client, [_cv(tmp, "Mai Lọc Hai", "loc2@example.com", "0961 000 002")])[0]["pool_candidate_id"]
+    page = client.get("/api/candidates?page_size=1", headers=HR).json()
+    assert page["total"] >= 2 and len(page["items"]) == 1 and page["page"] == 1
+    skill = CV_STRUCT["skills"][0]
+    ids = [c["id"] for c in client.get(f"/api/candidates?skill={skill}&page_size=100", headers=HR).json()["items"]]
+    assert a in ids and b not in ids  # b is not normalized yet (no consent): no skills to match
+    none = client.get("/api/candidates?education=khong-co-truong-nay", headers=HR).json()
+    assert none["total"] == 0
+
+
+def test_hr_corrects_profile_with_history_and_conflicts_are_flagged(env):
+    client, llm, factory, tmp = env
+    job_id = _open_job(client)
+    llm.responses["RouteDecision"] = [_route(job_id)]
+    pc = _upload(client, [_cv(tmp, "Trịnh Sửa Hồ", "sua@example.com", "0962 000 003")], **GRANT)[0]["pool_candidate_id"]
+    d = client.get(f"/api/candidates/{pc}", headers=HR).json()
+    old = d["profile_versions"][0]
+    new = {**old["structured"], "skills": old["structured"]["skills"] + ["Power BI"]}
+    r = client.post(f"/api/candidates/{pc}/profile", headers=HR, json={"structured": new, "note": ""})
+    assert r.status_code == 422  # a reason is required
+    r = client.post(f"/api/candidates/{pc}/profile", headers=HR, json={"structured": new, "note": "AI bỏ sót Power BI"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    top = d["profile_versions"][0]
+    assert top["version"] == old["version"] + 1 and top["created_by"] == "hr" and top["note"] == "AI bỏ sót Power BI"
+    assert "Power BI" in top["structured"]["skills"] and d["profile_versions"][1]["id"] == old["id"]  # history kept
+    assert d["matches"][0]["status"] == "stale"  # results on the old data are kept, marked for re-evaluation
+    assert client.post(f"/api/candidates/{pc}/profile", headers=HM, json={"structured": new, "note": "x y z"}).status_code == 403
+
+    from app.services.pool import profile_conflicts
+    c = profile_conflicts({"skills": ["SQL", "Excel"], "experience": [{"title": "BA", "organization": "ABC"}]},
+                          {"skills": ["sql"], "experience": []})
+    assert c == {"skills": ["Excel"], "experience": ["BA · ABC"]}
+    assert profile_conflicts({"skills": ["SQL"]}, {"skills": ["SQL", "Excel"]}) is None

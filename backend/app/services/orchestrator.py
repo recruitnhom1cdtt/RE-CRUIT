@@ -35,6 +35,7 @@ EVENT_LABEL = {
     "permission_granted": "Quyền xử lý dữ liệu được xác nhận",
     "permission_revoked": "Quyền xử lý dữ liệu bị rút / từ chối / hết hạn",
     "candidate_profile_created": "Hồ sơ ứng viên đã chuẩn hóa",
+    "candidate_profile_updated": "HR sửa dữ liệu hồ sơ ứng viên",
     "matching_requested": "Yêu cầu matching thủ công",
     "matching_completed": "Matching hoàn tất",
     "evaluation_requested": "HR yêu cầu đánh giá",

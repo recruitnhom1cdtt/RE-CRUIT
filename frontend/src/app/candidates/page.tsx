@@ -8,9 +8,11 @@ import { Button, Card, ErrorText, Hint, Loading, PageHeader, fileInputClass, inp
 import { ApiError, api } from "@/lib/api";
 import { CONTACT_TONE, PERMISSION_TONE, fmtTime, pill } from "@/lib/format";
 import { useRole } from "@/lib/role";
-import { CONTACT_LABEL, PERMISSION_LABEL, type PermissionStatus, type PoolCandidateSummary } from "@/lib/types";
+import { CONTACT_LABEL, PERMISSION_LABEL, type Paged, type PermissionStatus, type PoolCandidateSummary } from "@/lib/types";
 
 type UploadResult = { filename: string; status: string; pool_candidate_id?: number; message?: string };
+
+const PAGE_SIZE = 20;
 
 const STATUS_FILTERS: { key: string; label: string }[] = [
   { key: "", label: "Tất cả" },
@@ -26,7 +28,12 @@ function CandidatesPage() {
   const [status, setStatus] = useState(params.get("status") ?? "");
   const [permission, setPermission] = useState<string>(params.get("permission") ?? "");
   const [q, setQ] = useState("");
-  const [rows, setRows] = useState<PoolCandidateSummary[] | null>(null);
+  const [skill, setSkill] = useState("");
+  const [experience, setExperience] = useState("");
+  const [education, setEducation] = useState("");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<Paged<PoolCandidateSummary> | null>(null);
+  const rows = data?.items ?? null;
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [source, setSource] = useState("");
@@ -41,10 +48,17 @@ function CandidatesPage() {
     if (status) qs.set("status", status);
     if (permission) qs.set("permission", permission);
     if (q.trim()) qs.set("q", q.trim());
-    api<PoolCandidateSummary[]>(`/api/candidates?${qs}`, role)
-      .then(setRows)
+    if (skill.trim()) qs.set("skill", skill.trim());
+    if (experience.trim()) qs.set("experience", experience.trim());
+    if (education.trim()) qs.set("education", education.trim());
+    qs.set("page", String(page));
+    qs.set("page_size", String(PAGE_SIZE));
+    api<Paged<PoolCandidateSummary>>(`/api/candidates?${qs}`, role)
+      .then(setData)
       .catch((e: ApiError) => setError(e.message));
-  }, [role, status, permission, q]);
+  }, [role, status, permission, q, skill, experience, education, page]);
+  // A new filter starts again from page 1.
+  useEffect(() => setPage(1), [status, permission, q, skill, experience, education]);
 
   useEffect(load, [load]);
   useEffect(() => {
@@ -164,11 +178,16 @@ function CandidatesPage() {
             </option>
           ))}
         </select>
-        <input className={`${inputClass} w-56`} placeholder="Tìm theo tên, mã, kỹ năng" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm ứng viên" />
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <input className={inputClass} placeholder="Từ khóa: tên, mã, kỹ năng" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm ứng viên" />
+        <input className={inputClass} placeholder="Kỹ năng (ví dụ: SQL)" value={skill} onChange={(e) => setSkill(e.target.value)} aria-label="Lọc theo kỹ năng" />
+        <input className={inputClass} placeholder="Kinh nghiệm: chức danh, công ty" value={experience} onChange={(e) => setExperience(e.target.value)} aria-label="Lọc theo kinh nghiệm" />
+        <input className={inputClass} placeholder="Học vấn: ngành, trường" value={education} onChange={(e) => setEducation(e.target.value)} aria-label="Lọc theo học vấn" />
       </div>
       <ErrorText message={error} />
 
-      <Card title={rows ? `Ứng viên (${rows.length})` : "Ứng viên"}>
+      <Card title={data ? `Ứng viên (${data.total})` : "Ứng viên"}>
         {rows === null ? (
           <Loading />
         ) : rows.length === 0 ? (
@@ -215,6 +234,21 @@ function CandidatesPage() {
                 ))}
               </tbody>
             </table>
+            {data && data.total > data.page_size ? (
+              <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+                <span className="text-muted">
+                  {(data.page - 1) * data.page_size + 1}–{Math.min(data.page * data.page_size, data.total)} / {data.total}
+                </span>
+                <span className="flex gap-2">
+                  <Button size="sm" variant="secondary" disabled={data.page <= 1} onClick={() => setPage((p) => p - 1)}>
+                    ← Trang trước
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={data.page * data.page_size >= data.total} onClick={() => setPage((p) => p + 1)}>
+                    Trang sau →
+                  </Button>
+                </span>
+              </div>
+            ) : null}
           </div>
         )}
       </Card>

@@ -18,7 +18,7 @@ from app.db.models import (
     RubricStatus,
     WorkflowEvent,
 )
-from app.services import orchestrator, pool, positions
+from app.services import hr_actions, orchestrator, pool, positions
 
 
 def tasks(db: Session, role: Role) -> list[dict]:
@@ -96,6 +96,7 @@ def overview(db: Session, role: Role) -> dict:
         "pool": {**stats, "total": db.execute(select(func.count()).select_from(PoolCandidate)).scalar() or 0},
         "matches": {"by_status": matches},
         "events": {"by_status": events},
+        "feedback": hr_actions.feedback_stats(db),
         "recent_agent_runs": [orchestrator.serialize_run(r) for r in recent],
         "tasks": tasks(db, role),
     }

@@ -146,6 +146,55 @@ export default function DashboardPage() {
       </section>
 
       <section className="space-y-3">
+        <h2 className="text-lg font-bold text-navy">Phản hồi của HR về kết quả AI</h2>
+        <p className="text-sm text-muted">Chỉ dùng để theo dõi chất lượng AI. Phản hồi không tự sửa rubric, điểm hay mô hình.</p>
+        {data.feedback.total === 0 ? (
+          <p className="text-sm text-muted">Chưa có phản hồi nào. HR ghi phản hồi ở trang kết quả đánh giá của từng ứng viên.</p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-2 rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
+              <p className="text-sm">
+                <b className="text-2xl text-navy">{Math.round((data.feedback.agree / data.feedback.total) * 100)}%</b> đồng ý với AI
+                <span className="text-muted">
+                  {" "}
+                  ({data.feedback.agree} đồng ý, {data.feedback.disagree} không đồng ý / {data.feedback.total} phản hồi)
+                </span>
+              </p>
+              {data.feedback.weeks.length > 1 ? (
+                <ul className="space-y-1 text-xs text-muted">
+                  {data.feedback.weeks.map((w) => (
+                    <li key={w.week}>
+                      Tuần {w.week.split("-W")[1]}/{w.week.split("-W")[0]}: {w.agree} đồng ý, {w.disagree} không đồng ý
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+            <div className="space-y-2 rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
+              <p className="text-sm font-semibold text-navy">Lý do không đồng ý</p>
+              {data.feedback.by_category.length === 0 ? (
+                <p className="text-sm text-muted">Chưa có.</p>
+              ) : (
+                <ul className="space-y-2 text-sm">
+                  {data.feedback.by_category.map((c) => (
+                    <li key={c.category}>
+                      <div className="flex justify-between gap-2">
+                        <span>{c.label}</span>
+                        <b className="tabular-nums">{c.count}</b>
+                      </div>
+                      <div className="mt-1 h-1.5 rounded-full bg-background">
+                        <div className="h-1.5 rounded-full bg-navy" style={{ width: `${(c.count / Math.max(1, data.feedback.disagree)) * 100}%` }} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-navy">Agent vừa làm gì</h2>
           <Link href="/workflows" className="text-sm font-semibold text-orange hover:underline">

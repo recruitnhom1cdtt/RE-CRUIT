@@ -7,8 +7,10 @@ its source version and time (BR11). Only redacted text ever reaches the LLM.
 """
 
 import hashlib
+import io
 import re
 import uuid
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -146,6 +148,10 @@ def upload(db: Session, files: list[tuple[str, bytes]], role: Role, source: str 
         if len(data) > settings.max_upload_mb * 1024 * 1024:
             out.append({"filename": name, "status": "rejected", "message": f"Vượt quá {settings.max_upload_mb} MB."})
             continue
+        if not content_matches(ext, data):
+            out.append({"filename": name, "status": "rejected",
+                        "message": f"Nội dung file không phải {ext.upper()} thật (chỉ đổi đuôi file?)."})
+            continue
         sha = hashlib.sha256(data).hexdigest()
         same = db.execute(select(CandidateDocumentVersion, CandidateDocumentRecord.pool_candidate_id)
                           .join(CandidateDocumentRecord, CandidateDocumentRecord.id == CandidateDocumentVersion.document_id)
@@ -178,6 +184,22 @@ def upload(db: Session, files: list[tuple[str, bytes]], role: Role, source: str 
                           key=f"cv_uploaded:{ver.id}")
         out.append({"filename": name, "status": "uploaded", "pool_candidate_id": pc.id, "cv_version_id": ver.id})
     return out
+
+
+def content_matches(ext: str, data: bytes) -> bool:
+    """Check the real file type, not only the extension: PDF starts with %PDF-, DOCX is a zip with
+    word/document.xml."""
+    if ext == "pdf":
+        return data[:1024].lstrip().startswith(b"%PDF-")
+    if ext == "docx":
+        if not data.startswith(b"PK\x03\x04"):
+            return False
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                return "word/document.xml" in z.namelist()
+        except zipfile.BadZipFile:
+            return False
+    return False
 
 
 # ---------------------------------------------------------------- identity
@@ -351,7 +373,14 @@ def analyze(db: Session, pc_id: int, c, event_id: int | None = None) -> dict:
             data = structured.model_dump() if structured else {}
             n = (db.execute(select(func.max(CandidateProfileVersion.version))
                             .where(CandidateProfileVersion.pool_candidate_id == pc_id)).scalar() or 0) + 1
-            db.add(CandidateProfileVersion(pool_candidate_id=pc_id, version=n, source_version_id=ver.id, structured=data))
+            prev = latest_profile(db, pc_id)
+            conflicts = profile_conflicts(prev.structured, data) if prev is not None and prev.source_version_id != ver.id else None
+            db.add(CandidateProfileVersion(pool_candidate_id=pc_id, version=n, source_version_id=ver.id, structured=data,
+                                           conflicts=conflicts))
+            if conflicts:
+                log_action(db, "candidate_intelligence", "profile_conflicts", None, "pool_candidate", str(pc_id),
+                           f"{code(pc_id)}: CV mới không nhắc lại {_conflict_count(conflicts)} thông tin của hồ sơ cũ; "
+                           "giữ nguyên, chờ HR xem lại.")
             embedding = None
             if c.embedder is not None:
                 try:
@@ -371,6 +400,107 @@ def analyze(db: Session, pc_id: int, c, event_id: int | None = None) -> dict:
     orchestrator.emit(db, "candidate_profile_created", "pool_candidate", pc_id, {"cv_version_id": ver.id},
                       key=f"candidate_profile_created:{pc_id}:{ver.id}:{uuid.uuid4().hex[:6]}")
     return {"status": "analyzed", "pool_candidate_id": pc_id, "cv_version_id": ver.id}
+
+
+# ---------------------------------------------------------------- profile versions (HR review)
+PROFILE_KEYS = ("summary", "skills", "experience", "education", "projects")
+
+
+def latest_profile(db: Session, pc_id: int) -> CandidateProfileVersion | None:
+    return db.execute(select(CandidateProfileVersion).where(CandidateProfileVersion.pool_candidate_id == pc_id)
+                      .order_by(CandidateProfileVersion.version.desc()).limit(1)).scalar_one_or_none()
+
+
+def _item_label(item) -> str:
+    if isinstance(item, dict):
+        keys = ("title", "organization", "degree", "institution", "name", "period")
+        return " · ".join(str(item[k]) for k in keys if item.get(k))
+    return str(item)
+
+
+def profile_conflicts(old: dict | None, new: dict | None) -> dict | None:
+    """Information in the previous profile that the new CV no longer mentions. Old information is never
+    deleted automatically; HR looks at it (versions keep both)."""
+    old, new = old or {}, new or {}
+    out = {}
+    for key in ("skills", "experience", "education"):
+        new_labels = {normalize_for_match(_item_label(i)) for i in new.get(key) or []}
+        missing = [_item_label(i) for i in old.get(key) or []
+                   if _item_label(i) and normalize_for_match(_item_label(i)) not in new_labels]
+        if missing:
+            out[key] = missing
+    return out or None
+
+
+def _conflict_count(conflicts: dict) -> int:
+    return sum(len(conflicts.get(k) or []) for k in ("skills", "experience", "education"))
+
+
+def _clean_profile(data: dict) -> dict:
+    def strs(v):
+        return [str(x).strip() for x in (v or []) if str(x).strip()][:100]
+
+    def items(v, keys):
+        out = []
+        for x in (v or [])[:50]:
+            if isinstance(x, dict):
+                # Other fields the AI extracted (bullets, kind, ...) are kept as they were.
+                row = {**x, **{k: str(x.get(k) or "").strip()[:300] for k in keys}}
+                if any(row[k] for k in keys):
+                    out.append(row)
+        return out
+
+    return {"summary": str(data.get("summary") or "").strip()[:3000],
+            "skills": strs(data.get("skills")),
+            "experience": items(data.get("experience"), ("title", "organization", "period")),
+            "education": items(data.get("education"), ("degree", "institution", "period")),
+            "projects": items(data.get("projects"), ("name",))}
+
+
+def edit_profile(db: Session, pc_id: int, structured: dict, note: str, role: Role) -> CandidateProfileVersion:
+    """HR corrects data the AI extracted wrongly. Creates a new profile version (created_by=hr, with the
+    reason); older versions stay. Evaluations based on the old data are kept and marked stale."""
+    pc = get_candidate(db, pc_id)
+    prev = latest_profile(db, pc_id)
+    if prev is None:
+        raise AppError("no_profile", "Hồ sơ chưa được chuẩn hóa; chưa có gì để sửa.", 409)
+    if not (note or "").strip():
+        raise AppError("note_required", "Hãy ghi lý do sửa để lưu lịch sử.", 400)
+    data = _clean_profile(structured)
+    # Fields HR did not send (other keys the AI extracted) are kept from the previous version.
+    merged = {**(prev.structured or {}), **data}
+    if merged == (prev.structured or {}):
+        raise AppError("no_change", "Không có thay đổi nào so với phiên bản hiện tại.", 400)
+    pv = CandidateProfileVersion(pool_candidate_id=pc_id, version=prev.version + 1, source_version_id=prev.source_version_id,
+                                 structured=merged, created_by="hr", note=note.strip()[:1000])
+    db.add(pv)
+    pc.profile = {**(pc.profile or {}), "structured": merged, "source_version_id": prev.source_version_id}
+    n = 0
+    for m in db.execute(select(CandidateJobMatch).where(CandidateJobMatch.pool_candidate_id == pc_id,
+                                                        CandidateJobMatch.status == "evaluated")).scalars():
+        m.status = "stale"
+        n += 1
+    for e in db.execute(select(Candidate).where(Candidate.pool_candidate_id == pc_id)).scalars():
+        e.stale = True
+    changed = [k for k in PROFILE_KEYS if (prev.structured or {}).get(k) != merged.get(k)]
+    log_action(db, role.value, "profile_edited", None, "pool_candidate", str(pc_id),
+               f"HR sửa hồ sơ {code(pc_id)} (phiên bản {pv.version}; {', '.join(changed)}): {note.strip()[:200]}"
+               + (f". {n} kết quả cũ chuyển sang cần đánh giá lại." if n else ""))
+    db.flush()
+    orchestrator.emit(db, "candidate_profile_updated", "pool_candidate", pc_id, {"profile_version": pv.version},
+                      key=f"candidate_profile_updated:{pc_id}:{pv.version}")
+    db.commit()
+    return pv
+
+
+def review_conflicts(db: Session, pc_id: int, role: Role) -> None:
+    pv = latest_profile(db, pc_id)
+    if pv is None or not pv.conflicts or pv.conflicts.get("reviewed_at"):
+        raise AppError("no_conflicts", "Không có thông tin mâu thuẫn nào chờ xem.", 409)
+    pv.conflicts = {**pv.conflicts, "reviewed_by": role.value, "reviewed_at": _now().isoformat()}
+    log_action(db, role.value, "profile_conflicts_reviewed", None, "pool_candidate", str(pc_id),
+               f"HR đã xem thông tin mâu thuẫn của {code(pc_id)} (phiên bản hồ sơ {pv.version}).")
+    db.commit()
 
 
 @orchestrator.handler("permission_granted")
@@ -478,13 +608,23 @@ def summary(db: Session, pc: PoolCandidate, ident: PoolIdentity | None, role: Ro
     }
 
 
+def _matches_text(values, needle: str) -> bool:
+    return needle in normalize_for_match(" ".join(values))
+
+
 def list_candidates(db: Session, role: Role, status: str | None = None, permission: str | None = None,
-                    q: str | None = None) -> list[dict]:
+                    q: str | None = None, skill: str | None = None, experience: str | None = None,
+                    education: str | None = None) -> list[dict]:
     rows = db.execute(select(PoolCandidate, PoolIdentity).outerjoin(PoolIdentity, PoolIdentity.pool_candidate_id == PoolCandidate.id)
                       .order_by(PoolCandidate.id.desc())).all()
     out = []
     needle = normalize_for_match(q or "").strip()
+    filters = {k: normalize_for_match(v or "").strip() for k, v in
+               (("skills", skill), ("experience", experience), ("education", education))}
     for pc, ident in rows:
+        structured = (pc.profile or {}).get("structured") or {}
+        if any(f and not _matches_text([_item_label(i) for i in structured.get(k) or []], f) for k, f in filters.items()):
+            continue
         s = summary(db, pc, ident, role)
         if status and s["status"] != status:
             continue
@@ -515,7 +655,8 @@ def detail(db: Session, pc_id: int, role: Role) -> dict:
     profiles = db.execute(select(CandidateProfileVersion).where(CandidateProfileVersion.pool_candidate_id == pc_id)
                           .order_by(CandidateProfileVersion.version.desc())).scalars().all()
     out["profile_versions"] = [{"id": p.id, "version": p.version, "source_version_id": p.source_version_id,
-                                "structured": p.structured, "created_by": p.created_by, "created_at": p.created_at}
+                                "structured": p.structured, "created_by": p.created_by, "note": p.note,
+                                "conflicts": p.conflicts, "created_at": p.created_at}
                                for p in profiles]
     perms = db.execute(select(CandidatePermission).where(CandidatePermission.pool_candidate_id == pc_id)
                        .order_by(CandidatePermission.id.desc())).scalars().all()
@@ -537,7 +678,7 @@ def detail(db: Session, pc_id: int, role: Role) -> dict:
     out["contacts"] = [hr_actions.serialize_contact(db, c) for c in contacts]
     fb = db.execute(select(HRFeedback).join(Candidate, Candidate.id == HRFeedback.evaluation_id)
                     .where(Candidate.pool_candidate_id == pc_id).order_by(HRFeedback.id.desc())).scalars().all()
-    out["feedback"] = [hr_actions.serialize_feedback(f) for f in fb]
+    out["feedback"] = [hr_actions.serialize_feedback(f, db) for f in fb]
     return out
 
 

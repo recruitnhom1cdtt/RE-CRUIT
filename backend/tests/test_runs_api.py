@@ -111,7 +111,7 @@ def test_run_parses_each_cv_independently_and_keeps_pii_out(env):
         assert "@example.com" not in blob and "Phạm Hoàng Nam" not in blob
 
     with engine.connect() as conn:
-        audited = conn.execute(text("SELECT count(*) FROM audit_events WHERE action='pii_mapping_viewed' AND entity_id=:r"),
+        audited = conn.execute(text("SELECT count(*) FROM audit_events WHERE action='pii_mapping_viewed' AND entity_type='screening_run' AND entity_id=:r"),
                                {"r": str(run_id)}).scalar()
     assert audited == 2  # one audit row per identity view (HR + Hiring Manager above)
 

@@ -421,6 +421,11 @@ class CandidateProfileVersion(TimestampMixin, Base):
     source_version_id: Mapped[int | None] = mapped_column(ForeignKey("candidate_document_versions.id", ondelete="SET NULL"))
     structured: Mapped[dict] = mapped_column(JSONB)
     created_by: Mapped[str] = mapped_column(String(50), default="candidate_intelligence")
+    # Why HR corrected the extracted data (created_by = "hr"); audit trail.
+    note: Mapped[str | None] = mapped_column(Text)
+    # Items of the previous profile the new CV no longer mentions: {"skills": [...], "experience": [...],
+    # "education": [...], "reviewed_by": str | None, "reviewed_at": iso | None}. Never deleted automatically.
+    conflicts: Mapped[dict | None] = mapped_column(JSONB)
 
 
 class CandidatePermission(TimestampMixin, Base):
@@ -483,6 +488,8 @@ class HRFeedback(TimestampMixin, Base):
     evaluation_id: Mapped[str] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"))
     agree: Mapped[bool] = mapped_column(Boolean)
     reason: Mapped[str | None] = mapped_column(Text)
+    # cv_missing_data | parsing_error | wrong_evidence | rubric_unsuitable | unreasonable_assessment | other
+    reason_category: Mapped[str | None] = mapped_column(String(30))
     criterion_id: Mapped[str | None] = mapped_column(String(10))
     role: Mapped[str] = mapped_column(String(50))
 

@@ -7,7 +7,7 @@ import { Button, Card, ErrorText, Hint, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { fmtTime } from "@/lib/format";
 import { useRole } from "@/lib/role";
-import type { Contact, HRFeedback, Match } from "@/lib/types";
+import { FEEDBACK_CATEGORY_LABEL, type Contact, type FeedbackCategory, type HRFeedback, type Match } from "@/lib/types";
 
 type Link_ = { evaluation_id: string; stale: boolean; pool_candidate_id: number | null; candidate_code: string | null; match: Match | null; contacts: Contact[] };
 
@@ -18,6 +18,7 @@ export function FeedbackPanel({ evaluationId }: { evaluationId: string }) {
   const [link, setLink] = useState<Link_ | null>(null);
   const [agree, setAgree] = useState<boolean | null>(null);
   const [reason, setReason] = useState("");
+  const [category, setCategory] = useState<FeedbackCategory | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,8 +33,9 @@ export function FeedbackPanel({ evaluationId }: { evaluationId: string }) {
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/evaluations/${evaluationId}/feedback`, role, { method: "POST", body: JSON.stringify({ agree, reason: reason || null }) });
+      await api(`/api/evaluations/${evaluationId}/feedback`, role, { method: "POST", body: JSON.stringify({ agree, reason: reason || null, reason_category: agree ? null : category || null }) });
       setReason("");
+      setCategory("");
       setAgree(null);
       load();
     } catch (e) {
@@ -57,7 +59,13 @@ export function FeedbackPanel({ evaluationId }: { evaluationId: string }) {
             {items.map((f) => (
               <li key={f.id}>
                 <b className={f.agree ? "text-emerald-700" : "text-red-600"}>{f.agree ? "Đồng ý" : "Không đồng ý"}</b>
-                {f.reason ? `: ${f.reason}` : ""} <span className="text-muted">· {fmtTime(f.created_at)}</span>
+                {f.reason_category_label ? <span className="ml-1 rounded bg-background px-1.5 py-0.5 text-xs ring-1 ring-border">{f.reason_category_label}</span> : null}
+                {f.reason ? `: ${f.reason}` : ""}{" "}
+                <span className="text-muted">
+                  · {f.role === "hiring_manager" ? "Hiring Manager" : "HR"} · {fmtTime(f.created_at)}
+                  {f.cv_version ? ` · CV v${f.cv_version}` : ""}
+                  {f.rubric_version ? ` · rubric v${f.rubric_version}` : ""}
+                </span>
               </li>
             ))}
           </ul>
@@ -72,12 +80,30 @@ export function FeedbackPanel({ evaluationId }: { evaluationId: string }) {
         </div>
         {agree !== null ? (
           <div className="space-y-2">
+            {agree === false ? (
+              <fieldset className="text-sm">
+                <legend className="mb-1">Loại lý do (bắt buộc)</legend>
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(FEEDBACK_CATEGORY_LABEL) as FeedbackCategory[]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={category === k}
+                      onClick={() => setCategory(k)}
+                      className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${category === k ? "bg-navy text-white ring-navy" : "bg-surface text-muted ring-border hover:text-navy"}`}
+                    >
+                      {FEEDBACK_CATEGORY_LABEL[k]}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            ) : null}
             <label className="block text-sm">
               {agree ? "Ghi chú (không bắt buộc)" : "Lý do không đồng ý (bắt buộc)"}
               <textarea className={`${inputClass} min-h-[4rem]`} value={reason} onChange={(e) => setReason(e.target.value)} />
             </label>
             <ErrorText message={error} />
-            <Button onClick={save} loading={busy} disabled={!agree && !reason.trim()}>
+            <Button onClick={save} loading={busy} disabled={!agree && (!reason.trim() || !category)}>
               Lưu phản hồi
             </Button>
           </div>

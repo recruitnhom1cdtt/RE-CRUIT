@@ -35,10 +35,16 @@ async def upload(db: DB, role: HR, files: Annotated[list[UploadFile], File()],
 
 
 @router.get("/api/candidates")
-def list_candidates(db: DB, role: HR, status: str | None = None, permission: str | None = None, q: str | None = None):
+def list_candidates(db: DB, role: HR, status: str | None = None, permission: str | None = None, q: str | None = None,
+                    skill: str | None = None, experience: str | None = None, education: str | None = None,
+                    page: int = 1, page_size: int = 20):
+    """Search and filter the pool (keyword, skill, experience, education, status, permission), paged."""
     db.add(AuditEvent(actor_role=role.value, action="pii_mapping_viewed", entity_type="pool", entity_id="list"))
     db.commit()
-    return pool.list_candidates(db, role, status, permission, q)
+    page, page_size = max(1, page), min(max(1, page_size), 100)
+    rows = pool.list_candidates(db, role, status, permission, q, skill=skill, experience=experience, education=education)
+    return {"items": rows[(page - 1) * page_size: page * page_size], "total": len(rows), "page": page,
+            "page_size": page_size}
 
 
 @router.get("/api/candidates/stats")
@@ -69,6 +75,24 @@ class PermissionIn(BaseModel):
 @router.post("/api/candidates/{pc_id}/permissions")
 def record_permission(pc_id: int, body: PermissionIn, db: DB, role: HR):
     pool.record_permission(db, pc_id, body.status, role, body.scope, body.method, body.evidence, body.expires_at)
+    return pool.detail(db, pc_id, role)
+
+
+class ProfileIn(BaseModel):
+    structured: dict
+    note: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/api/candidates/{pc_id}/profile")
+def edit_profile(pc_id: int, body: ProfileIn, db: DB, role: HR):
+    """HR corrects extracted data: a new profile version (created_by=hr, with the reason); history is kept."""
+    pool.edit_profile(db, pc_id, body.structured, body.note, role)
+    return pool.detail(db, pc_id, role)
+
+
+@router.post("/api/candidates/{pc_id}/profile/review-conflicts")
+def review_conflicts(pc_id: int, db: DB, role: HR):
+    pool.review_conflicts(db, pc_id, role)
     return pool.detail(db, pc_id, role)
 
 
@@ -119,6 +143,7 @@ def evaluate(match_id: int, db: DB, role: HR):
 class FeedbackIn(BaseModel):
     agree: bool
     reason: str | None = Field(default=None, max_length=2000)
+    reason_category: str | None = Field(default=None, max_length=30)
     criterion_id: str | None = Field(default=None, max_length=10)
 
 
@@ -129,7 +154,8 @@ def get_feedback(evaluation_id: str, db: DB, _: ANY):
 
 @router.post("/api/evaluations/{evaluation_id}/feedback")
 def add_feedback(evaluation_id: str, body: FeedbackIn, db: DB, role: ANY):
-    return hr_actions.add_feedback(db, evaluation_id, body.agree, body.reason, role, body.criterion_id)
+    return hr_actions.add_feedback(db, evaluation_id, body.agree, body.reason, role, body.criterion_id,
+                                   body.reason_category)
 
 
 @router.get("/api/evaluations/{evaluation_id}/link")

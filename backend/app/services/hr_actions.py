@@ -25,30 +25,75 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+FEEDBACK_CATEGORIES = ("cv_missing_data", "parsing_error", "wrong_evidence", "rubric_unsuitable",
+                       "unreasonable_assessment", "other")
+FEEDBACK_CATEGORY_VI = {"cv_missing_data": "CV thiếu dữ liệu", "parsing_error": "Đọc CV sai",
+                        "wrong_evidence": "Bằng chứng sai", "rubric_unsuitable": "Rubric chưa phù hợp",
+                        "unreasonable_assessment": "Đánh giá chưa hợp lý", "other": "Lý do khác"}
+
+
 def add_feedback(db: Session, evaluation_id: str, agree: bool, reason: str | None, role: Role,
-                 criterion_id: str | None = None) -> dict:
+                 criterion_id: str | None = None, reason_category: str | None = None) -> dict:
     ev = db.get(Candidate, evaluation_id)
     if ev is None:
         raise AppError("evaluation_not_found", "Không tìm thấy kết quả đánh giá.", 404)
-    if not agree and not (reason or "").strip():
-        raise AppError("reason_required", "Khi không đồng ý, hãy ghi lý do để nhóm xem lại.", 400)
+    if agree:
+        reason_category = None
+    else:
+        if reason_category not in FEEDBACK_CATEGORIES:
+            raise AppError("reason_category_required", "Khi không đồng ý, hãy chọn loại lý do.", 400)
+        if not (reason or "").strip():
+            raise AppError("reason_required", "Khi không đồng ý, hãy ghi lý do để nhóm xem lại.", 400)
     fb = HRFeedback(evaluation_id=evaluation_id, agree=agree, reason=(reason or "").strip() or None,
-                    criterion_id=criterion_id, role=role.value)
+                    reason_category=reason_category, criterion_id=criterion_id, role=role.value)
     db.add(fb)
     log_action(db, role.value, "hr_feedback", None, "evaluation", evaluation_id,
                f"{'Đồng ý' if agree else 'Không đồng ý'} với đánh giá {evaluation_id}"
+               + (f" [{FEEDBACK_CATEGORY_VI[reason_category]}]" if reason_category else "")
                + (f": {fb.reason[:200]}" if fb.reason else "") + " (không thay đổi rubric hay điểm)")
     db.commit()
-    return serialize_feedback(fb)
+    return serialize_feedback(fb, db)
 
 
-def serialize_feedback(f: HRFeedback) -> dict:
-    return {"id": f.id, "evaluation_id": f.evaluation_id, "agree": f.agree, "reason": f.reason,
-            "criterion_id": f.criterion_id, "role": f.role, "created_at": f.created_at}
+def serialize_feedback(f: HRFeedback, db: Session | None = None) -> dict:
+    out = {"id": f.id, "evaluation_id": f.evaluation_id, "agree": f.agree, "reason": f.reason,
+           "reason_category": f.reason_category,
+           "reason_category_label": FEEDBACK_CATEGORY_VI.get(f.reason_category) if f.reason_category else None,
+           "criterion_id": f.criterion_id, "role": f.role, "created_at": f.created_at}
+    if db is not None:
+        # Which CV version and rubric version the feedback was about (traceability).
+        ev = db.get(Candidate, f.evaluation_id)
+        if ev is not None:
+            from app.db.models import CandidateDocumentVersion, Rubric, ScreeningRun
+            ver = db.get(CandidateDocumentVersion, ev.cv_version_id) if ev.cv_version_id else None
+            run = db.get(ScreeningRun, ev.run_id)
+            rub = db.get(Rubric, run.rubric_id) if run is not None else None
+            out["cv_version"] = ver.version if ver else None
+            out["rubric_version"] = rub.version if rub else None
+    return out
+
+
+def feedback_stats(db: Session) -> dict:
+    """Feedback trend for quality monitoring only (BR18): agree/disagree and reasons, per week."""
+    rows = db.execute(select(HRFeedback).order_by(HRFeedback.id)).scalars().all()
+    by_category: dict[str, int] = {}
+    weeks: dict[str, dict] = {}
+    for f in rows:
+        if not f.agree:
+            key = f.reason_category or "uncategorized"
+            by_category[key] = by_category.get(key, 0) + 1
+        wk = f.created_at.strftime("%G-W%V") if f.created_at else "?"
+        w = weeks.setdefault(wk, {"week": wk, "agree": 0, "disagree": 0})
+        w["agree" if f.agree else "disagree"] += 1
+    labels = {**FEEDBACK_CATEGORY_VI, "uncategorized": "Chưa phân loại"}
+    return {"total": len(rows), "agree": sum(1 for f in rows if f.agree), "disagree": sum(1 for f in rows if not f.agree),
+            "by_category": [{"category": k, "label": labels.get(k, k), "count": v}
+                            for k, v in sorted(by_category.items(), key=lambda kv: -kv[1])],
+            "weeks": list(weeks.values())[-8:]}
 
 
 def feedback_for(db: Session, evaluation_id: str) -> list[dict]:
-    return [serialize_feedback(f) for f in db.execute(select(HRFeedback).where(HRFeedback.evaluation_id == evaluation_id)
+    return [serialize_feedback(f, db) for f in db.execute(select(HRFeedback).where(HRFeedback.evaluation_id == evaluation_id)
                                                       .order_by(HRFeedback.id.desc())).scalars()]
 
 

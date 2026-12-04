@@ -223,7 +223,30 @@ export type Contact = {
   created_at: string;
 };
 
-export type HRFeedback = { id: number; evaluation_id: string; agree: boolean; reason: string | null; role: string; created_at: string };
+export type FeedbackCategory = "cv_missing_data" | "parsing_error" | "wrong_evidence" | "rubric_unsuitable" | "unreasonable_assessment" | "other";
+export const FEEDBACK_CATEGORY_LABEL: Record<FeedbackCategory, string> = {
+  cv_missing_data: "CV thiếu dữ liệu",
+  parsing_error: "Đọc CV sai",
+  wrong_evidence: "Bằng chứng sai",
+  rubric_unsuitable: "Rubric chưa phù hợp",
+  unreasonable_assessment: "Đánh giá chưa hợp lý",
+  other: "Lý do khác",
+};
+export type HRFeedback = {
+  id: number;
+  evaluation_id: string;
+  agree: boolean;
+  reason: string | null;
+  reason_category: FeedbackCategory | null;
+  reason_category_label: string | null;
+  cv_version?: number | null;
+  rubric_version?: number | null;
+  role: string;
+  created_at: string;
+};
+export type ProfileConflicts = { skills?: string[]; experience?: string[]; education?: string[]; reviewed_by?: string | null; reviewed_at?: string | null };
+export type ProfileVersion = { id: number; version: number; source_version_id: number | null; structured: Record<string, unknown>; created_by: string; note: string | null; conflicts: ProfileConflicts | null; created_at: string };
+export type Paged<T> = { items: T[]; total: number; page: number; page_size: number };
 
 export type IdentityMatch = {
   id: number;
@@ -238,7 +261,7 @@ export type IdentityMatch = {
 
 export type PoolCandidateDetail = PoolCandidateSummary & {
   cv_versions: { id: number; version: number; status: string; status_label: string; original_filename: string | null; source: string | null; file_type: string; injection_suspected: boolean; parse_warnings: string[]; error: string | null; created_at: string }[];
-  profile_versions: { id: number; version: number; source_version_id: number | null; structured: Record<string, unknown>; created_by: string; created_at: string }[];
+  profile_versions: ProfileVersion[];
   permissions: { id: number; status: PermissionStatus; status_label: string; scope: PermissionScope | null; scope_label: string | null; method: string | null; evidence: string | null; granted_at: string | null; expires_at: string | null; recorded_by: string; created_at: string }[];
   identity_matches: IdentityMatch[];
   matches: Match[];
@@ -281,6 +304,13 @@ export type Dashboard = {
   pool: { total: number; by_status: Record<string, number>; by_permission: Record<string, number>; evaluations: number };
   matches: { by_status: Record<string, number> };
   events: { by_status: Record<string, number> };
+  feedback: {
+    total: number;
+    agree: number;
+    disagree: number;
+    by_category: { category: string; label: string; count: number }[];
+    weeks: { week: string; agree: number; disagree: number }[];
+  };
   recent_agent_runs: AgentRunRow[];
   tasks: DashTask[];
 };
