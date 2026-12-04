@@ -13,6 +13,7 @@ from app.db.session import get_db
 from app.schemas.common import ParseStatus
 from app.services import matching, positions
 from app.services.documents import parse_document, segments_to_text
+from app.services.jd_agent import SpecialRequirement
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -146,6 +147,17 @@ class ChatIn(BaseModel):
 def chat(job_id: int, body: ChatIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
     """HR talks to the Job Creation Agent about the JD."""
     return positions.chat(db, job_id, body.message, role, _llm())
+
+
+class SpecialRequirementsIn(BaseModel):
+    items: list[SpecialRequirement] = Field(default_factory=list, max_length=5)
+
+
+@router.put("/{job_id}/special-requirements")
+def set_special_requirements(job_id: int, body: SpecialRequirementsIn, db: DB,
+                             role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """HR declares special requirements on protected attributes; the Hiring Manager approves them with the JD."""
+    return positions.set_special_requirements(db, job_id, body.items, role)
 
 
 @router.post("/{job_id}/submit-approval")

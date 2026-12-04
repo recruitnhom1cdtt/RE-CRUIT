@@ -124,6 +124,7 @@ export type JobDetail = Position & {
   conversation: ChatMessage[];
   jd_versions: { id: number; version: number; source: string; source_label: string; note: string | null; created_by: string; created_at: string; text: string }[];
   rubrics: { id: number; version: number; status: RubricStatus; created_at: string; approved_at: string | null; jd_version: number | null }[];
+  special_requirements?: SpecialRequirement[];
 };
 
 // ---------------------------------------------------------------- Candidate Pool
@@ -554,8 +555,37 @@ export type Requisition = {
   responsibilities: string;
   must_have: string;
   nice_to_have?: string | null;
+  summary?: string | null;
+  salary_benefits?: string | null;
+  application_deadline?: string | null;
+  application_documents?: string | null;
+  application_guide?: string | null;
+  special_requirements?: SpecialRequirementInput[];
   notes?: string | null;
   language: "vi" | "en";
+};
+
+/** Protected attributes: never a criterion for the AI. A position may declare a special requirement on one only
+ * with HR's confirmation, a job-related justification and the Hiring Manager's approval; HR checks it by hand. */
+export const PROTECTED_ATTRIBUTE_LABEL = {
+  gender: "Giới tính",
+  age: "Độ tuổi",
+  appearance: "Ngoại hình",
+  hometown: "Quê quán",
+  marital_status: "Tình trạng hôn nhân",
+} as const;
+export type ProtectedAttribute = keyof typeof PROTECTED_ATTRIBUTE_LABEL;
+export type SpecialRequirementInput = {
+  attribute: ProtectedAttribute;
+  requirement: string;
+  justification: string;
+  hr_confirmed: boolean;
+};
+export type SpecialRequirement = SpecialRequirementInput & {
+  attribute_label: string;
+  status: "pending_approval" | "approved";
+  approved_at: string | null;
+  approved_by_role?: string;
 };
 
 export const LEVEL_LABEL: Record<Requisition["level"], string> = {

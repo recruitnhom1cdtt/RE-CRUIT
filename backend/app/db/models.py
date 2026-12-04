@@ -70,6 +70,9 @@ class Job(TimestampMixin, Base):
     requisition: Mapped[dict | None] = mapped_column(JSONB)
     # JD agent output kept for review: requirements with their source, checks, open questions for the HM
     jd_draft: Mapped[dict | None] = mapped_column(JSONB)
+    # Requirements on protected attributes (gender, age, ...) with HR confirmation, justification and approval
+    # status. Never part of the JD text or the rubric; never scored by the AI (services/protected.py).
+    special_requirements: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
     # Job Position lifecycle: draft -> pending_approval -> open -> paused / closed / cancelled.
     # Only `open` positions take part in matching (BR01).
     status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")

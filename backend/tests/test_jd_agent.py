@@ -135,3 +135,67 @@ def test_requisition_needs_must_haves(env):
     client, _ = env
     r = client.post("/api/requisitions", headers=HR, json={**REQ, "must_have": ""})
     assert r.status_code == 422
+
+
+# ---------------------------------------------------------------- 7-section JD + protected attributes
+def test_jd_has_the_seven_sections_and_no_invented_salary():
+    final, _ = jd_agent.finalize(_req(salary_benefits="Phụ cấp 3 triệu/tháng", application_deadline="31/12/2026"),
+                                 LLMJDDraft(**GOOD))
+    jd = jd_agent.render_jd(_req(salary_benefits="Phụ cấp 3 triệu/tháng", application_deadline="31/12/2026"), final)
+    positions_ = [jd.index(h) for h in jd_agent.SECTIONS]
+    assert positions_ == sorted(positions_)  # all 7 headings, in order
+    assert "Phụ cấp 3 triệu/tháng" in jd and "31/12/2026" in jd
+    bare = jd_agent.render_jd(_req(), final)
+    assert "HR bổ sung" in bare  # salary/deadline are never made up
+
+
+def test_only_hr_confirmed_special_requirements_are_kept():
+    sr = {"attribute": "gender", "requirement": "Nữ", "justification": "Công việc tư vấn tại phòng thay đồ nữ.",
+          "hr_confirmed": True}
+    out = jd_agent.special_requirements_for(_req(special_requirements=[sr, {**sr, "attribute": "age", "hr_confirmed": False}]))
+    assert [s["attribute"] for s in out] == ["gender"] and out[0]["status"] == "pending_approval"
+    assert "Nữ" not in jd_agent.render_jd(_req(special_requirements=[sr]), jd_agent.finalize(_req(), LLMJDDraft(**GOOD))[0])
+
+
+def test_protected_criteria_never_reach_the_rubric():
+    from app.agents.nodes.job_analysis import LLMRubricProposal, build_draft
+
+    prop = LLMRubricProposal(**RUBRIC_PROPOSAL)
+    bad = prop.criteria[0].model_copy(update={"name": "Độ tuổi phù hợp", "jd_requirement": "Dưới 25 tuổi"})
+    draft = build_draft(prop.model_copy(update={"criteria": prop.criteria + [bad]}), "intern")
+    assert all("tuổi" not in c.name.lower() for c in draft.draft.criteria)
+    assert any("Dưới 25 tuổi" in e.requirement for e in draft.excluded_requirements)
+
+
+def test_special_requirements_need_confirmation_and_hm_approval(env):
+    client, _ = env
+    out = client.post("/api/requisitions", headers=HR, json=REQ).json()
+    jid, rid = out["job_id"], out["rubric_id"]
+    sr = {"attribute": "appearance", "requirement": "Chiều cao từ 1m60", "hr_confirmed": False,
+          "justification": "Người mẫu trình diễn đồng phục theo kích cỡ chuẩn của nhà may."}
+    r = client.put(f"/api/jobs/{jid}/special-requirements", headers=HR, json={"items": [sr]})
+    assert r.status_code == 422
+    assert client.put(f"/api/jobs/{jid}/special-requirements", headers=HM,
+                      json={"items": [{**sr, "hr_confirmed": True}]}).status_code == 403
+    job = client.put(f"/api/jobs/{jid}/special-requirements", headers=HR, json={"items": [{**sr, "hr_confirmed": True}]}).json()
+    assert job["special_requirements"][0]["status"] == "pending_approval"
+    assert "1m60" not in job["raw_text"]  # never in the JD the AI reads for the rubric
+    # A rubric criterion on a protected attribute is refused, even when HR types it in.
+    rub = client.get(f"/api/rubrics/{rid}", headers=HR).json()
+    crit = [{k: c[k] for k in ("name", "description", "priority", "competency_group", "weight_raw",
+                               "accepted_evidence_types", "level_descriptors") if k in c} for c in rub["criteria"]]
+    crit[0]["name"] = "Ngoại hình ưa nhìn"
+    r = client.put(f"/api/rubrics/{rid}", headers=HR, json={"competency_groups": rub["competency_groups"], "criteria": crit})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "protected_attribute_criterion"
+    client.post(f"/api/jobs/{jid}/submit-approval", headers=HR)
+    job = client.post(f"/api/jobs/{jid}/approve", headers=HM).json()
+    assert job["special_requirements"][0]["status"] == "approved"
+
+
+def test_pii_removes_appearance_fields():
+    from app.schemas.cv import CVSegment
+    from app.services.pii import redact_segments
+
+    segs = [CVSegment(segment_id=f"s{i}", text=t) for i, t in enumerate(["Chiều cao: 1m70", "Cân nặng: 60kg", "Kỹ năng: SQL"])]
+    out = " ".join(s.text for s in redact_segments(segs).segments)
+    assert "1m70" not in out and "60kg" not in out and "SQL" in out

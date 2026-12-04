@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, inputClass } from "@/components/ui";
+import { SpecialRequirementsPanel } from "@/components/SpecialRequirements";
 import { ApiError, api } from "@/lib/api";
 import { ROLE_LABELS, useRole } from "@/lib/role";
 import {
@@ -436,6 +437,8 @@ export default function RubricPage() {
           Hệ thống tự quy đổi tổng trọng số về 100% khi lưu. Trọng số do con người quyết định, AI không tự đặt trọng số.
         </p>
       </Card>
+
+      <SpecialRequirementsPanel key={`sr-${rubric.status}`} jobId={rubric.job_id} editable={false} compact />
 
       {rubric.excluded_requirements.length ? (
         <Card title="Yêu cầu không đưa vào chấm điểm (AI đề xuất)">

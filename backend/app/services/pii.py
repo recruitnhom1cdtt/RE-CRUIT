@@ -34,6 +34,7 @@ _LABELS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"^(ảnh|ảnh chân dung|photo|picture)$", re.I), "photo", "[PHOTO]"),
     (re.compile(r"^(facebook|fb|zalo|instagram|tiktok|linkedin|twitter|x)$", re.I), "social", "[SOCIAL]"),
     (re.compile(r"^(tôn giáo|religion|dân tộc|ethnicity)$", re.I), "other_sensitive", "[SENSITIVE]"),
+    (re.compile(r"^(chiều cao|cân nặng|ngoại hình|height|weight|appearance)$", re.I), "other_sensitive", "[SENSITIVE]"),
 ]
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")

@@ -93,6 +93,18 @@ def default_weights(priorities: list[Priority]) -> list[float]:
 
 
 def build_draft(proposal: LLMRubricProposal, seniority: str | None, jd_text: str = "") -> RubricProposal:
+    # Protected attributes are never criteria, whatever the JD or the model said (services/protected.py).
+    from app.services.protected import mentions_protected
+
+    blocked = [c for c in proposal.criteria
+               if mentions_protected(f"{c.name} {c.description} {c.jd_requirement} {c.supported_descriptor}")]
+    if blocked:
+        proposal = proposal.model_copy(update={
+            "criteria": [c for c in proposal.criteria if c not in blocked],
+            "excluded_requirements": list(proposal.excluded_requirements) + [
+                ExcludedRequirement(requirement=c.jd_requirement or c.name,
+                                    reason="Thuộc tính được bảo vệ (giới tính, tuổi, ngoại hình, quê quán, hôn nhân): "
+                                           "AI không dùng để chấm hay lọc CV.") for c in blocked]})
     groups: list[str] = []
     for g in proposal.competency_groups:
         g = g.strip()

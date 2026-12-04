@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Stepper } from "@/components/Flow";
+import { POLICY_TEXT, SpecialRequirementsEditor, specialRequirementsProblem } from "@/components/SpecialRequirements";
 import { Button, Card, ConfirmButton, ErrorText, Hint, PageHeader, fileInputClass, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { useRole } from "@/lib/role";
@@ -20,6 +21,12 @@ const EMPTY: Requisition = {
   responsibilities: "",
   must_have: "",
   nice_to_have: "",
+  summary: "",
+  salary_benefits: "",
+  application_deadline: "",
+  application_documents: "",
+  application_guide: "",
+  special_requirements: [],
   notes: "",
   language: "vi",
 };
@@ -44,7 +51,8 @@ export default function NewRequisitionPage() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"agent" | "upload">("agent");
   const set = <K extends keyof Requisition>(k: K, v: Requisition[K]) => setF((x) => ({ ...x, [k]: v }));
-  const ready = f.title.trim().length >= 2 && f.must_have.trim().length >= 2;
+  const srProblem = specialRequirementsProblem(f.special_requirements ?? []);
+  const ready = f.title.trim().length >= 2 && f.must_have.trim().length >= 2 && !srProblem;
 
   const submit = async () => {
     setBusy(true);
@@ -96,12 +104,12 @@ export default function NewRequisitionPage() {
       {mode === "upload" ? <UploadJD /> : null}
       {mode === "agent" ? (
       <>
-      <Card title="Thông tin vị trí">
+      <Card title="1. Thông tin vị trí">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Tên vị trí *">
             <input className={inputClass} value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="VD: Thực tập sinh Business Analyst" />
           </Field>
-          <Field label="Bộ phận">
+          <Field label="Phòng ban">
             <input className={inputClass} value={f.department ?? ""} onChange={(e) => set("department", e.target.value)} />
           </Field>
           <Field label="Cấp bậc *">
@@ -134,23 +142,56 @@ export default function NewRequisitionPage() {
           </Field>
         </div>
       </Card>
-      <Card title="Nhu cầu công việc">
-        <Field label="Nhiệm vụ chính" hint="Mỗi dòng một ý. Ghi ngắn, agent sẽ viết lại cho rõ.">
+      <Card title="2. Tổng quan công việc">
+        <Field label="Mục đích và vai trò của vị trí" hint="Vị trí này sinh ra để làm gì, đóng góp gì cho nhóm. Để trống thì agent tự viết, HR rà lại.">
+          <textarea className={`${inputClass} min-h-16`} value={f.summary ?? ""} onChange={(e) => set("summary", e.target.value)} />
+        </Field>
+      </Card>
+      <Card title="3. Trách nhiệm chính">
+        <Field label="Nhiệm vụ và công việc cần thực hiện" hint="Mỗi dòng một ý. Ghi ngắn, agent sẽ viết lại cho rõ.">
           <textarea className={`${inputClass} min-h-24`} value={f.responsibilities} onChange={(e) => set("responsibilities", e.target.value)} />
         </Field>
-        <Field label="Yêu cầu bắt buộc *" hint="Mỗi dòng một năng lực ứng viên phải có. Agent giữ nguyên các yêu cầu này và không tự thêm yêu cầu bắt buộc.">
+      </Card>
+      <Card title="4. Yêu cầu bắt buộc">
+        <Field label="Trình độ, kinh nghiệm, kiến thức, kỹ năng cần có *" hint="Mỗi dòng một yêu cầu. Agent giữ nguyên các yêu cầu này và không tự thêm yêu cầu bắt buộc.">
           <textarea className={`${inputClass} min-h-24`} value={f.must_have} onChange={(e) => set("must_have", e.target.value)} />
         </Field>
-        <Field label="Yêu cầu mong muốn / điểm cộng" hint="Mỗi dòng một ý.">
+      </Card>
+      <Card title="5. Yêu cầu ưu tiên">
+        <Field label="Năng lực, kinh nghiệm là lợi thế" hint="Mỗi dòng một ý.">
           <textarea className={`${inputClass} min-h-20`} value={f.nice_to_have ?? ""} onChange={(e) => set("nice_to_have", e.target.value)} />
         </Field>
+      </Card>
+      <Card title="6. Lương và phúc lợi">
+        <Field label="Mức lương, thưởng, chế độ đãi ngộ" hint="Mỗi dòng một ý. Agent không tự viết mục này; để trống thì JD ghi “HR bổ sung”.">
+          <textarea className={`${inputClass} min-h-20`} value={f.salary_benefits ?? ""} onChange={(e) => set("salary_benefits", e.target.value)} />
+        </Field>
+      </Card>
+      <Card title="7. Thông tin ứng tuyển">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Hạn ứng tuyển" hint="VD: 31/12/2026">
+            <input className={inputClass} value={f.application_deadline ?? ""} onChange={(e) => set("application_deadline", e.target.value)} />
+          </Field>
+          <Field label="Hồ sơ cần nộp" hint="VD: CV, bảng điểm, portfolio">
+            <input className={inputClass} value={f.application_documents ?? ""} onChange={(e) => set("application_documents", e.target.value)} />
+          </Field>
+        </div>
+        <Field label="Hướng dẫn ứng tuyển" hint="Nộp ở đâu, tiêu đề email, liên hệ ai.">
+          <textarea className={`${inputClass} min-h-16`} value={f.application_guide ?? ""} onChange={(e) => set("application_guide", e.target.value)} />
+        </Field>
+      </Card>
+      <Card title="Yêu cầu đặc thù (không bắt buộc)">
+        <Hint>
+          {POLICY_TEXT} Yêu cầu đặc thù không được ghi vào JD và không thành tiêu chí rubric. Nếu viết các yêu cầu này vào những mục trên, agent sẽ loại
+          bỏ và cảnh báo (Bộ luật Lao động 2019, Điều 8).
+        </Hint>
+        <SpecialRequirementsEditor value={f.special_requirements ?? []} onChange={(v) => set("special_requirements", v)} />
+      </Card>
+      <Card>
         <Field label="Ghi chú cho HR">
           <textarea className={`${inputClass} min-h-16`} value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
         </Field>
-        <Hint>
-          Không ghi yêu cầu về giới tính, tuổi, ngoại hình, quê quán, tình trạng hôn nhân: agent sẽ loại bỏ và cảnh báo (Bộ luật Lao động 2019,
-          Điều 8). Agent không tự viết mức lương, phúc lợi; HR bổ sung khi rà soát.
-        </Hint>
+        {srProblem ? <p className="text-sm text-amber-700">{srProblem}</p> : null}
         <ErrorText message={error} />
         <div>
           <ConfirmButton

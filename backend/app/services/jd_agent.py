@@ -30,13 +30,28 @@ from app.db.models import Job
 from app.services.agent_log import log_action
 from app.services.llm import DocumentBlock, LLMError, StructuredLLM
 from app.services.normalization import normalize_for_match
+from app.services.protected import ATTRIBUTES, mentions_protected
 
-DRAFT_PROMPT = ("draft_jd", "v1")
+DRAFT_PROMPT = ("draft_jd", "v2")  # v2: 7-section JD structure
 MAX_ROUNDS = 2  # first draft + one correction round
 
 LEVELS = {"intern": "Thực tập sinh", "fresher": "Fresher", "junior": "Junior", "middle": "Middle",
           "senior": "Senior", "lead": "Trưởng nhóm"}
-PRIORITY_VI = {"must_have": "Yêu cầu bắt buộc", "should_have": "Yêu cầu mong muốn", "nice_to_have": "Điểm cộng"}
+PRIORITY_VI = {"must_have": "Yêu cầu bắt buộc", "should_have": "Yêu cầu ưu tiên", "nice_to_have": "Điểm cộng"}
+
+# The 7 sections every JD follows (team feedback 04/12/2026).
+SECTIONS = ("1. Thông tin vị trí", "2. Tổng quan công việc", "3. Trách nhiệm chính", "4. Yêu cầu bắt buộc",
+            "5. Yêu cầu ưu tiên", "6. Lương và phúc lợi", "7. Thông tin ứng tuyển")
+
+
+class SpecialRequirement(BaseModel):
+    """A requirement on a protected attribute, allowed only with HR confirmation, a justification tied to the
+    job and the Hiring Manager's approval. Never scored by the AI; HR checks it by hand."""
+
+    attribute: Literal["gender", "age", "appearance", "hometown", "marital_status"]
+    requirement: str = Field(min_length=2, max_length=300)
+    justification: str = Field(min_length=10, max_length=1000)
+    hr_confirmed: bool
 
 
 class Requisition(BaseModel):
@@ -49,9 +64,15 @@ class Requisition(BaseModel):
     employment_type: str | None = Field(default=None, max_length=100)
     location: str | None = Field(default=None, max_length=200)
     reason: str | None = Field(default=None, max_length=300, description="Lý do tuyển: thay thế, mở rộng...")
+    summary: str | None = Field(default=None, max_length=2000, description="Mục đích và vai trò của vị trí")
     responsibilities: str = Field(default="", max_length=3000)
     must_have: str = Field(min_length=2, max_length=3000)
     nice_to_have: str | None = Field(default=None, max_length=3000)
+    salary_benefits: str | None = Field(default=None, max_length=2000, description="Lương, thưởng, đãi ngộ (HR nhập)")
+    application_deadline: str | None = Field(default=None, max_length=100)
+    application_documents: str | None = Field(default=None, max_length=1000)
+    application_guide: str | None = Field(default=None, max_length=1000)
+    special_requirements: list[SpecialRequirement] = Field(default_factory=list, max_length=5)
     notes: str | None = Field(default=None, max_length=2000)
     language: Literal["vi", "en"] = "vi"
 
@@ -71,19 +92,12 @@ class LLMJDDraft(BaseModel):
 
 
 # ---------------------------------------------------------------- Python checks
-_DISCRIMINATORY = re.compile(
-    r"giới tính|\b(ưu tiên|chỉ tuyển|chỉ nhận|tuyển)\s+(nam|nữ)\b|\bnam giới\b|\bnữ giới\b|độ tuổi|\btuổi từ\b|dưới \d+ tuổi"
-    r"|trên \d+ tuổi|\d+\s*[-–]\s*\d+\s*tuổi|ngoại hình|chiều cao|cân nặng|quê quán|hộ khẩu|tình trạng hôn nhân"
-    r"|chưa lập gia đình|đã lập gia đình|chưa có con|tôn giáo|dân tộc|\bgender\b|\bmale\b|\bfemale\b"
-    r"|years old|\bage\b|marital|appearance|\bheight\b|\bweight\b|religion|ethnicity",
-    re.I,
-)
 _WORD = re.compile(r"[\w+#.]+", re.UNICODE)
 _STOP = {"có", "và", "các", "của", "cho", "với", "the", "and", "for", "with", "biết", "khả", "năng", "trong", "một"}
 
 
 def is_discriminatory(text: str) -> bool:
-    return bool(_DISCRIMINATORY.search(text or ""))
+    return mentions_protected(text)
 
 
 def split_items(text: str | None) -> list[str]:
@@ -157,17 +171,38 @@ def finalize(req: Requisition, draft: LLMJDDraft) -> tuple[LLMJDDraft, list[dict
 
 
 def render_jd(req: Requisition, draft: LLMJDDraft) -> str:
-    head = [f"Vị trí: {draft.title}", f"Cấp bậc: {LEVELS[req.level]}", f"Số lượng cần tuyển: {req.headcount}"]
-    head += [f"{k}: {v}" for k, v in (("Bộ phận", req.department), ("Hình thức làm việc", req.employment_type),
-                                       ("Địa điểm", req.location)) if v]
-    lines = head + ["", "Giới thiệu vị trí", draft.summary, "", "Mô tả công việc"]
-    lines += [f"- {t}" for t in draft.responsibilities]
-    for p in ("must_have", "should_have", "nice_to_have"):
-        items = [r.text for r in draft.requirements if r.priority == p]
-        if items:
-            lines += ["", PRIORITY_VI[p]] + [f"- {t}" for t in items]
-    lines += ["", "Quyền lợi", "- (HR bổ sung: mức lương, phúc lợi, thời gian làm việc)"]
+    """The JD in the 7 fixed sections. Salary and application info are HR's own words (the agent never
+    invents them). Special requirements on protected attributes are kept out of the JD text: they live on
+    the position, with their justification and approval, and are never analysed into rubric criteria."""
+    def bullets(items: list[str], empty: str) -> list[str]:
+        return [f"- {t}" for t in items] if items else [f"- {empty}"]
+
+    info = [("Tên vị trí", draft.title), ("Phòng ban", req.department), ("Địa điểm", req.location),
+            ("Hình thức làm việc", req.employment_type), ("Cấp bậc", LEVELS[req.level]),
+            ("Số lượng cần tuyển", str(req.headcount))]
+    lines = [SECTIONS[0]] + [f"{k}: {v}" for k, v in info if v]
+    lines += ["", SECTIONS[1], draft.summary or (req.summary or "").strip()]
+    lines += ["", SECTIONS[2]] + bullets(draft.responsibilities, "(HR bổ sung)")
+    lines += ["", SECTIONS[3]] + bullets([r.text for r in draft.requirements if r.priority == "must_have"], "(HR bổ sung)")
+    lines += ["", SECTIONS[4]] + bullets([r.text for r in draft.requirements if r.priority != "must_have"], "Không có")
+    lines += ["", SECTIONS[5]] + bullets(split_items(req.salary_benefits), "(HR bổ sung: mức lương, thưởng, chế độ đãi ngộ)")
+    apply = [(k, v) for k, v in (("Hạn ứng tuyển", req.application_deadline), ("Hồ sơ", req.application_documents),
+                                  ("Hướng dẫn ứng tuyển", req.application_guide)) if v and v.strip()]
+    lines += ["", SECTIONS[6]] + ([f"- {k}: {v.strip()}" for k, v in apply] if apply
+                                  else ["- (HR bổ sung: hạn ứng tuyển, hồ sơ cần nộp, cách nộp)"])
     return "\n".join(lines)
+
+
+def special_requirements_for(req: Requisition) -> list[dict]:
+    """Special requirements declared in the request: only those HR confirmed, waiting for approval."""
+    out = []
+    for sr in req.special_requirements:
+        if not sr.hr_confirmed:
+            continue
+        out.append({"attribute": sr.attribute, "attribute_label": ATTRIBUTES[sr.attribute],
+                    "requirement": sr.requirement.strip(), "justification": sr.justification.strip(),
+                    "hr_confirmed": True, "status": "pending_approval", "approved_at": None})
+    return out
 
 
 # ---------------------------------------------------------------- agent
@@ -192,8 +227,9 @@ def _context(db: Session, req: Requisition) -> list[DocumentBlock]:
 def _request_text(req: Requisition) -> str:
     rows = [("Vị trí", req.title), ("Bộ phận", req.department), ("Cấp bậc", LEVELS[req.level]),
             ("Số lượng", str(req.headcount)), ("Hình thức", req.employment_type), ("Địa điểm", req.location),
-            ("Lý do tuyển", req.reason), ("Nhiệm vụ chính", req.responsibilities),
-            ("Yêu cầu bắt buộc", req.must_have), ("Yêu cầu mong muốn", req.nice_to_have), ("Ghi chú", req.notes),
+            ("Lý do tuyển", req.reason), ("Tổng quan công việc (HR)", req.summary),
+            ("Nhiệm vụ chính", req.responsibilities),
+            ("Yêu cầu bắt buộc", req.must_have), ("Yêu cầu ưu tiên", req.nice_to_have), ("Ghi chú", req.notes),
             ("Ngôn ngữ JD", req.language)]
     return "\n".join(f"{k}: {v}" for k, v in rows if v)
 
@@ -231,7 +267,8 @@ def create_position(db: Session, llm: StructuredLLM, req: Requisition, role: Rol
         raise AppError(exc.code, str(exc), 502) from exc
     job = Job(title=draft.title[:300], custom_title=draft.title[:300], department=req.department,
               raw_text=render_jd(req, draft), language=req.language, origin="jd_agent",
-              requisition=req.model_dump(), jd_draft=meta, source_filename=None)
+              requisition=req.model_dump(), jd_draft=meta, source_filename=None,
+              special_requirements=special_requirements_for(req))
     db.add(job)
     db.flush()
     from app.services import positions

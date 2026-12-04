@@ -142,6 +142,13 @@ def update(db: Session, rubric_id: int, edit: RubricEdit, role: Role) -> Rubric:
     rubric = get_rubric(db, rubric_id)
     if rubric.status == RubricStatus.approved_locked:
         raise AppError("rubric_locked", "Rubric đã được phê duyệt và khóa. Hãy tạo phiên bản mới để thay đổi.", 409)
+    from app.services.protected import RUBRIC_BLOCK_MESSAGE, mentions_protected
+
+    blocked = [c.name for c in edit.criteria if mentions_protected(
+        f"{c.name} {c.description} {c.level_descriptors.supported} {c.level_descriptors.partial}")]
+    if blocked:
+        raise AppError("protected_attribute_criterion", RUBRIC_BLOCK_MESSAGE, 422,
+                       {"errors": [f"Tiêu chí “{n}”" for n in blocked]})
     weights = normalize_weights([c.weight_raw for c in edit.criteria])
     job = db.get(Job, rubric.job_id)
     jd_text = job.raw_text if job else ""

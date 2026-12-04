@@ -11,6 +11,7 @@ import { Clarifications } from "@/components/Clarifications";
 import { InterviewQuestions } from "@/components/InterviewQuestions";
 import { useAnswers } from "@/lib/answers";
 import { SkillGap } from "@/components/SkillGap";
+import { SpecialRequirementsPanel } from "@/components/SpecialRequirements";
 import { Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { candidateLabel, cleanFilename, useIdentities } from "@/lib/identity";
@@ -131,6 +132,7 @@ export default function CandidatePage() {
           <Card title="Bằng chứng theo từng tiêu chí">
             <EvidenceBreakdown assessments={c.assessments} />
           </Card>
+          {ctx ? <SpecialRequirementsPanel jobId={ctx.job_id} editable={false} compact /> : null}
           <FeedbackPanel evaluationId={cid} inactive={ctx ? ["restricted", "archived"].includes(ctx.candidate_status) : false} />
           <SkillGap assessments={c.assessments} score={c.score} />
           <InterviewQuestions runId={id} candidateId={cid} assessments={c.assessments} answers={answers.byKey} onAnswer={answers.update} summary={answers.summary} />

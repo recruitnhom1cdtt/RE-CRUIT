@@ -9,6 +9,7 @@ import { FlowHeader } from "@/components/Flow";
 import { JDPanel } from "@/components/JDPanel";
 import { MatchTable } from "@/components/MatchTable";
 import { PositionAnalytics } from "@/components/PositionAnalytics";
+import { SpecialRequirementsPanel } from "@/components/SpecialRequirements";
 import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, StatusBadge, inputClass } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { nextStep, stageOf } from "@/lib/flow";
@@ -201,6 +202,10 @@ export default function PositionPage() {
       </nav>
 
       {current === "jd" ? <JDPanel key={job.jd_version ?? 0} job={job} onChanged={load} /> : null}
+      {current === "jd" ? (
+        <SpecialRequirementsPanel key={`sr-${job.id}-${job.rubrics[0]?.status ?? ""}`} jobId={job.id}
+          editable={!["closed", "cancelled"].includes(job.status)} onChanged={load} />
+      ) : null}
 
       {current === "rubric" ? (
         <Card title="Tiêu chí đánh giá (rubric)">

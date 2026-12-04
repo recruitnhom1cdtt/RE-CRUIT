@@ -32,7 +32,7 @@ JOB_STATUS_VI = {"draft": "Nháp", "pending_approval": "Chờ phê duyệt", "op
                  "closed": "Đã đóng", "cancelled": "Đã hủy"}
 JD_SOURCE_VI = {"upload": "HR tải lên", "jd_agent": "Agent soạn từ yêu cầu tuyển dụng",
                 "agent_revision": "Agent sửa theo trao đổi với HR", "hr_edit": "HR tự sửa", "legacy": "Hệ thống cũ"}
-REVISE_PROMPT = ("revise_jd", "v1")
+REVISE_PROMPT = ("revise_jd", "v2")  # v2: 7-section JD structure
 MAX_CONVERSATION = 60
 
 
@@ -205,6 +205,38 @@ def new_rubric_version(db: Session, job_id: int, role: Role, reason: str = "") -
     return copy
 
 
+# ---------------------------------------------------------------- special requirements
+def set_special_requirements(db: Session, job_id: int, items: list, role: Role) -> dict:
+    """HR declares requirements on protected attributes (services/protected.py). Each one needs HR's
+    confirmation and a job-related justification; it waits for the Hiring Manager's approval (given with the
+    next JD/rubric approval) and is never scored by the AI: HR checks it by hand."""
+    from app.services.protected import ATTRIBUTES
+
+    job = get_job(db, job_id)
+    if job.status in ("closed", "cancelled"):
+        raise AppError("invalid_transition", "Vị trí đã đóng hoặc đã hủy.", 409)
+    unconfirmed = [ATTRIBUTES[i.attribute] for i in items if not i.hr_confirmed]
+    if unconfirmed:
+        raise AppError("special_requirement_unconfirmed", "HR cần xác nhận từng yêu cầu đặc thù (có căn cứ phù hợp với "
+                       "tính chất công việc) trước khi lưu.", 422, {"errors": unconfirmed})
+    old = {(sr.get("attribute"), sr.get("requirement"), sr.get("justification")): sr for sr in job.special_requirements or []}
+    out = []
+    for i in items:
+        key = (i.attribute, i.requirement.strip(), i.justification.strip())
+        kept = old.get(key)
+        out.append(kept if kept else {
+            "attribute": i.attribute, "attribute_label": ATTRIBUTES[i.attribute], "requirement": key[1],
+            "justification": key[2], "hr_confirmed": True, "status": "pending_approval", "approved_at": None})
+    job.special_requirements = out
+    labels = ", ".join(sr["attribute_label"] for sr in out) or "không có"
+    log_action(db, role.value, "special_requirements_set", job_id, "job", str(job_id),
+               f"HR cập nhật yêu cầu đặc thù: {labels}.")
+    say(job, "hr", f"HR cập nhật yêu cầu đặc thù ({labels}); "
+                   + ("chờ Hiring Manager phê duyệt." if any(sr["status"] != "approved" for sr in out) else "không có thay đổi cần duyệt."))
+    db.commit()
+    return detail(db, job_id)
+
+
 # ---------------------------------------------------------------- approval
 def submit_for_approval(db: Session, job_id: int, role: Role) -> dict:
     job = get_job(db, job_id)
@@ -239,6 +271,11 @@ def approve(db: Session, job_id: int, role: Role) -> dict:
         raise AppError("invalid_transition", "Chưa có JD và rubric nào HR gửi phê duyệt.", 409)
     previous = locked_rubric(db, job_id)
     rubrics.approve(db, rubric.id, role)
+    # Special requirements (protected attributes) are approved together with the JD and rubric.
+    if job.special_requirements:
+        job.special_requirements = [
+            {**sr, "status": "approved", "approved_at": sr.get("approved_at") or _now().isoformat(),
+             "approved_by_role": sr.get("approved_by_role") or role.value} for sr in job.special_requirements]
     first_open = job.status == "pending_approval"
     if job.status in ("pending_approval",):
         job.status = "open"
@@ -354,6 +391,7 @@ def detail(db: Session, job_id: int) -> dict:
     return {
         **summary(db, job), "raw_text": job.raw_text, "conversation": job.conversation or [],
         "analysis": analysis.analysis if analysis else None, "jd_draft": job.jd_draft,
+        "special_requirements": job.special_requirements or [],
         "jd_versions": [{"id": j.id, "version": j.version, "source": j.source, "source_label": JD_SOURCE_VI.get(j.source, j.source),
                          "note": j.note, "created_by": j.created_by, "created_at": j.created_at, "text": j.text} for j in jds],
         "rubrics": [{"id": r.id, "version": r.version, "status": r.status.value, "created_at": r.created_at,
