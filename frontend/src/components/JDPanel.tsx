@@ -107,7 +107,7 @@ function AgentChat({ job, onChanged }: { job: JobDetail; onChanged: () => void }
 }
 
 /** JD tab: agent conversation, hiring request, what the agent did, JD versions. */
-export function JDPanel({ job, onChanged }: { job: JobDetail; onChanged: () => void }) {
+export function JDPanel({ job, onChanged, onProposed }: { job: JobDetail; onChanged: () => void; onProposed?: () => void }) {
   const { role } = useRole();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(job.raw_text);
@@ -126,6 +126,7 @@ export function JDPanel({ job, onChanged }: { job: JobDetail; onChanged: () => v
     try {
       await api(`/api/jobs/${job.id}/analyze`, role, { method: "POST" });
       onChanged();
+      onProposed?.();
     } catch (e) {
       setError((e as ApiError).message);
     } finally {
@@ -170,7 +171,60 @@ export function JDPanel({ job, onChanged }: { job: JobDetail; onChanged: () => v
       ) : null}
       <ErrorText message={error} />
 
+      <Card
+        title={`Nội dung JD – phiên bản ${shown?.version ?? 1}${shown && shown.version !== job.jd_version ? " (bản cũ)" : ""}`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {job.jd_versions.length > 1 ? (
+              <select
+                className={`${inputClass} w-auto`}
+                value={shown?.version}
+                onChange={(e) => setShownVersion(Number(e.target.value))}
+                aria-label="Chọn phiên bản JD"
+              >
+                {job.jd_versions.map((v) => (
+                  <option key={v.id} value={v.version}>
+                    Phiên bản {v.version} · {v.source_label}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {editable && !editing ? (
+              <Button variant="secondary" size="sm" onClick={() => { setText(job.raw_text); setEditing(true); }}>
+                Tự sửa JD
+              </Button>
+            ) : null}
+          </div>
+        }
+      >
+        {shown ? (
+          <Hint>
+            {shown.source_label} · {fmtTime(shown.created_at)}
+            {shown.note ? ` · theo yêu cầu: “${shown.note}”` : ""}
+          </Hint>
+        ) : null}
+        {editing ? (
+          <>
+            <textarea className={`${inputClass} min-h-[24rem] font-sans`} value={text} onChange={(e) => setText(e.target.value)} />
+            <ErrorText message={error} />
+            <div className="flex flex-wrap gap-2">
+              <Button loading={busy} onClick={save}>
+                Lưu thành phiên bản mới
+              </Button>
+              <Button variant="ghost" onClick={() => { setEditing(false); setText(job.raw_text); }}>
+                Hủy
+              </Button>
+            </div>
+          </>
+        ) : (
+          <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{shown?.text ?? job.raw_text}</pre>
+        )}
+      </Card>
       <AgentChat job={job} onChanged={onChanged} />
+      {req || draft ? (
+        <details className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
+          <summary className="cursor-pointer font-semibold text-navy">Yêu cầu tuyển dụng ban đầu và ghi chú của agent</summary>
+          <div className="mt-4 space-y-4">
 
       {req ? (
         <Card title="Yêu cầu tuyển dụng (đầu vào của Job Creation Agent)">
@@ -254,55 +308,9 @@ export function JDPanel({ job, onChanged }: { job: JobDetail; onChanged: () => v
         </Card>
       ) : null}
 
-      <Card
-        title={`Nội dung JD – phiên bản ${shown?.version ?? 1}${shown && shown.version !== job.jd_version ? " (bản cũ)" : ""}`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {job.jd_versions.length > 1 ? (
-              <select
-                className={`${inputClass} w-auto`}
-                value={shown?.version}
-                onChange={(e) => setShownVersion(Number(e.target.value))}
-                aria-label="Chọn phiên bản JD"
-              >
-                {job.jd_versions.map((v) => (
-                  <option key={v.id} value={v.version}>
-                    Phiên bản {v.version} · {v.source_label}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-            {editable && !editing ? (
-              <Button variant="secondary" size="sm" onClick={() => { setText(job.raw_text); setEditing(true); }}>
-                Tự sửa JD
-              </Button>
-            ) : null}
           </div>
-        }
-      >
-        {shown ? (
-          <Hint>
-            {shown.source_label} · {fmtTime(shown.created_at)}
-            {shown.note ? ` · theo yêu cầu: “${shown.note}”` : ""}
-          </Hint>
-        ) : null}
-        {editing ? (
-          <>
-            <textarea className={`${inputClass} min-h-[24rem] font-sans`} value={text} onChange={(e) => setText(e.target.value)} />
-            <ErrorText message={error} />
-            <div className="flex flex-wrap gap-2">
-              <Button loading={busy} onClick={save}>
-                Lưu thành phiên bản mới
-              </Button>
-              <Button variant="ghost" onClick={() => { setEditing(false); setText(job.raw_text); }}>
-                Hủy
-              </Button>
-            </div>
-          </>
-        ) : (
-          <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">{shown?.text ?? job.raw_text}</pre>
-        )}
-      </Card>
+        </details>
+      ) : null}
     </div>
   );
 }

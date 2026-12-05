@@ -20,14 +20,15 @@ import { ROLE_LABELS, useRole } from "@/lib/role";
 import type { JobDetail, Match } from "@/lib/types";
 
 const TABS = [
-  { key: "tong-quan", label: "Tổng quan vị trí & JD" },
+  { key: "tong-quan", label: "JD" },
+  { key: "rubric", label: "Tiêu chí đánh giá" },
   { key: "ung-vien", label: "Ứng viên" },
   { key: "danh-gia", label: "Đánh giá" },
   { key: "lien-he", label: "Liên hệ" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 // Links from older pages still use the former tab names.
-const OLD_TABS: Record<string, TabKey> = { jd: "tong-quan", rubric: "tong-quan", "lich-su": "tong-quan" };
+const OLD_TABS: Record<string, TabKey> = { jd: "tong-quan", "lich-su": "tong-quan" };
 // What the "Đánh giá" tab lists: candidates the evaluation agent worked on, or should again.
 const EVAL_STATUSES = ["evaluated", "evaluating", "evaluation_pending", "stale", "error"];
 
@@ -143,6 +144,7 @@ export default function PositionPage() {
   const current: TabKey = tab ?? step.tab ?? (["open", "paused", "closed"].includes(job.status) ? "ung-vien" : "tong-quan");
   const evaluated = (matches ?? []).filter((m) => EVAL_STATUSES.includes(m.status));
   const stale = evaluated.filter((m) => m.status === "stale");
+  const canAdd = role === "hr" && job.status === "open" && !!job.locked_rubric;
 
   return (
     <VStack gap={5}>
@@ -197,7 +199,7 @@ export default function PositionPage() {
               <input className={inputClass} value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
             </label>
           </div>
-          <Hint>Nội dung JD và tiêu chí đánh giá sửa ở tab “Tổng quan vị trí & JD”.</Hint>
+          <Hint>Nội dung JD sửa ở tab “JD”; tiêu chí đánh giá ở tab “Tiêu chí đánh giá”.</Hint>
           <div className="flex gap-2">
             <Button size="sm" onClick={savePosition}>
               Lưu thay đổi
@@ -231,16 +233,15 @@ export default function PositionPage() {
         ))}
       </nav>
 
-      {current === "tong-quan" ? <JDPanel key={job.jd_version ?? 0} job={job} onChanged={load} /> : null}
-      {current === "tong-quan" ? (
-        <SpecialRequirementsPanel key={`sr-${job.id}-${job.rubrics[0]?.status ?? ""}`} jobId={job.id}
-          editable={!["closed", "cancelled"].includes(job.status)} onChanged={load} />
-      ) : null}
+      {current === "tong-quan" ? <JDPanel key={job.jd_version ?? 0} job={job} onChanged={load} onProposed={() => go("rubric")} /> : null}
 
-      {current === "tong-quan" ? (
+      {current === "rubric" ? (
         <Card title="Tiêu chí đánh giá (rubric)">
           {!latest ? (
-            <Hint>Chưa có rubric. Ở phần JD phía trên, bấm “Đề xuất rubric từ JD”.</Hint>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background p-3 text-sm">
+              <span>Chưa có rubric. Agent đề xuất rubric từ nội dung JD.</span>
+              {role === "hr" ? <Button size="sm" onClick={() => go("tong-quan")}>Mở tab JD để đề xuất rubric</Button> : null}
+            </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background p-3">
               <div className="space-y-1 text-sm">
@@ -306,16 +307,40 @@ export default function PositionPage() {
         </Card>
       ) : null}
 
+      {current === "rubric" ? (
+        <SpecialRequirementsPanel key={`sr-${job.id}-${job.rubrics[0]?.status ?? ""}`} jobId={job.id}
+          editable={!["closed", "cancelled"].includes(job.status)} onChanged={load} />
+      ) : null}
+
       {current === "ung-vien" ? (
         <Card title="Ứng viên của vị trí">
-          <AddFromPool jobId={job.id} open={job.status === "open" && !!job.locked_rubric} onAdded={load}
-            inJob={(matches ?? []).map((m) => m.pool_candidate_id)} />
-          <Hint>Agent chỉ matching những ứng viên HR đã chọn. Phù hợp rõ thì agent tự đánh giá theo rubric đã khóa; phù hợp một phần thì chờ HR quyết định. Đây là gợi ý, không phải quyết định tuyển dụng.</Hint>
+          {canAdd ? (
+            <AddFromPool jobId={job.id} open onAdded={load} inJob={(matches ?? []).map((m) => m.pool_candidate_id)} />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-l-4 border-orange bg-orange/5 p-4 text-sm">
+              <span>
+                {job.status === "paused"
+                  ? "Vị trí đang tạm dừng: mở lại vị trí để thêm ứng viên."
+                  : job.status === "closed" || job.status === "cancelled"
+                    ? "Vị trí đã đóng: không thêm ứng viên mới."
+                    : "Vị trí chưa mở. Cần Hiring Manager phê duyệt và khóa rubric trước, rồi HR mới chọn ứng viên."}
+              </span>
+              {!["open", "paused", "closed", "cancelled"].includes(job.status) ? (
+                <Button size="sm" variant="secondary" onClick={() => go("rubric")}>Xem tiêu chí đánh giá</Button>
+              ) : null}
+            </div>
+          )}
+          {role === "hr" ? (
+            <Hint>
+              CV được lưu ở <Link href="/candidates" className="font-semibold text-accent hover:underline">Candidate Pool</Link> (menu trên cùng).
+              Tải CV vào đó trước, rồi quay lại đây để chọn. Agent chỉ matching và đánh giá những người HR chọn.
+            </Hint>
+          ) : null}
           {matches === null ? (
             <Loading />
           ) : (
             <MatchTable matches={matches} showJob={false} onChanged={load} removable
-              empty="Chưa có ứng viên nào. Bấm “Thêm ứng viên từ Candidate Pool” để chọn." />
+              empty={canAdd ? "Chưa có ứng viên nào. Bấm “+ Thêm ứng viên từ Candidate Pool” ở trên để chọn." : "Chưa có ứng viên nào."} />
           )}
         </Card>
       ) : null}

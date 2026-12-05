@@ -28,7 +28,7 @@ export function stageOf(p: Pick<Position, "status" | "counts" | "latest_rubric">
 
 export const ENDED: JobStatus[] = ["closed", "cancelled"];
 
-export type JobTab = "tong-quan" | "ung-vien" | "danh-gia" | "lien-he";
+export type JobTab = "tong-quan" | "rubric" | "ung-vien" | "danh-gia" | "lien-he";
 
 export type NextStep = {
   /** Who must act now; null = nobody is blocked (the agents keep working). */
@@ -52,6 +52,7 @@ export function nextStep(p: Position): NextStep {
       who: "hiring_manager",
       title: "Phê duyệt JD và tiêu chí",
       text: "HR đã gửi. Xem từng tiêu chí, rồi phê duyệt để mở vị trí hoặc yêu cầu HR chỉnh sửa.",
+      tab: "rubric",
       href: rubricHref,
       cta: "Xem và phê duyệt",
     };
@@ -70,6 +71,7 @@ export function nextStep(p: Position): NextStep {
       who: "hr",
       title: p.status === "draft" ? "Rà soát tiêu chí và gửi phê duyệt" : "Tiêu chí phiên bản mới chờ gửi duyệt",
       text: "Xem các tiêu chí agent đề xuất, chỉnh nếu cần, rồi gửi Hiring Manager phê duyệt.",
+      tab: "rubric",
       href: rubricHref,
       cta: "Rà soát tiêu chí",
     };

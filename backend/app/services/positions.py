@@ -177,7 +177,7 @@ def propose_rubric(db: Session, job_id: int, role: Role, llm: StructuredLLM | No
         rubric = db.get(Rubric, out["rubric_id"])
         jd = latest_jd(db, job_id)
         say(job, "agent", f"Tôi đã đề xuất rubric v{rubric.version} từ JD phiên bản {jd.version if jd else '?'}: "
-                          f"{len(rubric.criteria)} tiêu chí. HR xem tab Rubric, chỉnh nếu cần rồi gửi phê duyệt.",
+                          f"{len(rubric.criteria)} tiêu chí. HR mở tab “Tiêu chí đánh giá”, chỉnh nếu cần rồi gửi phê duyệt.",
             jd.version if jd else None)
         run.output_summary = f"Đề xuất rubric v{rubric.version} ({len(rubric.criteria)} tiêu chí)."
         log_action(db, "job_creation", "rubric_drafted", job_id, "rubric", str(rubric.id), run.output_summary)
