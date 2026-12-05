@@ -47,9 +47,10 @@ MAX_FILES = 20
 CANDIDATE_STATUS_VI = {"incomplete": "Chưa đủ dữ liệu", "active": "Hoạt động", "needs_review": "Cần HR xác minh",
                        "restricted": "Hạn chế xử lý", "archived": "Lưu trữ"}
 INACTIVE = ("restricted", "archived")  # never matched, evaluated or contacted
-VERSION_STATUS_VI = {"uploaded": "Đã tải lên", "queued": "Chờ xử lý",
-                     "processing": "Đang xử lý", "completed": "Hoàn tất", "needs_review": "Cần HR xem",
-                     "failed": "Không đọc được", "restricted": "Hạn chế", "deleted": "Đã xóa"}
+# Per-CV progress. "completed" only means the profile is ready: the CV belongs to no position until HR selects it.
+VERSION_STATUS_VI = {"uploaded": "Đã tiếp nhận", "extracting": "Đang trích xuất nội dung", "queued": "Chờ chuẩn hóa",
+                     "processing": "Đang chuẩn hóa hồ sơ", "completed": "Hồ sơ sẵn sàng", "needs_review": "Cần HR xác minh",
+                     "failed": "Xử lý thất bại", "restricted": "Hạn chế", "deleted": "Đã xóa"}
 
 
 def code(pc_id: int) -> str:
@@ -270,6 +271,19 @@ def on_cv_uploaded(db: Session, ev, c: orchestrator.Ctx) -> dict:
     """Candidate Intelligence, step 1 (no AI): read the file, redact PII, decide who the CV belongs to."""
     ver = db.get(CandidateDocumentVersion, int(ev.entity_id))
     pc_id = candidate_of_version(db, ver.id)
+    ver.status, ver.error = "extracting", None
+    db.commit()
+    try:
+        return _read_cv(db, ev, ver, pc_id, c)
+    except Exception as exc:
+        db.rollback()
+        ver = db.get(CandidateDocumentVersion, int(ev.entity_id))
+        ver.status, ver.error = "failed", (getattr(exc, "message", None) or str(exc) or "Lỗi khi đọc CV.")[:500]
+        db.commit()
+        raise
+
+
+def _read_cv(db: Session, ev, ver: CandidateDocumentVersion, pc_id: int, c) -> dict:
     with orchestrator.agent_run(db, "candidate_intelligence", ev.id, f"cv_version:{ver.id}") as run:
         outcome = process_cv(None, ver.original_filename or ver.file_path, cv_file(db, ver).read_bytes())
         if outcome.parse.status != ParseStatus.parsed or outcome.redaction is None:
@@ -504,7 +518,7 @@ def on_processing_requested(db: Session, ev, c) -> dict:
     if pc.status == "needs_review":
         return {"status": "waiting_identity_review"}
     ver = latest_version(db, pc_id)
-    if ver is not None and ver.status == "uploaded":
+    if ver is not None and ver.status in ("uploaded", "extracting"):
         return {"status": "waiting_parse"}  # cv_uploaded continues once the file is read
     return _after_identity(db, pc_id, c)
 

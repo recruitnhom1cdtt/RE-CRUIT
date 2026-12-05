@@ -87,7 +87,7 @@ export default function CandidatePage() {
   };
   useEffect(() => {
     if (!c) return;
-    const working = ["uploaded", "queued", "processing"].includes(c.cv_status ?? "") || c.matches.some((m) => ["evaluation_pending", "evaluating", "queued"].includes(m.status));
+    const working = ["uploaded", "extracting", "queued", "processing"].includes(c.cv_status ?? "") || c.matches.some((m) => ["evaluation_pending", "evaluating", "queued"].includes(m.status));
     if (!working) return;
     const t = setInterval(load, 4000);
     return () => clearInterval(t);
@@ -144,7 +144,7 @@ export default function CandidatePage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
       <PageHeader
-        back={{ href: "/candidates", label: "Kho ứng viên" }}
+        back={{ href: "/candidates", label: "Candidate Pool" }}
         title={c.full_name || c.code}
         badge={<span className={pill(CANDIDATE_TONE[c.status] ?? "gray")}>{c.status_label}</span>}
         subtitle={

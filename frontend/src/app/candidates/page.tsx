@@ -61,7 +61,7 @@ function CandidatesPage() {
 
   useEffect(load, [load]);
   useEffect(() => {
-    if (!rows?.some((r) => ["uploaded", "queued", "processing"].includes(r.cv_status ?? ""))) return;
+    if (!rows?.some((r) => ["uploaded", "extracting", "queued", "processing"].includes(r.cv_status ?? ""))) return;
     const t = setInterval(load, 4000);
     return () => clearInterval(t);
   }, [rows, load]);
@@ -98,7 +98,7 @@ function CandidatesPage() {
   if (role !== "hr") {
     return (
       <div className="space-y-4">
-        <PageHeader title="Kho ứng viên" />
+        <PageHeader title="Candidate Pool" />
         <Hint>Kho ứng viên chứa thông tin cá nhân nên chỉ HR xem và quản lý. Hiring Manager xem ứng viên ở tab “Ứng viên” của từng vị trí.</Hint>
       </div>
     );
@@ -107,8 +107,8 @@ function CandidatesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Kho ứng viên"
-        subtitle="Mỗi người là một hồ sơ, có nhiều phiên bản CV. CV tải lên được agent tự đọc, chuẩn hóa và đối sánh với các vị trí đang mở. Dữ liệu chỉ dùng cho tuyển dụng, theo chính sách lưu trữ của công ty."
+        title="Candidate Pool"
+        subtitle="Mỗi người là một hồ sơ, có nhiều phiên bản CV. CV tải lên được agent tự đọc và chuẩn hóa thành hồ sơ; CV không tự thuộc vị trí nào. HR chọn ứng viên ở tab “Ứng viên” của từng vị trí, agent mới matching và đánh giá. Dữ liệu chỉ dùng cho tuyển dụng, theo chính sách lưu trữ của công ty."
       />
       <div>
         <Button onClick={() => setShowUpload((v) => !v)} variant={showUpload ? "secondary" : "primary"}>
@@ -142,7 +142,7 @@ function CandidatesPage() {
                 <li key={i}>
                   <b>{r.filename}</b>:{" "}
                   {r.status === "uploaded" ? (
-                    <span className="text-emerald-700">đã nhận, agent đang đọc và đối sánh</span>
+                    <span className="text-emerald-700">đã tiếp nhận, agent đang đọc và chuẩn hóa hồ sơ (chưa đánh giá cho vị trí nào)</span>
                   ) : (
                     <span className={r.status === "duplicate" ? "text-orange" : "text-red-600"}>{r.message}</span>
                   )}
@@ -158,6 +158,7 @@ function CandidatesPage() {
         </Card>
       ) : null}
 
+      <input className={`${inputClass} max-w-xl`} placeholder="Tìm ứng viên: tên, mã, kỹ năng…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm ứng viên" />
       <div className="flex flex-wrap items-center gap-2">
         {STATUS_FILTERS.map((f) => (
           <button
@@ -169,21 +170,27 @@ function CandidatesPage() {
             {f.label}
           </button>
         ))}
-        <select className={`${inputClass} w-auto`} value={cvStatus} onChange={(e) => setCvStatus(e.target.value)} aria-label="Lọc theo trạng thái CV">
-          <option value="">Mọi trạng thái CV</option>
-          <option value="queued">CV chờ xử lý</option>
-          <option value="processing">CV đang xử lý</option>
-          <option value="completed">CV xử lý xong</option>
-          <option value="needs_review">CV cần HR xem</option>
-          <option value="failed">CV không đọc được</option>
-        </select>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <input className={inputClass} placeholder="Từ khóa: tên, mã, kỹ năng" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm ứng viên" />
-        <input className={inputClass} placeholder="Kỹ năng (ví dụ: SQL)" value={skill} onChange={(e) => setSkill(e.target.value)} aria-label="Lọc theo kỹ năng" />
-        <input className={inputClass} placeholder="Kinh nghiệm: chức danh, công ty" value={experience} onChange={(e) => setExperience(e.target.value)} aria-label="Lọc theo kinh nghiệm" />
-        <input className={inputClass} placeholder="Học vấn: ngành, trường" value={education} onChange={(e) => setEducation(e.target.value)} aria-label="Lọc theo học vấn" />
-      </div>
+      <details className="text-sm" open={Boolean(skill || experience || education || cvStatus)}>
+        <summary className="cursor-pointer text-muted hover:text-navy">
+          {`Bộ lọc nâng cao${[skill, experience, education, cvStatus].filter(Boolean).length ? ` (${[skill, experience, education, cvStatus].filter(Boolean).length} đang bật)` : ""}`}
+        </summary>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <input className={inputClass} placeholder="Kỹ năng (ví dụ: SQL)" value={skill} onChange={(e) => setSkill(e.target.value)} aria-label="Lọc theo kỹ năng" />
+          <input className={inputClass} placeholder="Kinh nghiệm: chức danh, công ty" value={experience} onChange={(e) => setExperience(e.target.value)} aria-label="Lọc theo kinh nghiệm" />
+          <input className={inputClass} placeholder="Học vấn: ngành, trường" value={education} onChange={(e) => setEducation(e.target.value)} aria-label="Lọc theo học vấn" />
+          <select className={inputClass} value={cvStatus} onChange={(e) => setCvStatus(e.target.value)} aria-label="Lọc theo trạng thái CV">
+            <option value="">Mọi trạng thái CV</option>
+            <option value="uploaded">Đã tiếp nhận</option>
+            <option value="extracting">Đang trích xuất nội dung</option>
+            <option value="queued">Chờ chuẩn hóa</option>
+            <option value="processing">Đang chuẩn hóa hồ sơ</option>
+            <option value="completed">Hồ sơ sẵn sàng</option>
+            <option value="needs_review">Cần HR xác minh</option>
+            <option value="failed">Xử lý thất bại</option>
+          </select>
+        </div>
+      </details>
       <ErrorText message={error} />
 
       <Card title={data ? `Ứng viên (${data.total})` : "Ứng viên"}>
