@@ -5,16 +5,22 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, ErrorText, Hint } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
-import { CONTACT_TONE, MATCH_TONE, fmtScore, pill } from "@/lib/format";
+import { CONTACT_TONE, MATCH_TONE, fmtScore, fmtTime, pill } from "@/lib/format";
 import { useRole } from "@/lib/role";
 import { CONTACT_LABEL, type Match } from "@/lib/types";
 
 /** Candidate × position pairs: why the agent matched them, the evaluation and the contact state. */
-export function MatchTable({ matches, showJob = true, showCandidate = true, onChanged }: {
+export function MatchTable({ matches, showJob = true, showCandidate = true, onChanged, removable = false, selected, onToggle, empty }: {
   matches: Match[];
   showJob?: boolean;
   showCandidate?: boolean;
   onChanged?: () => void;
+  /** HR can take a candidate off the position (the profile stays in the pool). */
+  removable?: boolean;
+  /** Checkboxes for selective re-evaluation. */
+  selected?: number[];
+  onToggle?: (m: Match) => void;
+  empty?: string;
 }) {
   const { role } = useRole();
   const [open, setOpen] = useState<number | null>(null);
@@ -35,9 +41,22 @@ export function MatchTable({ matches, showJob = true, showCandidate = true, onCh
     }
   };
 
+  const remove = async (m: Match) => {
+    setBusy(m.id);
+    setError(null);
+    try {
+      await api(`/api/jobs/${m.job_id}/candidates/${m.pool_candidate_id}`, role, { method: "DELETE" });
+      onChanged?.();
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const shown = matches.filter((m) => !hideNone || m.status !== "not_matched");
   const hidden = matches.length - shown.length;
-  if (matches.length === 0) return <Hint>Chưa có cặp ứng viên – vị trí nào.</Hint>;
+  if (matches.length === 0) return <Hint>{empty ?? "Chưa có cặp ứng viên – vị trí nào."}</Hint>;
 
   return (
     <div className="space-y-2">
@@ -52,6 +71,7 @@ export function MatchTable({ matches, showJob = true, showCandidate = true, onCh
         <table className="w-full text-sm">
           <thead className="text-left text-muted">
             <tr>
+              {onToggle ? <th className="w-6 py-2 pr-2" /> : null}
               {showCandidate ? <th className="py-2 pr-3">Ứng viên</th> : null}
               {showJob ? <th className="py-2 pr-3">Vị trí</th> : null}
               <th className="py-2 pr-3">Trạng thái</th>
@@ -66,6 +86,13 @@ export function MatchTable({ matches, showJob = true, showCandidate = true, onCh
               const ev = m.evaluation;
               return (
                 <tr key={m.id} className="border-t border-border align-top">
+                  {onToggle ? (
+                    <td className="py-2 pr-2">
+                      <input type="checkbox" aria-label={`Chọn ${m.candidate_code}`} checked={selected?.includes(m.id) ?? false}
+                        disabled={!["stale", "error", "needs_hr_review", "not_matched", "evaluated"].includes(m.status) || m.job_status !== "open"}
+                        onChange={() => onToggle(m)} />
+                    </td>
+                  ) : null}
                   {showCandidate ? (
                     <td className="py-2 pr-3">
                       {role === "hr" ? (
@@ -87,8 +114,11 @@ export function MatchTable({ matches, showJob = true, showCandidate = true, onCh
                   ) : null}
                   <td className="py-2 pr-3">
                     <span className={pill(MATCH_TONE[m.status] ?? "gray")}>{m.status_label}</span>
+                    {m.evaluation_status && m.evaluation_status !== "not_started" && m.status_label !== m.evaluation_status_label ? (
+                      <div className="mt-1 text-xs">Đánh giá: {m.evaluation_status_label}</div>
+                    ) : null}
                     <div className="mt-1 text-xs text-muted">
-                      {m.origin_label}
+                      {m.selection_source === "hr_selected" ? `HR chọn${m.selected_at ? ` ${fmtTime(m.selected_at)}` : ""}` : m.origin_label}
                       {m.cv_version ? ` · CV v${m.cv_version}` : ""}
                       {m.rubric_version ? ` · rubric v${m.rubric_version}` : ""}
                     </div>
@@ -147,6 +177,13 @@ export function MatchTable({ matches, showJob = true, showCandidate = true, onCh
                       <Link href={`/runs/${ev.run_id}/candidates/${ev.id}`} className="block text-xs font-semibold text-accent hover:underline">
                         Xem đánh giá →
                       </Link>
+                    ) : null}
+                    {removable && role === "hr" && !["matching", "evaluating"].includes(m.status) ? (
+                      <button type="button" disabled={busy === m.id} onClick={() => remove(m)}
+                        className="mt-1 block w-full text-right text-xs text-muted hover:text-red-600 hover:underline"
+                        title="Bỏ ứng viên khỏi vị trí này. Hồ sơ vẫn ở Candidate Pool; kết quả cũ vẫn được lưu.">
+                        Bỏ khỏi vị trí
+                      </button>
                     ) : null}
                   </td>
                 </tr>

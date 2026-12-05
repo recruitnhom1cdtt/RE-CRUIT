@@ -113,7 +113,7 @@ export type Position = JobSummary & {
   jd_version: number | null;
   rubric_outdated: boolean;
   review_comment: string | null;
-  counts: { matches: number; evaluated: number; needs_hr_review: number; stale: number; in_progress: number; contacted: number };
+  counts: { matches: number; evaluated: number; needs_hr_review: number; stale: number; in_progress: number; contacted: number; not_matched?: number };
 };
 
 export type ChatMessage = { role: "agent" | "hr" | "hiring_manager"; text: string; at: string; jd_version: number | null; questions: string[] };
@@ -192,6 +192,14 @@ export type Match = {
   contact: { status: string; at: string } | null;
   updated_at: string;
   special_check?: SpecialCheck | null;
+  selection_source?: string | null;
+  selection_label?: string | null;
+  selected_by?: string | null;
+  selected_at?: string | null;
+  matching_status?: string;
+  matching_status_label?: string;
+  evaluation_status?: string;
+  evaluation_status_label?: string;
 };
 
 export type Contact = {

@@ -480,8 +480,9 @@ class CandidateIdentityMatch(TimestampMixin, Base):
 
 
 class CandidateJobMatch(TimestampMixin, Base):
-    """Candidate x Job (many-to-many). Not an application (BR08). status: queued | matching | matched |
-    not_matched | evaluation_pending | evaluating | evaluated | needs_hr_review | error | stale."""
+    """Candidate x Job (many-to-many). Not an application (BR08). Created only when HR selects the candidate
+    from the pool for the position (selection_source = hr_selected). status: queued | matching | matched |
+    not_matched | evaluation_pending | evaluating | evaluated | needs_hr_review | error | stale | removed."""
 
     __tablename__ = "candidate_job_matches"
     __table_args__ = (UniqueConstraint("pool_candidate_id", "job_id", name="uq_match_candidate_job"),)
@@ -489,7 +490,12 @@ class CandidateJobMatch(TimestampMixin, Base):
     pool_candidate_id: Mapped[int] = mapped_column(ForeignKey("pool_candidates.id", ondelete="CASCADE"))
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
     status: Mapped[str] = mapped_column(String(30), default="queued")
-    origin: Mapped[str] = mapped_column(String(20), default="intake")  # intake | rediscovery | manual | legacy
+    origin: Mapped[str] = mapped_column(String(20), default="hr_selected")  # hr_selected | manual | (old: intake | rediscovery | legacy)
+    # Who put the candidate on the position: HR from the pool (hr_selected); "system" for rows of the older,
+    # automatic matching.
+    selection_source: Mapped[str | None] = mapped_column(String(20))
+    selected_by: Mapped[str | None] = mapped_column(String(30))
+    selected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     similarity: Mapped[float | None] = mapped_column(Float)
     fit: Mapped[str | None] = mapped_column(String(10))  # good | partial | none
     reason: Mapped[str | None] = mapped_column(Text)

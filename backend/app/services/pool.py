@@ -567,7 +567,7 @@ def summary(db: Session, pc: PoolCandidate, ident: PoolIdentity | None, role: Ro
     ver = latest_version(db, pc.id)
     skills = ((pc.profile or {}).get("structured") or {}).get("skills", [])
     n_matches = db.execute(select(func.count()).select_from(CandidateJobMatch).where(
-        CandidateJobMatch.pool_candidate_id == pc.id, CandidateJobMatch.status.notin_(("not_matched",)))).scalar() or 0
+        CandidateJobMatch.pool_candidate_id == pc.id, CandidateJobMatch.status.notin_(("not_matched", "removed")))).scalar() or 0
     return {
         "id": pc.id, "code": code(pc.id), "status": pc.status, "status_label": CANDIDATE_STATUS_VI.get(pc.status, pc.status),
         "full_name": ident.full_name if ident else None,

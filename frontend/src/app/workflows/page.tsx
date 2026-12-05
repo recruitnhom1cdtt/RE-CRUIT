@@ -66,7 +66,7 @@ function WorkflowsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Giám sát workflow"
+        title="Hoạt động AI"
         subtitle="Mỗi sự kiện nghiệp vụ được Recruitment Orchestrator ghi lại, xử lý đúng một lần (chống trùng), tự thử lại một lần khi lỗi tạm thời. Sự kiện lỗi có thể chạy lại."
       />
       <div className="flex flex-wrap items-center gap-2">

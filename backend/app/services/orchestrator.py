@@ -48,7 +48,8 @@ EVENT_LABEL = {
     "matching_completed": "Matching hoàn tất",
     "evaluation_requested": "HR yêu cầu đánh giá",
     "evaluation_completed": "Đánh giá hoàn tất",
-    "rediscovery_requested": "HR yêu cầu tìm thêm trong kho",
+    "candidate_selected_for_job": "HR chọn ứng viên vào vị trí",
+    "rediscovery_requested": "Tìm thêm trong kho (bản cũ)",
     "rubric_updated": "Rubric phiên bản mới được khóa",
     "candidate_contact_updated": "Cập nhật liên hệ ứng viên",
 }

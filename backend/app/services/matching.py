@@ -1,17 +1,18 @@
 """Candidate Matching Agent + Evidence Evaluation Agent (processes C, D, F).
 
-Matching: one candidate against many open positions with a locked rubric (a match is not an application,
-BR08); restricted or archived candidates are never matched. Similarity only retrieves and orders candidates;
-it is not a hiring probability. Evaluation: the existing evidence workflow on the approved rubric, on exactly
-the CV version stored on the match; each result references the CV version and the rubric version (BR12) and a
-superseded result is marked stale, never overwritten (BR13). Rediscovery: when a position opens, active
-candidates of the pool are re-matched (BR16). Nothing here decides on a candidate.
+HR-controlled selection: a CV in the pool belongs to no position. HR picks candidates from the pool for an
+open position and confirms; only then (event `candidate_selected_for_job`) the matching agent checks them
+against that position. Nothing scans the whole pool: not on upload, not when a position opens. A match is not
+an application (BR08); restricted or archived candidates are never matched. Evaluation: the evidence workflow on
+the approved rubric, on exactly the CV version stored on the match; each result references the CV version and
+the rubric version (BR12). When the CV or the rubric changes, affected results are marked stale, never
+overwritten (BR13), and HR re-evaluates the ones they choose. Nothing here decides on a candidate.
 """
 
+import uuid
 from datetime import datetime, timezone
-from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -34,11 +35,20 @@ from app.services.agent_log import log_action
 MATCH_STATUS_VI = {
     "queued": "Chờ matching", "matching": "Đang matching", "matched": "Phù hợp", "not_matched": "Không phù hợp",
     "evaluation_pending": "Chờ đánh giá", "evaluating": "Đang đánh giá", "evaluated": "Đã đánh giá",
-    "needs_hr_review": "Cần HR xem", "error": "Lỗi", "stale": "Cần đánh giá lại",
+    "needs_hr_review": "Cần HR xem", "error": "Lỗi", "stale": "Cần đánh giá lại", "removed": "Đã bỏ khỏi vị trí",
 }
 FIT_VI = {"good": "Phù hợp", "partial": "Phù hợp một phần", "none": "Không phù hợp"}
-ORIGIN_VI = {"intake": "CV mới tải lên", "rediscovery": "Vị trí mới mở (tìm lại trong kho)",
-             "manual": "HR yêu cầu matching lại", "legacy": "Hệ thống cũ"}
+ORIGIN_VI = {"hr_selected": "HR chọn từ Candidate Pool", "manual": "HR yêu cầu matching lại",
+             "intake": "Tự động khi tải CV (bản cũ)", "rediscovery": "Tự động khi mở vị trí (bản cũ)",
+             "legacy": "Hệ thống cũ"}
+SELECTION_VI = {"hr_selected": "HR chọn", "system": "Tự động (bản cũ)"}
+MATCHING_STATUS_VI = {"queued": "Chờ matching", "matching": "Đang matching", "matched": "Đã matching",
+                      "not_matched": "Không phù hợp", "needs_hr_review": "Cần HR xem", "stale": "Cần matching lại",
+                      "error": "Lỗi", "removed": "Đã bỏ khỏi vị trí"}
+EVALUATION_STATUS_VI = {"not_started": "Chưa đánh giá", "pending": "Chờ đánh giá", "evaluating": "Đang đánh giá",
+                        "evaluated": "Đã đánh giá", "stale": "Cần đánh giá lại", "error": "Lỗi"}
+# Matches still being worked on by an agent: never removed or re-queued under its feet.
+BUSY = ("queued", "matching", "evaluation_pending", "evaluating")
 
 
 def _now() -> datetime:
@@ -145,30 +155,45 @@ def _already_evaluated(m: CandidateJobMatch, ver_id: int, rubric_id: int | None)
     return m.status == "evaluated" and m.cv_version_id == ver_id and m.rubric_id == rubric_id and m.evaluation_id
 
 
-def match_candidate(db: Session, pc_id: int, c, event_id: int | None, origin: str = "intake",
+def selected_jobs(db: Session, pc_id: int) -> list[int]:
+    """Positions HR selected this candidate for (not removed)."""
+    return list(db.execute(select(CandidateJobMatch.job_id).where(CandidateJobMatch.pool_candidate_id == pc_id,
+                                                                  CandidateJobMatch.status != "removed")).scalars())
+
+
+def match_candidate(db: Session, pc_id: int, c, event_id: int | None, origin: str = "hr_selected",
                     only_job_ids: list[int] | None = None) -> dict:
-    """Candidate Matching Agent: shortlist by similarity, then the LLM proposes fits with quotes that Python
-    verifies. Good fits go on to evaluation; partial fits wait for HR."""
+    """Candidate Matching Agent, on the positions HR selected the candidate for (all of them by default, never
+    other ones): the LLM proposes fits with quotes that Python verifies. Good fits go on to evaluation;
+    partial fits wait for HR."""
     pc = db.get(PoolCandidate, pc_id)
     ver = pool.latest_version(db, pc_id)
     if pc is None or ver is None or ver.status != "completed":
         return {"status": "not_ready"}
-    allowed = allowed_jobs(db, pc_id)
+    chosen = selected_jobs(db, pc_id)
     if only_job_ids is not None:
-        allowed = [j for j in allowed if j in only_job_ids]
+        chosen = [j for j in chosen if j in only_job_ids]
+    allowed = [j for j in allowed_jobs(db, pc_id) if j in chosen]
     if not allowed:
         log_action(db, "candidate_matching", "matching_skipped", None, "pool_candidate", str(pc_id),
                    f"{pool.code(pc_id)}: không có vị trí đang mở có rubric đã khóa (hoặc hồ sơ bị hạn chế).")
         db.commit()
         return {"status": "no_allowed_jobs"}
+    for m in db.execute(select(CandidateJobMatch).where(CandidateJobMatch.pool_candidate_id == pc_id,
+                                                        CandidateJobMatch.job_id.in_(allowed))).scalars():
+        m.status, m.error = "matching", None  # per-CV progress for HR
+    db.commit()
     with orchestrator.agent_run(db, "candidate_matching", event_id, f"pool_candidate:{pc_id}") as run:
-        routed = routing.route_segments(db, _segments(ver), c.llm, c.embedder, cv_vec=pc.embedding, only_job_ids=allowed)
+        routed = routing.route_segments(db, _segments(ver), c.llm, c.embedder, cv_vec=pc.embedding,
+                                        only_job_ids=allowed, top_k=len(allowed))
         decision = routed["decision"] or {"matches": [], "notes": []}
         by_job = {m["job_id"]: m for m in decision["matches"]}
         sim = {r["job_id"]: r for r in routed["ranking"]}
         to_evaluate, summary = [], []
         for job_id in routed["shortlist"]:
             m = _upsert(db, pc_id, job_id, origin)
+            if m.status == "removed":
+                continue
             rubric = _locked_rubric(db, job_id)
             if _already_evaluated(m, ver.id, rubric.id if rubric else None):
                 continue  # same CV version and rubric: no second evaluation (idempotent)
@@ -287,7 +312,39 @@ def runs_for_job(job_id: int):
 # ---------------------------------------------------------------- event handlers
 @orchestrator.handler("candidate_profile_created")
 def on_profile_created(db: Session, ev, c) -> dict:
-    return match_candidate(db, int(ev.entity_id), c, ev.id, origin="intake")
+    """A CV version was processed. Nothing is matched here (the CV belongs to no position): only results of
+    this candidate made on an older CV version are marked stale, kept for history, for HR to re-evaluate."""
+    pc_id, ver_id = int(ev.entity_id), ev.payload.get("cv_version_id")
+    n = 0
+    for m in db.execute(select(CandidateJobMatch).where(CandidateJobMatch.pool_candidate_id == pc_id)).scalars():
+        if m.status in BUSY or m.status in ("removed", "stale") or m.cv_version_id in (None, ver_id):
+            continue
+        m.status = "stale"
+        m.error = "Ứng viên có CV phiên bản mới. Bấm “Đánh giá lại” để matching và đánh giá theo CV mới."
+        for e in db.execute(select(Candidate).where(Candidate.match_id == m.id)).scalars():
+            e.stale = True
+        n += 1
+    if n:
+        log_action(db, "candidate_matching", "results_stale_new_cv", None, "pool_candidate", str(pc_id),
+                   f"{pool.code(pc_id)}: CV mới, {n} kết quả theo CV cũ chuyển sang “Cần đánh giá lại” (vẫn giữ lịch sử).")
+    db.commit()
+    return {"stale_matches": n}
+
+
+@orchestrator.handler("candidate_selected_for_job")
+def on_candidate_selected(db: Session, ev, c) -> dict:
+    """HR confirmed this candidate for this position: the matching agent checks them (then evaluation)."""
+    m = db.get(CandidateJobMatch, int(ev.entity_id))
+    if m is None or m.status != "queued":
+        return {"status": "skipped"}
+    out = match_candidate(db, m.pool_candidate_id, c, ev.id, origin=m.origin or "hr_selected", only_job_ids=[m.job_id])
+    db.expire_all()
+    m = db.get(CandidateJobMatch, m.id)
+    if m is not None and m.status in ("queued", "matching"):
+        m.status = "error"
+        m.error = "Không matching được: vị trí không còn mở, hồ sơ bị hạn chế hoặc CV chưa xử lý xong."
+        db.commit()
+    return out
 
 
 @orchestrator.handler("matching_requested")
@@ -349,104 +406,106 @@ def on_rubric_updated(db: Session, ev, c) -> dict:
     return {"stale_matches": n}
 
 
-def _job_vector(db: Session, job_id: int, embedder) -> tuple[dict | None, list[float] | None]:
-    positions = routing.open_positions(db, [job_id])
-    if not positions:
-        return None, None
-    if embedder is None:
-        return positions[0], None
-    try:
-        return positions[0], routing._profile_vecs(embedder, positions)[0]
-    except Exception:
-        return positions[0], None
+# ---------------------------------------------------------------- HR selection from the pool
+MAX_SELECT = 50
 
 
-@orchestrator.handler("job_approved")
-def on_job_approved(db: Session, ev, c) -> dict:
-    """Rediscovery: when a position opens, the closest candidates of the pool are checked automatically."""
-    from app.core.config import get_settings
-
-    return rediscover(db, int(ev.entity_id), c, ev.id, get_settings().rediscovery_top_n)
-
-
-@orchestrator.handler("rediscovery_requested")
-def on_rediscovery_requested(db: Session, ev, c) -> dict:
-    return rediscover(db, int(ev.entity_id), c, ev.id, int(ev.payload.get("limit") or 5))
-
-
-def _unchecked(db: Session, job_id: int) -> list[PoolCandidate]:
-    """Active candidates with a processed CV that the matching agent has not checked for this position yet."""
-    checked = set(db.execute(select(CandidateJobMatch.pool_candidate_id).where(
-        CandidateJobMatch.job_id == job_id, CandidateJobMatch.status != "stale")).scalars())
-    out = []
-    for pc in db.execute(select(PoolCandidate).where(PoolCandidate.status == "active")).scalars().all():
-        ver = pool.latest_version(db, pc.id)
-        if ver is not None and ver.status == "completed" and pc.id not in checked:
-            out.append(pc)
-    return out
-
-
-def pool_coverage(db: Session, job_id: int) -> dict:
-    """How much of the pool the matching agent has looked at for this position. Candidates not checked are
-    not "not suitable": they were simply not looked at (free LLM quota)."""
-    unchecked = len(_unchecked(db, job_id))
-    checked = db.execute(select(func.count(CandidateJobMatch.id)).where(
-        CandidateJobMatch.job_id == job_id, CandidateJobMatch.status != "stale")).scalar_one()
-    return {"checked": checked, "unchecked": unchecked}
-
-
-def rediscover(db: Session, job_id: int, c, event_id: int | None, limit: int) -> dict:
-    """Ranks the not-yet-checked candidates of the pool by their stored profile (no new upload) and lets the
-    matching agent check the closest `limit` of them. Asking again continues with the next ones."""
-    position, jvec = _job_vector(db, job_id, c.embedder)
-    if position is None:
-        return {"status": "no_locked_rubric"}
-    with orchestrator.agent_run(db, "candidate_matching", event_id, f"job:{job_id}") as run:
-        scored = []
-        for pc in _unchecked(db, job_id):
-            ver = pool.latest_version(db, pc.id)
-            text = "\n".join(s["text"] for s in ver.redacted_segments or [])
-            if jvec is not None and pc.embedding:
-                s = routing._cosine(pc.embedding, jvec)
-            else:
-                s = routing._keyword_overlap(text, position["profile"])
-            scored.append((s, pc.id))
-        scored.sort(key=lambda x: (-x[0], x[1]))
-        top = scored[:max(1, limit)]
-        run.output_summary = (f"Tìm trong kho cho vị trí #{job_id}: {len(scored)} ứng viên chưa được xem; "
-                              f"xem kỹ {len(top)} người có hồ sơ gần nhất. {len(scored) - len(top)} người chưa xem "
-                              "(chưa xem, không phải không phù hợp).")
-        db.commit()
-    for _, pc_id in top:
-        try:
-            match_candidate(db, pc_id, c, event_id, origin="rediscovery", only_job_ids=[job_id])
-        except Exception as exc:  # one candidate failing never stops the others
-            m = _upsert(db, pc_id, job_id, "rediscovery")
-            m.status, m.error = "error", (getattr(exc, "message", None) or str(exc))[:500]
-            db.commit()
-    return {"eligible": len(scored), "checked": len(top), "left": len(scored) - len(top)}
-
-
-def request_rediscovery(db: Session, job_id: int, limit: int, role: Role) -> dict:
-    from app.core.config import get_settings
-
+def select_candidates(db: Session, job_id: int, pc_ids: list[int], role: Role) -> dict:
+    """HR confirms candidates picked from the pool for this position. Each one gets a candidate–job match
+    (one profile, many positions, never a duplicate) and a `candidate_selected_for_job` event that triggers
+    matching. Nothing runs while HR is only searching."""
     job = db.get(Job, job_id)
-    if job is None:
+    if job is None or job.archived:
         raise AppError("job_not_found", "Không tìm thấy vị trí.", 404)
     if job.status != "open" or _locked_rubric(db, job_id) is None:
-        raise AppError("job_not_open", "Chỉ tìm trong kho cho vị trí đang mở có rubric đã khóa.", 409)
-    limit = max(1, min(limit, get_settings().rediscovery_batch_max))
-    log_action(db, role.value, "rediscovery_requested", job_id, "job", str(job_id),
-               f"HR yêu cầu xem thêm {limit} ứng viên trong kho cho vị trí #{job_id}.")
-    orchestrator.emit(db, "rediscovery_requested", "job", job_id, {"limit": limit, "role": role.value})
-    return pool_coverage(db, job_id)
+        raise AppError("job_not_open", "Chỉ thêm ứng viên vào vị trí đang mở có rubric đã khóa.", 409)
+    ids = list(dict.fromkeys(int(i) for i in pc_ids))
+    if not ids:
+        raise AppError("no_candidates", "Chưa chọn ứng viên nào.", 422)
+    if len(ids) > MAX_SELECT:
+        raise AppError("too_many_candidates", f"Mỗi lần thêm tối đa {MAX_SELECT} ứng viên.", 422)
+    now, added, restored, skipped, queued = _now(), [], [], [], []
+    rubric = _locked_rubric(db, job_id)
+    for pc_id in ids:
+        pc = db.get(PoolCandidate, pc_id)
+        ver = pool.latest_version(db, pc_id) if pc is not None else None
+        why = None
+        if pc is None:
+            why = "Không tìm thấy hồ sơ."
+        elif pool.is_inactive(pc):
+            why = "Hồ sơ đang bị hạn chế hoặc đã lưu trữ."
+        elif ver is None or ver.status != "completed":
+            why = "CV chưa xử lý xong."
+        m = None if why else db.execute(select(CandidateJobMatch).where(
+            CandidateJobMatch.pool_candidate_id == pc_id, CandidateJobMatch.job_id == job_id)).scalar_one_or_none()
+        if m is not None and m.status != "removed":
+            why = "Đã có trong vị trí."
+        if why:
+            skipped.append({"pool_candidate_id": pc_id, "candidate_code": pool.code(pc_id), "reason": why})
+            continue
+        if m is None:
+            m = CandidateJobMatch(pool_candidate_id=pc_id, job_id=job_id, origin="hr_selected", status="queued", quotes=[])
+            db.add(m)
+        m.selection_source, m.selected_by, m.selected_at, m.error = "hr_selected", role.value, now, None
+        if m.evaluation_id and m.cv_version_id == ver.id and rubric is not None and m.rubric_id == rubric.id:
+            m.status = "evaluated"  # added back, same CV and rubric: the earlier result is still valid (no AI call)
+            restored.append(pc_id)
+        else:
+            m.status = "queued"
+            queued.append(m)
+        added.append(pc_id)
+    db.flush()
+    if added:
+        log_action(db, role.value, "candidates_selected", job_id, "job", str(job_id),
+                   f"HR thêm {len(added)} ứng viên từ Candidate Pool vào vị trí #{job_id}: "
+                   + ", ".join(pool.code(i) for i in added))
+    db.commit()
+    for m in queued:  # one event per candidate: progress, retry and logs per CV
+        orchestrator.emit(db, "candidate_selected_for_job", "match", m.id,
+                          {"job_id": job_id, "pool_candidate_id": m.pool_candidate_id, "role": role.value},
+                          key=f"candidate_selected_for_job:{m.id}:{uuid.uuid4().hex[:6]}")
+    return {"added": len(added), "queued": len(queued), "reused": len(restored), "skipped": skipped}
+
+
+def remove_from_job(db: Session, job_id: int, pc_id: int, role: Role) -> CandidateJobMatch:
+    """Takes the candidate off this position. The profile stays in the pool; results are kept for history."""
+    m = db.execute(select(CandidateJobMatch).where(CandidateJobMatch.pool_candidate_id == pc_id,
+                                                   CandidateJobMatch.job_id == job_id)).scalar_one_or_none()
+    if m is None or m.status == "removed":
+        raise AppError("match_not_found", "Ứng viên không có trong vị trí này.", 404)
+    if m.status in ("matching", "evaluating"):
+        raise AppError("match_busy", "Agent đang xử lý ứng viên này. Chờ xong rồi bỏ khỏi vị trí.", 409)
+    m.status, m.error = "removed", None
+    log_action(db, role.value, "candidate_removed_from_job", job_id, "match", str(m.id),
+               f"HR bỏ {pool.code(pc_id)} khỏi vị trí #{job_id} (hồ sơ vẫn ở Candidate Pool).")
+    db.commit()
+    return m
+
+
+def request_reevaluation(db: Session, job_id: int, match_ids: list[int], role: Role) -> dict:
+    """Selective re-evaluation: only the matches HR picked (e.g. the stale ones after a CV or rubric change)."""
+    sent, skipped = 0, []
+    for mid in dict.fromkeys(match_ids):
+        m = db.get(CandidateJobMatch, mid)
+        if m is None or m.job_id != job_id:
+            skipped.append({"match_id": mid, "reason": "Không thuộc vị trí này."})
+            continue
+        try:
+            request_evaluation(db, mid, role)
+            sent += 1
+        except AppError as exc:
+            db.rollback()
+            skipped.append({"match_id": mid, "candidate_code": pool.code(m.pool_candidate_id), "reason": exc.message})
+    return {"requested": sent, "skipped": skipped}
 
 
 # ---------------------------------------------------------------- HR actions on matches
 def request_evaluation(db: Session, match_id: int, role: Role) -> CandidateJobMatch:
     m = db.get(CandidateJobMatch, match_id)
-    if m is None:
+    if m is None or m.status == "removed":
         raise AppError("match_not_found", "Không tìm thấy cặp ứng viên – vị trí.", 404)
+    if m.status in ("matching", "evaluating", "evaluation_pending"):
+        raise AppError("match_busy", "Agent đang xử lý ứng viên này.", 409)
     pool.ensure_active(db.get(PoolCandidate, m.pool_candidate_id), "đánh giá")
     job = db.get(Job, m.job_id)
     if job.status != "open":
@@ -466,7 +525,10 @@ def request_evaluation(db: Session, match_id: int, role: Role) -> CandidateJobMa
 
 
 def request_matching(db: Session, pc_id: int, role: Role) -> None:
+    """Matching again, only on the positions HR already selected this candidate for."""
     pool.ensure_active(pool.get_candidate(db, pc_id), "matching")
+    if not selected_jobs(db, pc_id):
+        raise AppError("not_selected", "Ứng viên chưa được thêm vào vị trí nào. Thêm từ trang vị trí, tab “Ứng viên”.", 409)
     log_action(db, role.value, "matching_requested", None, "pool_candidate", str(pc_id),
                f"HR yêu cầu matching lại {pool.code(pc_id)}")
     orchestrator.emit(db, "matching_requested", "pool_candidate", pc_id, {"role": role.value})
@@ -488,6 +550,20 @@ def _evaluation(db: Session, eid: str | None) -> dict | None:
             "error": e.screening_error or e.parse_error}
 
 
+def matching_status(m: CandidateJobMatch) -> str:
+    if m.status in ("removed", "queued", "matching", "not_matched", "needs_hr_review", "stale"):
+        return m.status
+    if m.status == "error" and m.fit is None and not m.evaluation_id:
+        return "error"
+    return "matched"
+
+
+def evaluation_status(m: CandidateJobMatch) -> str:
+    return {"evaluated": "evaluated", "evaluating": "evaluating", "evaluation_pending": "pending",
+            "stale": "stale" if m.evaluation_id else "not_started"}.get(
+        m.status, "error" if m.status == "error" and (m.fit is not None or m.evaluation_id) else "not_started")
+
+
 def serialize(db: Session, m: CandidateJobMatch, role: Role) -> dict:
     job = db.get(Job, m.job_id)
     rubric = db.get(Rubric, m.rubric_id) if m.rubric_id else None
@@ -506,13 +582,19 @@ def serialize(db: Session, m: CandidateJobMatch, role: Role) -> dict:
         "rubric_id": m.rubric_id, "rubric_version": rubric.version if rubric else None,
         "run_id": m.run_id, "evaluation": _evaluation(db, m.evaluation_id), "error": m.error,
         "special_check": m.special_check,
+        "selection_source": m.selection_source, "selection_label": SELECTION_VI.get(m.selection_source or "", None),
+        "selected_by": m.selected_by, "selected_at": m.selected_at,
+        "matching_status": matching_status(m), "matching_status_label": MATCHING_STATUS_VI[matching_status(m)],
+        "evaluation_status": evaluation_status(m), "evaluation_status_label": EVALUATION_STATUS_VI[evaluation_status(m)],
         "contact": contact, "updated_at": m.updated_at, "created_at": m.created_at,
     }
 
 
 def list_matches(db: Session, role: Role, job_id: int | None = None, status: str | None = None,
-                 pc_id: int | None = None) -> list[dict]:
+                 pc_id: int | None = None, include_removed: bool = False) -> list[dict]:
     stmt = select(CandidateJobMatch).order_by(CandidateJobMatch.updated_at.desc())
+    if not include_removed and status != "removed":
+        stmt = stmt.where(CandidateJobMatch.status != "removed")
     if job_id is not None:
         stmt = stmt.where(CandidateJobMatch.job_id == job_id)
     if pc_id is not None:

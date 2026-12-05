@@ -26,7 +26,7 @@ export const CANDIDATE_TONE: Record<string, Parameters<typeof pill>[0]> = {
 };
 export const MATCH_TONE: Record<string, Parameters<typeof pill>[0]> = {
   queued: "gray", matching: "navy", matched: "green", not_matched: "gray", evaluation_pending: "navy", evaluating: "navy",
-  evaluated: "green", needs_hr_review: "orange", error: "red", stale: "gray",
+  evaluated: "green", needs_hr_review: "orange", error: "red", stale: "gray", removed: "gray",
 };
 export const CONTACT_TONE: Record<string, Parameters<typeof pill>[0]> = {
   not_contacted: "gray", approved_to_contact: "navy", contacted: "navy", interested: "green", not_interested: "red", no_response: "orange",

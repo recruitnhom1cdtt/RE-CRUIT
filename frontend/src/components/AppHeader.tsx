@@ -25,13 +25,10 @@ export function AppHeader() {
   // the dashboard / footer, not the main menu.
   const items = [
     { href: "/", label: "Tổng quan", active: path === "/" },
-    { href: "/jobs", label: "Vị trí tuyển dụng", active: path.startsWith("/jobs") || path.startsWith("/rubrics") || path.startsWith("/requisitions") || path.startsWith("/runs") || path.startsWith("/matches") },
-    ...(role === "hr"
-      ? [
-          { href: "/candidates", label: "Kho ứng viên", active: path.startsWith("/candidates") },
-          { href: "/contacts", label: "Liên hệ", active: path.startsWith("/contacts") },
-        ]
-      : []),
+    { href: "/jobs", label: "Nhu cầu tuyển dụng", active: path.startsWith("/jobs") || path.startsWith("/rubrics") || path.startsWith("/requisitions") || path.startsWith("/runs") || path.startsWith("/matches") || path.startsWith("/contacts") },
+    ...(role === "hr" ? [{ href: "/candidates", label: "Candidate Pool", active: path.startsWith("/candidates") }] : []),
+    { href: "/workflows", label: "Hoạt động AI", active: path.startsWith("/workflows") },
+    { href: "/activity", label: "Lịch sử hoạt động", active: path.startsWith("/activity") },
   ];
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
@@ -85,7 +82,6 @@ export function AppFooter() {
         <div className="space-y-1 text-sm sm:text-right">
           <p className="flex flex-wrap gap-x-4 text-white/85 sm:justify-end">
             <Link href="/gioi-thieu" className="hover:underline">Giới thiệu hệ thống</Link>
-            <Link href="/workflows" className="hover:underline">Nhật ký tự động hóa</Link>
           </p>
           <p className="text-xs text-white/60">RE:CRUIT · Chuyên đề thực tế – Hệ thống thông tin quản lý · 2026</p>
         </div>

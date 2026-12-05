@@ -28,7 +28,7 @@ export function stageOf(p: Pick<Position, "status" | "counts" | "latest_rubric">
 
 export const ENDED: JobStatus[] = ["closed", "cancelled"];
 
-export type JobTab = "jd" | "rubric" | "ung-vien" | "lich-su";
+export type JobTab = "tong-quan" | "ung-vien" | "danh-gia" | "lien-he";
 
 export type NextStep = {
   /** Who must act now; null = nobody is blocked (the agents keep working). */
@@ -58,13 +58,13 @@ export function nextStep(p: Position): NextStep {
   }
   if (p.status === "draft" || latest?.status === "draft") {
     if (p.review_comment) {
-      return { who: "hr", title: "Sửa theo góp ý của Hiring Manager", text: p.review_comment, tab: "jd", cta: "Mở JD" };
+      return { who: "hr", title: "Sửa theo góp ý của Hiring Manager", text: p.review_comment, tab: "tong-quan", cta: "Mở JD" };
     }
     if (!latest) {
-      return { who: "hr", title: "Đề xuất tiêu chí từ JD", text: "Kiểm tra JD, trao đổi với agent nếu cần, rồi bấm “Đề xuất rubric từ JD”.", tab: "jd", cta: "Mở JD" };
+      return { who: "hr", title: "Đề xuất tiêu chí từ JD", text: "Kiểm tra JD, trao đổi với agent nếu cần, rồi bấm “Đề xuất rubric từ JD”.", tab: "tong-quan", cta: "Mở JD" };
     }
     if (p.rubric_outdated) {
-      return { who: "hr", title: "Tiêu chí chưa theo JD mới", text: "JD vừa được sửa. Đề xuất lại rubric hoặc tự chỉnh cho khớp, rồi gửi phê duyệt.", tab: "jd", cta: "Mở JD" };
+      return { who: "hr", title: "Tiêu chí chưa theo JD mới", text: "JD vừa được sửa. Đề xuất lại rubric hoặc tự chỉnh cho khớp, rồi gửi phê duyệt.", tab: "tong-quan", cta: "Mở JD" };
     }
     return {
       who: "hr",
@@ -75,7 +75,7 @@ export function nextStep(p: Position): NextStep {
     };
   }
   if (p.status === "paused") {
-    return { who: "hr", title: "Vị trí đang tạm dừng", text: "Agent không ghép ứng viên mới cho vị trí này cho tới khi mở lại.", tab: "ung-vien", cta: "Xem ứng viên" };
+    return { who: "hr", title: "Vị trí đang tạm dừng", text: "HR không thêm được ứng viên mới cho vị trí này cho tới khi mở lại.", tab: "ung-vien", cta: "Xem ứng viên" };
   }
   const c = p.counts;
   if (c.needs_hr_review > 0) {
@@ -86,15 +86,15 @@ export function nextStep(p: Position): NextStep {
       who: "hr",
       title: `${c.evaluated - c.contacted} ứng viên đã đánh giá, chưa liên hệ`,
       text: "Xem bằng chứng, ghi đồng ý hoặc không đồng ý với đánh giá, rồi ghi nhận kết quả liên hệ.",
-      tab: "ung-vien",
-      cta: "Xem ứng viên",
+      tab: "danh-gia",
+      cta: "Xem đánh giá",
     };
   }
   return {
     who: null,
-    title: "Vị trí đang mở",
-    text: "Agent tự ghép ứng viên mỗi khi có CV mới trong kho.",
-    href: "/candidates",
-    cta: "Tải CV vào kho",
+    title: c.matches ? "Vị trí đang mở" : "Chọn ứng viên cho vị trí",
+    text: "HR chọn ứng viên từ Candidate Pool; agent chỉ matching và đánh giá những người HR đã chọn.",
+    tab: "ung-vien",
+    cta: "Thêm ứng viên từ Candidate Pool",
   };
 }

@@ -98,7 +98,7 @@ export default function Intro() {
                 Một kho ứng viên, nhiều vị trí, đánh giá có bằng chứng
               </h1>
               <p className="mt-4 max-w-lg text-base text-white/90">
-                Agent tự đối sánh ứng viên trong kho với các vị trí đang mở, chỉ khi ứng viên đã đồng ý cho xử lý dữ liệu. Mỗi kết luận kèm trích dẫn từ CV; điểm do Python tính theo rubric đã khóa. Con người quyết định.
+                HR chọn ứng viên từ Candidate Pool vào từng vị trí; agent chỉ matching và đánh giá những người HR đã chọn, không tự quét cả kho. Mỗi kết luận kèm trích dẫn từ CV; điểm do Python tính theo rubric đã khóa. Con người quyết định.
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-4">
                 <Link href="/" className="skew-btn navy-gradient px-6 py-3 text-sm text-white shadow-lg">

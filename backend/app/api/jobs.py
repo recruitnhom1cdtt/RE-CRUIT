@@ -160,20 +160,30 @@ def set_special_requirements(job_id: int, body: SpecialRequirementsIn, db: DB,
     return positions.set_special_requirements(db, job_id, body.items, role)
 
 
-@router.get("/{job_id}/pool-coverage")
-def pool_coverage(job_id: int, db: DB, _: Annotated[Role, Depends(current_role)]):
-    """How many pool candidates the matching agent has checked for this position, and how many are left."""
-    return matching.pool_coverage(db, job_id)
+class SelectIn(BaseModel):
+    pool_candidate_ids: list[int] = Field(min_length=1, max_length=50)
 
 
-class RediscoverIn(BaseModel):
-    limit: int = Field(default=5, ge=1, le=50)
+@router.post("/{job_id}/candidates")
+def select_candidates(job_id: int, body: SelectIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """HR confirms candidates picked from the Candidate Pool; matching starts for each of them."""
+    return matching.select_candidates(db, job_id, body.pool_candidate_ids, role)
 
 
-@router.post("/{job_id}/rediscover")
-def rediscover(job_id: int, body: RediscoverIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
-    """HR asks the matching agent to check the next closest candidates of the pool for this position."""
-    return matching.request_rediscovery(db, job_id, body.limit, role)
+@router.delete("/{job_id}/candidates/{pc_id}")
+def remove_candidate(job_id: int, pc_id: int, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """Takes a candidate off the position; the profile stays in the pool."""
+    return matching.serialize(db, matching.remove_from_job(db, job_id, pc_id, role), role)
+
+
+class ReevaluateIn(BaseModel):
+    match_ids: list[int] = Field(min_length=1, max_length=50)
+
+
+@router.post("/{job_id}/reevaluate")
+def reevaluate(job_id: int, body: ReevaluateIn, db: DB, role: Annotated[Role, Depends(require_role(Role.hr))]):
+    """Selective re-evaluation of the candidates HR picked (e.g. stale after a CV or rubric change)."""
+    return matching.request_reevaluation(db, job_id, body.match_ids, role)
 
 
 @router.post("/{job_id}/submit-approval")

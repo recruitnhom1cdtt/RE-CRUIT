@@ -331,7 +331,8 @@ def _match_counts(db: Session, job_id: int) -> dict:
     by = {s: n for s, n in rows}
     contacts = db.execute(select(func.count(func.distinct(CandidateContact.pool_candidate_id)))
                           .where(CandidateContact.job_id == job_id)).scalar() or 0
-    return {"matches": sum(n for s, n in by.items() if s != "not_matched"), "evaluated": by.get("evaluated", 0),
+    return {"matches": sum(n for s, n in by.items() if s != "removed"), "evaluated": by.get("evaluated", 0),
+            "not_matched": by.get("not_matched", 0),
             "needs_hr_review": by.get("needs_hr_review", 0), "stale": by.get("stale", 0),
             "in_progress": sum(by.get(s, 0) for s in ("queued", "matching", "evaluation_pending", "evaluating")),
             "contacted": contacts}
