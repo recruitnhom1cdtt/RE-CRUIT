@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ContactPanel } from "@/components/ContactPanel";
-import { PIIReview } from "@/components/PIIReview";
 import { MatchTable } from "@/components/MatchTable";
 import { ConflictNotice, ProfileEditor, ProfileView, VersionCompare, conflictCount, createdByLabel, type Structured } from "@/components/ProfileTools";
 import { Button, Card, ConfirmButton, ErrorText, Hint, Loading, PageHeader, inputClass } from "@/components/ui";
@@ -205,10 +204,6 @@ export default function CandidatePage() {
           </div>
         </Card>
       ) : null}
-
-      {c.cv_versions
-        .filter((v) => v.parse_warnings.includes("pii_redaction_uncertain") && !v.parse_warnings.includes("pii_reviewed_by_hr") && v.status === "needs_review")
-        .map((v) => <PIIReview key={v.id} pcId={c.id} versionId={v.id} version={v.version} onDone={load} />)}
 
       {pendingIdentity.map((m) => (
         <div key={m.id} className="space-y-2 rounded-xl border-l-4 border-orange bg-orange/5 p-4">

@@ -177,7 +177,8 @@ def test_special_requirement_shape_is_checked():
     from app.services.protected import SpecialRequirement
 
     for bad in ({"attribute": "gender", "value": "x"}, {"attribute": "age"}, {"attribute": "age", "min_value": 30, "max_value": 20},
-                {"attribute": "hometown", "value": ""}):
+                {"attribute": "hometown", "value": "Hà Nội"}, {"attribute": "marital_status", "value": "single"},
+                {"attribute": "appearance", "value": "ưa nhìn"}):  # removed from the scope: cannot be declared
         with pytest.raises(ValidationError):
             SpecialRequirement(**bad)
 
@@ -191,43 +192,86 @@ def test_attributes_are_read_from_the_cv_by_python_and_checked():
           "Quê quán: Hải Phòng", "Tình trạng hôn nhân: Độc thân", "Kỹ năng: SQL"]
     found = extract_attributes(cv, today=date(2026, 12, 4))
     found.pop("_v")
-    assert found == {"gender": "female", "age": 23, "height": 165.0, "hometown": "Hải Phòng", "marital_status": "single"}
+    # Hometown and marital status are written in the CV but never read: they are not special requirements.
+    assert found == {"gender": "female", "age": 23, "height": 165.0}
     reqs = normalize([SpecialRequirement(attribute="gender", value="female"),
                       SpecialRequirement(attribute="age", min_value=18, max_value=25),
-                      SpecialRequirement(attribute="height", min_value=160),
-                      SpecialRequirement(attribute="hometown", value="Hà Nội, Hải Phòng")])
+                      SpecialRequirement(attribute="height", min_value=160)])
     assert check(reqs, found)["result"] == "pass"
     assert check(reqs, {**found, "height": 155.0})["result"] == "fail"
     assert check(reqs, {"gender": "female"})["result"] == "unknown"  # not written in the CV: HR checks, never guessed
     assert {k: v for k, v in extract_attributes(["Kỹ năng: SQL, Excel", "Kinh nghiệm: 2 năm"]).items() if k != "_v"} == {}
 
 
-def test_special_requirements_never_guess_and_never_drop_on_gender_marital_or_hometown():
+def test_special_requirements_use_only_what_the_cv_states():
     from datetime import date
 
-    from app.services.protected import check, extract_attributes, normalize_place
+    from app.services.protected import check, extract_attributes
 
     today = date(2026, 12, 5)
+    g = [{"attribute": "gender", "value": "female"}]
+    age = [{"attribute": "age", "min_value": 20, "max_value": 30}]
+    h = [{"attribute": "height", "min_value": 160}]
+    # Missing data: unknown, never a reason to filter.
+    for reqs in (g, age, h):
+        assert check(reqs, extract_attributes(["Kỹ năng: SQL"], today))["result"] == "unknown"
+    # Full data.
+    full = extract_attributes(["Giới tính: Nữ", "Ngày sinh: 10/10/2000", "Chiều cao: 162 cm"], today)
+    assert check(g + age + h, full)["result"] == "pass"
+    assert check([{"attribute": "height", "min_value": 165}], full)["result"] == "fail"
+    assert check([{"attribute": "age", "max_value": 24}], full)["result"] == "fail"
     # Invalid or incomplete dates of birth: unknown, never a made-up birthday.
     assert "age" not in extract_attributes(["Ngày sinh: 31/02/2000"], today)
     assert "age" not in extract_attributes(["Ngày sinh: 15/03"], today)
-    # Only the year: the age is a range, shown as not exact.
+    assert "age" not in extract_attributes(["Ngày sinh: 01/01/2030"], today)
+    # Only the year: a range of possible ages, shown as not exact.
     found = extract_attributes(["Năm sinh: 2000"], today)
     assert found.get("age") is None and found["age_range"] == [25, 26]
-    age = [{"attribute": "age", "min_value": 26, "max_value": 30}]
-    item = check(age, found)["items"][0]
+    item = check([{"attribute": "age", "min_value": 26, "max_value": 30}], found)["items"][0]
     assert item["result"] == "unknown" and "chưa chính xác" in item["value_found"]
-    assert check([{"attribute": "age", "min_value": 20, "max_value": 30}], found)["result"] == "pass"
+    assert check(age, found)["result"] == "pass"
     assert check([{"attribute": "age", "min_value": 30}], found)["result"] == "fail"
-    # Place names are normalized; no substring matching ("Nam Định" is not "Hà Nam").
-    assert normalize_place("TP.HCM") == normalize_place("Thành phố Hồ Chí Minh") == normalize_place("Sài Gòn")
-    assert check([{"attribute": "hometown", "value": "TP HCM"}], {"hometown": "Quận 1, Sài Gòn"})["result"] == "pass"
-    assert check([{"attribute": "hometown", "value": "Nam Định"}], {"hometown": "Huyện Duy Tiên, Hà Nam"})["result"] == "review"
-    # Gender / marital status / hometown never remove a candidate automatically: HR reviews.
-    assert check([{"attribute": "gender", "value": "female"}], {"gender": "male"})["result"] == "review"
-    assert check([{"attribute": "marital_status", "value": "single"}], {"marital_status": "married"})["result"] == "review"
-    # Appearance cannot be read from a CV text.
-    assert check([{"attribute": "appearance", "value": "ưa nhìn"}], {})["result"] == "unknown"
+    # Implausible height numbers are not used.
+    assert "height" not in extract_attributes(["Chiều cao: 300 cm"], today)
+    assert "height" not in extract_attributes(["Chiều cao: cao ráo"], today)
+    # Inconsistent values in the same CV: HR reviews, nothing is picked at random.
+    both = extract_attributes(["Giới tính: Nữ", "Gender: Male", "Chiều cao: 1m60", "Height: 172 cm"], today)
+    assert both["conflicts"] == ["gender", "height"]
+    for reqs in (g, h):
+        out = check(reqs, both)
+        assert out["result"] == "review" and "mâu thuẫn" in out["items"][0]["value_found"]
+    # An exact age and a birth year that agree are not a conflict.
+    assert "conflicts" not in extract_attributes(["Ngày sinh: 10/10/2000", "Tuổi: 26"], today)
+    # A gender mismatch never removes a candidate automatically: HR reviews.
+    assert check(g, {"gender": "male"})["result"] == "review"
+
+
+def test_height_is_never_guessed_from_a_photo():
+    from app.services.protected import extract_attributes
+
+    # Only labelled text is read; a photo caption or an image placeholder carries no value.
+    cv = ["[Ảnh chân dung]", "Ảnh: ứng viên cao khoảng 1m70", "photo attached", "Kỹ năng: SQL"]
+    assert {k: v for k, v in extract_attributes(cv).items() if k != "_v"} == {}
+
+
+def test_hometown_marital_status_and_appearance_are_no_longer_used():
+    from app.services.protected import ATTRIBUTES, active, check, clean_check
+
+    assert set(ATTRIBUTES) == {"gender", "age", "height"}
+    # Declared before the scope change: still stored, but ignored by every check.
+    legacy = [{"attribute": "hometown", "value": "Hà Nội", "text": "Quê quán: Hà Nội"},
+              {"attribute": "marital_status", "value": "single", "text": "Tình trạng hôn nhân: Độc thân"},
+              {"attribute": "appearance", "value": "ưa nhìn", "text": "Ngoại hình: ưa nhìn"}]
+    assert active(legacy) == []
+    assert check(legacy, {"hometown": "Hải Phòng", "marital_status": "married"}) == {"result": "pass", "result_label": "Đạt", "items": []}
+    mixed = legacy + [{"attribute": "height", "min_value": 160, "text": "Chiều cao: từ 160 cm"}]
+    out = check(mixed, {"height": 150.0})
+    assert out["result"] == "fail" and [i["attribute"] for i in out["items"]] == ["height"]
+    # A stored result from before: legacy items hidden, overall recomputed.
+    old = {"result": "review", "result_label": "x", "items": [
+        {"attribute": "hometown", "result": "review"}, {"attribute": "height", "result": "pass"}]}
+    assert clean_check(old)["result"] == "pass" and len(clean_check(old)["items"]) == 1
+    assert clean_check({"result": "review", "items": [{"attribute": "marital_status", "result": "review"}]}) is None
 
 
 def test_protected_criteria_never_reach_the_rubric():

@@ -577,15 +577,12 @@ export type Requisition = {
   language: "vi" | "en";
 };
 
-/** Personal attributes. By default nothing uses them; HR may declare special requirements on a position, which
- * then filter CVs (checked by Python, apart from the rubric score). */
+/** Special requirements: only gender, date of birth / age and height. By default nothing uses them; HR may declare
+ * them on a position when the job needs it (checked by Python, apart from the rubric score). */
 export const PROTECTED_ATTRIBUTE_LABEL = {
   gender: "Giới tính",
-  age: "Độ tuổi",
+  age: "Ngày sinh / độ tuổi",
   height: "Chiều cao",
-  appearance: "Ngoại hình",
-  hometown: "Quê quán",
-  marital_status: "Tình trạng hôn nhân",
 } as const;
 export type ProtectedAttribute = keyof typeof PROTECTED_ATTRIBUTE_LABEL;
 export type SpecialRequirementInput = {

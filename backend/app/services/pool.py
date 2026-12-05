@@ -327,27 +327,9 @@ def _read_cv(db: Session, ev, ver: CandidateDocumentVersion, pc_id: int, c) -> d
     return _after_identity(db, pc_id, c)
 
 
-PII_REVIEWED = "pii_reviewed_by_hr"
-PII_REVIEW_MSG = ("Chưa chắc đã ẩn hết thông tin cá nhân (không tìm thấy nhãn họ tên rõ ràng). AI chưa đọc CV này. "
-                  "HR xem bản đã ẩn danh, ẩn thêm nếu còn sót, rồi xác nhận để tiếp tục xử lý.")
-
-
-def pii_review_pending(ver: CandidateDocumentVersion | None) -> bool:
-    """The PII redaction of this CV version was uncertain and HR has not checked it yet: nothing of it may go
-    to the LLM (no structuring, embedding, matching or evaluation)."""
-    w = (ver.parse_warnings or []) if ver is not None else []
-    return "pii_redaction_uncertain" in w and PII_REVIEWED not in w
-
-
 def _after_identity(db: Session, pc_id: int, c) -> dict:
     pc = db.get(PoolCandidate, pc_id)
     ver = latest_version(db, pc_id)
-    if pii_review_pending(ver):
-        ver.status, ver.error = "needs_review", PII_REVIEW_MSG
-        log_action(db, "candidate_intelligence", "pii_review_needed", None, "pool_candidate", str(pc_id),
-                   f"{code(pc_id)}: chưa chắc đã ẩn hết thông tin cá nhân; dừng trước khi gọi AI, chờ HR kiểm tra.")
-        db.commit()
-        return {"status": "pii_review", "pool_candidate_id": pc_id}
     if is_inactive(pc):
         if ver is not None and ver.status != "failed":
             ver.status = "restricted"
@@ -365,8 +347,6 @@ def analyze(db: Session, pc_id: int, c, event_id: int | None = None) -> dict:
     ver = latest_version(db, pc_id)
     if ver is None:
         return {"status": "no_cv"}
-    if pii_review_pending(ver):  # never send text whose redaction is uncertain to the LLM
-        return {"status": "pii_review"}
     pc = db.get(PoolCandidate, pc_id)
     existing = db.execute(select(CandidateProfileVersion).where(CandidateProfileVersion.pool_candidate_id == pc_id,
                                                                 CandidateProfileVersion.source_version_id == ver.id)
@@ -544,47 +524,6 @@ def on_processing_requested(db: Session, ev, c) -> dict:
     if ver is not None and ver.status in ("uploaded", "extracting"):
         return {"status": "waiting_parse"}  # cv_uploaded continues once the file is read
     return _after_identity(db, pc_id, c)
-
-
-def redacted_text(db: Session, pc_id: int, version_id: int) -> dict:
-    """The redacted text of one CV version, for HR to check the PII separation."""
-    ver = db.get(CandidateDocumentVersion, version_id)
-    if ver is None or candidate_of_version(db, version_id) != pc_id:
-        raise AppError("cv_version_not_found", "Không tìm thấy phiên bản CV.", 404)
-    return {"version_id": ver.id, "version": ver.version, "pending": pii_review_pending(ver),
-            "warnings": ver.parse_warnings or [],
-            "segments": [{"segment_id": s["segment_id"], "text": s["text"]} for s in (ver.redacted_segments or [])]}
-
-
-def confirm_pii_review(db: Session, pc_id: int, version_id: int, extra_terms: list[str], role: Role) -> dict:
-    """HR checked the redacted text: hides any extra words HR lists (names, addresses...), then lets the CV go on
-    to the AI. The original file is kept; the warning stays in the history."""
-    from app.services.pii import _accent_class
-
-    ver = db.get(CandidateDocumentVersion, version_id)
-    if ver is None or candidate_of_version(db, version_id) != pc_id:
-        raise AppError("cv_version_not_found", "Không tìm thấy phiên bản CV.", 404)
-    if not pii_review_pending(ver):
-        raise AppError("pii_review_not_needed", "Phiên bản CV này không chờ kiểm tra ẩn danh.", 409)
-    ensure_active(get_candidate(db, pc_id), "xử lý CV")
-    terms = sorted({t.strip() for t in extra_terms if t and len(t.strip()) >= 2}, key=len, reverse=True)
-    hidden = 0
-    if terms:
-        pattern = re.compile("|".join("".join(_accent_class(ch) for ch in t) for t in terms), re.I)
-        segs = []
-        for s in ver.redacted_segments or []:
-            new, n = pattern.subn("[PII]", s["text"])
-            hidden += n
-            segs.append({**s, "text": new})
-        ver.redacted_segments = segs
-    ver.parse_warnings = [*(ver.parse_warnings or []), PII_REVIEWED]
-    ver.status, ver.error = "queued", None
-    log_action(db, role.value, "pii_review_confirmed", None, "pool_candidate", str(pc_id),
-               f"HR kiểm tra ẩn danh CV phiên bản {ver.version} của {code(pc_id)}"
-               + (f", ẩn thêm {hidden} chỗ ({len(terms)} từ)." if terms else ", không cần ẩn thêm."))
-    db.commit()
-    orchestrator.emit(db, "cv_processing_requested", "pool_candidate", pc_id, {"role": role.value, "pii_review": True})
-    return {"hidden": hidden, "status": ver.status}
 
 
 def request_processing(db: Session, pc_id: int, role: Role) -> None:

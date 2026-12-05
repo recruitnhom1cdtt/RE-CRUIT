@@ -24,6 +24,7 @@ from app.db.models import (
     Rubric,
     RubricStatus,
 )
+from app.services.protected import active as active_special
 from app.services import orchestrator, rubrics
 from app.services.agent_log import log_action
 from app.services.llm import DocumentBlock, LLMError, StructuredLLM
@@ -368,7 +369,7 @@ def detail(db: Session, job_id: int) -> dict:
     return {
         **summary(db, job), "raw_text": job.raw_text, "conversation": job.conversation or [],
         "analysis": analysis.analysis if analysis else None, "jd_draft": job.jd_draft,
-        "special_requirements": job.special_requirements or [],
+        "special_requirements": active_special(job.special_requirements),
         "jd_versions": [{"id": j.id, "version": j.version, "source": j.source, "source_label": JD_SOURCE_VI.get(j.source, j.source),
                          "note": j.note, "created_by": j.created_by, "created_at": j.created_at, "text": j.text} for j in jds],
         "rubrics": [{"id": r.id, "version": r.version, "status": r.status.value, "created_at": r.created_at,

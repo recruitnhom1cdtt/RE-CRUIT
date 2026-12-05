@@ -14,14 +14,14 @@ import {
 } from "@/lib/types";
 
 export const POLICY_TEXT =
-  "Mặc định AI không dùng giới tính, độ tuổi, chiều cao, ngoại hình, quê quán, tình trạng hôn nhân để ghép hay đánh giá CV. " +
-  "Chỉ khai báo yêu cầu có căn cứ công việc và đúng pháp luật. Độ tuổi, chiều cao không đạt thì CV bị lọc; " +
-  "giới tính, hôn nhân, quê quán không khớp thì không tự loại, chỉ chuyển HR xem xét. Ngoại hình không đọc được từ CV. " +
+  "Chỉ có 3 tiêu chí: giới tính, ngày sinh / độ tuổi, chiều cao. Chỉ khai báo khi công việc thật sự cần và đúng quy định. " +
+  "Hệ thống chỉ dùng thông tin CV ghi rõ, không suy đoán, không đọc từ ảnh. Độ tuổi, chiều cao không đạt rõ ràng thì CV bị lọc; " +
+  "giới tính khác khai báo hoặc CV ghi mâu thuẫn thì chuyển HR xem xét; CV không ghi thì để “chưa xác định”, không tự loại. " +
   "Tách riêng khỏi điểm rubric năng lực.";
 
 const blank = (attribute: ProtectedAttribute = "gender"): SpecialRequirementInput => ({
   attribute,
-  value: attribute === "gender" ? "female" : attribute === "marital_status" ? "single" : "",
+  value: attribute === "gender" ? "female" : null,
   min_value: null,
   max_value: null,
 });
@@ -59,14 +59,11 @@ export function SpecialRequirementsEditor({
                 ))}
             </select>
           </label>
-          {sr.attribute === "gender" || sr.attribute === "marital_status" ? (
+          {sr.attribute === "gender" ? (
             <label className="space-y-1">
               <span className="block font-medium">Yêu cầu</span>
               <select className={inputClass} value={sr.value ?? ""} onChange={(e) => set(i, { value: e.target.value })}>
-                {(sr.attribute === "gender"
-                  ? [["female", "Nữ"], ["male", "Nam"]]
-                  : [["single", "Độc thân"], ["married", "Đã kết hôn"]]
-                ).map(([k, v]) => (
+                {[["female", "Nữ"], ["male", "Nam"]].map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
                   </option>
@@ -87,20 +84,9 @@ export function SpecialRequirementsEditor({
               ))}
             </>
           ) : null}
-          {sr.attribute === "hometown" || sr.attribute === "appearance" ? (
-            <label className="min-w-60 flex-1 space-y-1">
-              <span className="block font-medium">Yêu cầu</span>
-              <input className={inputClass} value={sr.value ?? ""} maxLength={300}
-                placeholder={sr.attribute === "hometown" ? "VD: Hà Nội, Hải Phòng" : "Mô tả yêu cầu"}
-                onChange={(e) => set(i, { value: e.target.value })} />
-            </label>
-          ) : null}
           <Button size="sm" variant="ghost" onClick={() => onChange(value.filter((_, j) => j !== i))}>
             Bỏ
           </Button>
-          {sr.attribute === "appearance" ? (
-            <p className="w-full text-xs text-muted">CV thường không ghi ngoại hình: hệ thống không tự đánh giá, HR kiểm tra.</p>
-          ) : null}
         </div>
       ))}
       {free.length ? (
@@ -124,8 +110,6 @@ export function specialRequirementsProblem(items: SpecialRequirementInput[]): st
       sr.min_value > sr.max_value
     )
       return `${label}: giá trị tối thiểu lớn hơn tối đa.`;
-    if ((sr.attribute === "hometown" || sr.attribute === "appearance") && (sr.value ?? "").trim().length < 2)
-      return `${label}: ghi rõ yêu cầu.`;
   }
   return null;
 }
@@ -152,7 +136,7 @@ export function SpecialCheckCard({ check }: { check: SpecialCheck }) {
     <Card title="Yêu cầu đặc thù của vị trí">
       <p className="text-sm">
         <SpecialCheckChip check={check} />
-        <span className="text-muted">Theo yêu cầu HR khai báo, tách riêng khỏi điểm rubric. Giới tính, hôn nhân, quê quán không khớp thì chỉ chuyển HR xem xét.</span>
+        <span className="text-muted">Theo yêu cầu HR khai báo, tách riêng khỏi điểm rubric. Giới tính khác khai báo hoặc CV ghi mâu thuẫn thì chỉ chuyển HR xem xét.</span>
       </p>
       <ul className="space-y-1 text-sm">
         {check.items.map((i) => (
@@ -253,7 +237,7 @@ export function SpecialRequirementsPanel({
           ))}
         </ul>
       ) : (
-        <p className="text-sm">Không có. AI bỏ qua hoàn toàn các thuộc tính trên khi ghép và đánh giá CV.</p>
+        <p className="text-sm">Không có. Hệ thống không dùng giới tính, ngày sinh, chiều cao khi matching và đánh giá CV.</p>
       )}
       {notice ? <p className="text-sm text-emerald-700">{notice}</p> : null}
     </Card>

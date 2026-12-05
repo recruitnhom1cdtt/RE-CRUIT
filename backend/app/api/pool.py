@@ -126,18 +126,6 @@ def resolve_identity(match_id: int, body: IdentityIn, db: DB, role: HR):
     return {"status": im.status, "pool_candidate_id": keep}
 
 
-@router.get("/api/candidates/{pc_id}/cv-versions/{version_id}/redacted")
-def redacted_text(pc_id: int, version_id: int, db: DB, role: HR):
-    return pool.redacted_text(db, pc_id, version_id)
-
-
-class PIIReviewIn(BaseModel):
-    extra_terms: list[str] = Field(default_factory=list, max_length=30)
-
-
-@router.post("/api/candidates/{pc_id}/cv-versions/{version_id}/pii-review")
-def confirm_pii_review(pc_id: int, version_id: int, body: PIIReviewIn, db: DB, role: HR):
-    return pool.confirm_pii_review(db, pc_id, version_id, body.extra_terms, role)
 
 
 @router.post("/api/candidates/{pc_id}/matching")

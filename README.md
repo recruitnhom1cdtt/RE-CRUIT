@@ -7,7 +7,7 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 
 - **Bản chạy trực tuyến:** https://re-cruit-zeta.vercel.app (cần mã truy cập do nhóm cung cấp; mỗi lượt sàng lọc gọi Gemini gói miễn phí, khoảng 20 lượt/ngày)
 - **Mã nguồn:** nhánh `web-dung-thu` chứa bản mới nhất (Candidate Pool + HR chọn ứng viên) và là nhánh Vercel/Render tự triển khai. Nhánh `main` là bản 28/11/2026, chưa gộp các thay đổi này.
-- **CI:** GitHub Actions chạy 248 test backend trên PostgreSQL + pgvector, build frontend, và dựng thử `docker-compose` mỗi lần đẩy code ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+- **CI:** GitHub Actions chạy 249 test backend trên PostgreSQL + pgvector, build frontend, và dựng thử `docker-compose` mỗi lần đẩy code ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 ## Kết quả chính
 
@@ -78,7 +78,7 @@ Chú thích: xanh dương = AI đề xuất · cam = ranh giới tin cậy (lu�
 - **PII được tách bằng luật cố định trước mọi lời gọi LLM.**
   - Luật nhận ra tên, email, số điện thoại, mạng xã hội, ngày sinh, quê quán; đối chiếu với tên file và email để bắt cả tên không có nhãn.
   - Bảng danh tính lưu riêng. Tên, email, số điện thoại, liên hệ và ghi chú nội bộ chỉ HR xem (kiểm tra ở backend). Hiring Manager thấy mã ứng viên, kết quả matching và đánh giá.
-  - Ẩn danh chưa chắc chắn (không thấy nhãn họ tên): CV dừng ở "Cần HR xác minh", **không gửi gì cho LLM** cho tới khi HR đọc bản đã ẩn danh, ẩn thêm nếu sót và xác nhận.
+  - Đây là hệ thống tuyển dụng nội bộ: không có bước HR xác minh ẩn danh riêng. Luật ẩn danh tự động vẫn chạy trước khi gửi cho nhà cung cấp LLM; trường hợp chưa chắc chắn chỉ được ghi chú, CV vẫn được xử lý tiếp. Vẫn giữ phân quyền xem CV, audit log và không ghi nội dung CV vào log.
   - Mỗi lần đọc bảng danh tính đều ghi audit.
 - **Bằng chứng phải qua 2 lớp kiểm chứng:**
   - Quote Existence: luật cố định kiểm tra trích dẫn có thật trong CV.
@@ -104,7 +104,7 @@ Quy tắc giữ tính đúng của dữ liệu:
 - Một người là một hồ sơ; có thể được chọn vào nhiều vị trí mà không tạo hồ sơ trùng. **Bỏ khỏi vị trí** không xóa hồ sơ khỏi kho; sự kiện còn trong hàng đợi không khôi phục được ứng viên đã bỏ.
 - Mỗi kết quả gắn đúng phiên bản CV và phiên bản rubric. CV mới hoặc rubric mới: kết quả cũ được giữ, chuyển "Cần đánh giá lại"; HR chọn người cần chạy lại, agent matching lại trước rồi mới đánh giá.
 - Mỗi phiên bản CV chỉ chuẩn hóa một lần; embedding gắn với đúng phiên bản CV, không dùng embedding của CV cũ cho CV mới.
-- Yêu cầu đặc thù (thuộc tính cá nhân) do HR khai báo, tách khỏi rubric. Độ tuổi, chiều cao không đạt thì lọc; giới tính, hôn nhân, quê quán không khớp thì **không tự loại**, chỉ chuyển HR xem xét; dữ liệu không rõ thì "chưa xác định".
+- Yêu cầu đặc thù chỉ có 3 tiêu chí: **giới tính, ngày sinh / độ tuổi, chiều cao**, do HR khai báo khi công việc thật sự cần, tách khỏi rubric. Chỉ dùng thông tin CV ghi rõ, không suy đoán, không đọc từ ảnh. Chỉ có năm sinh thì tính khoảng tuổi. Độ tuổi, chiều cao không đạt rõ ràng thì lọc; giới tính khác khai báo hoặc CV ghi mâu thuẫn thì chuyển HR xem xét; CV không ghi thì "chưa xác định", **không tự loại**. Quê quán, tình trạng hôn nhân, ngoại hình không còn được khai báo hay dùng để lọc (dữ liệu cũ vẫn giữ nhưng bị bỏ qua).
 - Orchestrator xử lý tuần tự, có trạng thái từng CV, nhật ký, retry giới hạn và tự phục hồi sự kiện bị gián đoạn khi máy chủ khởi động lại.
 
 ## Trạng thái (bản hoàn thiện, 28/11/2026)
@@ -112,7 +112,7 @@ Quy tắc giữ tính đúng của dữ liệu:
 | Phần | Trạng thái |
 |---|---|
 | Agent 1 – Phân tích JD, đề xuất rubric; HR rà soát, Hiring Manager phê duyệt và khóa | ✅ Mỗi tiêu chí kèm câu căn cứ trích từ JD; Python kiểm tra câu đó có nguyên văn trong JD. Tự loại yêu cầu phân biệt đối xử ("ưu tiên nam") và yêu cầu không kiểm chứng được qua CV. Cảnh báo rubric có dấu hiệu JD mơ hồ |
-| Agent 2 – Đọc CV PDF/DOCX, ẩn danh PII, gán `CAND-xxx` | ✅ Gắn cờ CV nhiều cột, CV quá ít nội dung, nghi chèn lệnh, ẩn danh chưa chắc chắn |
+| Agent 2 – Đọc CV PDF/DOCX, ẩn danh PII, gán `CAND-xxx` | ✅ Gắn cờ CV nhiều cột, CV quá ít nội dung, nghi chèn lệnh, ẩn danh chưa chắc chắn (chỉ ghi chú) |
 | Agent 3 – Đánh giá theo tiêu chí, Evidence Validator 2 lớp, đánh giá lại tối đa 2 lần, Python scoring, cờ Must-have | ✅ |
 | Agent 4 – Shortlist tham khảo, Radar, bảng so sánh, câu hỏi phỏng vấn, Output Guardrail | ✅ Mỗi ứng viên có **tối thiểu 4 câu hỏi**: "Xác minh" cho tiêu chí thiếu bằng chứng, "Đào sâu" cho tiêu chí CV đã nêu (kể cả ứng viên 100 điểm). Mỗi câu kèm dấu hiệu câu trả lời tốt |
 | AI cho vòng phỏng vấn (có kiểm chứng) | ✅ **AI rà CV trước phỏng vấn**: mỗi điểm cần làm rõ phải kèm trích dẫn có thật trong CV. **AI đánh giá câu trả lời**: ghi chú phỏng vấn được che PII; trích dẫn không có thật → "chưa đạt"; điểm gợi ý 1–5 do Python tính; người phỏng vấn chốt điểm |
@@ -256,14 +256,14 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
-- **248 test**, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini. CI chạy lại toàn bộ mỗi lần đẩy code.
+- **249 test**, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini. CI chạy lại toàn bộ mỗi lần đẩy code.
 - Các nhóm test:
   - schema; đọc PDF/DOCX và edge case; ẩn danh PII (cả tên không có nhãn, `@handle`, dạng không dấu);
   - vòng đời rubric và phân quyền; ràng buộc DB;
   - Evidence Validator; scoring; vòng đánh giá lại; chống prompt injection; Output Guardrail;
   - so sánh và Radar; RAG; checkpointer; Langfuse;
   - quyết định, chấm lại, xóa; AI vòng phỏng vấn;
-  - Candidate Pool: chỉ matching sau khi HR chọn, duyệt vị trí không quét kho, một người nhiều vị trí, bỏ khỏi vị trí (kể cả khi sự kiện đang chờ), CV/rubric đổi thì chuyển "Cần đánh giá lại" và chạy lại có chọn lọc, ẩn danh chưa chắc thì không gọi LLM, không dùng embedding cũ, quyền của Hiring Manager.
+  - Candidate Pool: chỉ matching sau khi HR chọn, duyệt vị trí không quét kho, một người nhiều vị trí, bỏ khỏi vị trí (kể cả khi sự kiện đang chờ), CV/rubric đổi thì chuyển "Cần đánh giá lại" và chạy lại có chọn lọc, CV xử lý không cần bước xác minh PII, yêu cầu đặc thù 3 tiêu chí (thiếu / chỉ năm sinh / mâu thuẫn / không đọc từ ảnh), không dùng embedding cũ, quyền của Hiring Manager.
 - Kiểm định với nhãn người: `python scripts/holdout_eval.py export|import|eval --dir <thư mục>`. Thư mục chứa CV thật nên không đưa lên repo; báo cáo chỉ ghi mã ca và số liệu tổng hợp.
 - Độ ổn định khi chạy lặp: `python evals/self_consistency.py --run-ids 12 13 14`.
 - Lọc từ khóa để so sánh (không gọi LLM): `python evals/keyword_baseline.py --workspace <thư mục>`.

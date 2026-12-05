@@ -1,4 +1,8 @@
-"""Protected personal attributes: gender, age, appearance, height, hometown, marital status.
+"""Special requirements on personal attributes: only gender, date of birth / age and height (scope 05/12/2026).
+
+Hometown, marital status and appearance are no longer special requirements: they cannot be declared, are never
+read from the CV for filtering and never filter a candidate. Positions that declared them earlier keep the stored
+data (nothing is deleted), but those entries are ignored everywhere (`active`).
 
 Policy (team feedback 04/12/2026):
 - By default nothing in the system uses these attributes to match or evaluate a CV. The CV text the AI reads
@@ -22,22 +26,19 @@ from pydantic import BaseModel, Field, model_validator
 
 ATTRIBUTES = {
     "gender": "Giới tính",
-    "age": "Độ tuổi",
-    "appearance": "Ngoại hình",
+    "age": "Ngày sinh / độ tuổi",
     "height": "Chiều cao",
-    "hometown": "Quê quán",
-    "marital_status": "Tình trạng hôn nhân",
 }
-Attribute = Literal["gender", "age", "appearance", "height", "hometown", "marital_status"]
+Attribute = Literal["gender", "age", "height"]
+# Declared before 05/12/2026; kept in the database for history, ignored by every check and screen.
+LEGACY_ATTRIBUTES = ("hometown", "marital_status", "appearance")
 GENDER_VI = {"male": "Nam", "female": "Nữ"}
-MARITAL_VI = {"single": "Độc thân", "married": "Đã kết hôn"}
 RESULT_VI = {"pass": "Đạt", "fail": "Không đạt", "unknown": "Chưa xác định, HR kiểm tra",
-             "review": "Không khớp, HR xem xét (không tự loại)"}
-# Gender, marital status and hometown are never grounds for removing a candidate automatically: a mismatch only
-# sends the candidate to HR's review. Age and height (when HR declared them for the job) still filter.
-REVIEW_ONLY = ("gender", "marital_status", "hometown")
+             "review": "Cần HR xem xét (không tự loại)"}
+# A gender mismatch, or values the CV states inconsistently, never remove a candidate automatically: HR reviews.
+# Age and height clearly outside what HR declared filter the CV. Missing data is never a reason to filter.
 # Version of the attribute reading; older cached readings are read again.
-EXTRACT_VERSION = 2
+EXTRACT_VERSION = 3
 
 _PROTECTED = re.compile(
     r"giới tính|\b(ưu tiên|chỉ tuyển|chỉ nhận|tuyển)\s+(nam|nữ)\b|\bnam giới\b|\bnữ giới\b|độ tuổi|\btuổi từ\b|dưới \d+ tuổi"
@@ -48,8 +49,8 @@ _PROTECTED = re.compile(
 )
 
 RUBRIC_BLOCK_MESSAGE = ("Rubric chỉ chấm năng lực chuyên môn. Yêu cầu về giới tính, độ tuổi, ngoại hình, chiều cao, quê quán, "
-                        "tình trạng hôn nhân không đưa vào rubric: nếu vị trí cần, khai báo ở mục “Yêu cầu đặc thù” của vị trí "
-                        "để hệ thống lọc CV.")
+                        "tình trạng hôn nhân không đưa vào rubric. Nếu công việc thật sự cần, giới tính, ngày sinh / độ tuổi "
+                        "và chiều cao khai báo ở mục “Yêu cầu đặc thù” của vị trí; quê quán, hôn nhân, ngoại hình không được dùng.")
 RUBRIC_EXCLUDED_REASON = ("Yêu cầu đặc thù về thuộc tính cá nhân: tách khỏi rubric năng lực. Nếu cần lọc CV theo yêu cầu này, "
                           "khai báo ở mục “Yêu cầu đặc thù” của vị trí.")
 
@@ -60,9 +61,8 @@ def mentions_protected(text: str | None) -> bool:
 
 # ---------------------------------------------------------------- declaration
 class SpecialRequirement(BaseModel):
-    """One special requirement declared by HR. gender: value male|female. marital_status: value single|married.
-    age (years) / height (cm): min_value and/or max_value. hometown: value = places, comma separated.
-    appearance: value = description (cannot be read from a CV: always left to HR)."""
+    """One special requirement declared by HR, only when the job really needs it. gender: value male|female.
+    age (years, from the date of birth) / height (cm): min_value and/or max_value."""
 
     attribute: Attribute
     value: str | None = Field(default=None, max_length=300)
@@ -76,16 +76,12 @@ class SpecialRequirement(BaseModel):
         v = (self.value or "").strip()
         if self.attribute == "gender" and v not in GENDER_VI:
             raise ValueError(f"{label}: chọn Nam hoặc Nữ.")
-        if self.attribute == "marital_status" and v not in MARITAL_VI:
-            raise ValueError(f"{label}: chọn Độc thân hoặc Đã kết hôn.")
         if self.attribute in ("age", "height"):
             if self.min_value is None and self.max_value is None:
                 raise ValueError(f"{label}: nhập giá trị tối thiểu hoặc tối đa.")
             if self.min_value is not None and self.max_value is not None and self.min_value > self.max_value:
                 raise ValueError(f"{label}: giá trị tối thiểu lớn hơn tối đa.")
-        if self.attribute in ("hometown", "appearance") and len(v) < 2:
-            raise ValueError(f"{label}: ghi rõ yêu cầu.")
-        self.value = v or None
+        self.value = (v or None) if self.attribute == "gender" else None
         return self
 
 
@@ -105,11 +101,27 @@ def describe(sr: dict) -> str:
             text = f"đến {_num(hi)}{unit}"
     elif a == "gender":
         text = GENDER_VI.get(v, v or "")
-    elif a == "marital_status":
-        text = MARITAL_VI.get(v, v or "")
     else:
         text = v or ""
     return f"{ATTRIBUTES.get(a, a)}: {text}"
+
+
+def active(requirements: list[dict] | None) -> list[dict]:
+    """The requirements still in scope. Entries for hometown / marital status / appearance declared before the
+    scope change stay stored but are never used."""
+    return [sr for sr in (requirements or []) if sr.get("attribute") in ATTRIBUTES]
+
+
+def clean_check(chk: dict | None) -> dict | None:
+    """A stored check result without legacy attributes (overall result recomputed); None if nothing is left."""
+    if not chk:
+        return chk
+    items = [i for i in chk.get("items", []) if i.get("attribute") in ATTRIBUTES]
+    if len(items) == len(chk.get("items", [])):
+        return chk
+    if not items:
+        return None
+    return {**chk, **_overall(items), "items": items}
 
 
 def normalize(items: list[SpecialRequirement]) -> list[dict]:
@@ -130,8 +142,6 @@ _LABELS = {
     "dob": re.compile(r"^(ngày sinh|năm sinh|sinh ngày|date of birth|dob|birthday|birth date)$", re.I),
     "age": re.compile(r"^(tuổi|age)$", re.I),
     "height": re.compile(r"^(chiều cao|height)$", re.I),
-    "hometown": re.compile(r"^(quê quán|nguyên quán|quê|hometown|place of birth|nơi sinh)$", re.I),
-    "marital_status": re.compile(r"^(tình trạng hôn nhân|hôn nhân|marital status|marital)$", re.I),
 }
 _AGE_INLINE = re.compile(r"\b(\d{2})\s*(tuổi|years?\s*old)\b", re.I)
 _YEAR = re.compile(r"(19[4-9]\d|20[0-2]\d)")
@@ -152,22 +162,14 @@ def _gender(v: str) -> str | None:
     return None
 
 
-def _marital(v: str) -> str | None:
-    f = fold(v)
-    if re.search(r"doc than|chua (ket hon|lap gia dinh)|single|unmarried", f):
-        return "single"
-    if re.search(r"da (ket hon|lap gia dinh|co gia dinh)|married", f):
-        return "married"
-    return None
-
-
 def _height_cm(v: str) -> float | None:
     f = fold(v).replace(",", ".")
     m = re.search(r"\b1\s*m\s*(\d{2})\b", f) or re.search(r"\b1\.(\d{2})\s*m?\b", f)
     if m:
         return 100 + float(m.group(1))
     m = re.search(r"\b(1\d{2}|2[0-2]\d)\s*(cm)?\b", f)
-    return float(m.group(1)) if m else None
+    h = float(m.group(1)) if m else None
+    return h if h is not None and 120 <= h <= 220 else None  # only a plausible number written in the CV
 
 
 def _age_from_dob(v: str, today: date) -> tuple[int, int] | None:
@@ -193,39 +195,14 @@ def _age_from_dob(v: str, today: date) -> tuple[int, int] | None:
     return today.year - y - 1, today.year - y  # birthday this year not known yet
 
 
-_PLACE_PREFIX = re.compile(r"^(tinh|thanh pho|tp\.?|t\.p\.?|huyen|quan|thi xa|xa|phuong|province|city)\s+")
-_PLACE_ALIAS = {
-    "hcm": "ho chi minh", "tphcm": "ho chi minh", "tp hcm": "ho chi minh", "sai gon": "ho chi minh",
-    "saigon": "ho chi minh", "ho chi minh city": "ho chi minh", "hn": "ha noi", "hanoi": "ha noi",
-    "thua thien hue": "hue", "brvt": "ba ria vung tau", "ba ria - vung tau": "ba ria vung tau",
-    "danang": "da nang", "haiphong": "hai phong", "cantho": "can tho",
-}
-
-
-def normalize_place(text: str) -> str:
-    """One place name in a comparable form: accents folded, administrative prefixes dropped, common
-    equivalent names mapped to one ("TP.HCM", "Sài Gòn" -> "ho chi minh")."""
-    f = re.sub(r"[^\w\s.\-]", " ", fold(text)).replace("-", " ")
-    f = re.sub(r"\s+", " ", f).strip(" .")
-    prev = None
-    while prev != f:
-        prev, f = f, _PLACE_PREFIX.sub("", f).strip(" .")
-    f = f.replace(".", " ").strip()
-    f = re.sub(r"\s+", " ", f)
-    return _PLACE_ALIAS.get(f, f)
-
-
-def place_parts(value: str) -> set[str]:
-    """The administrative parts of an address ("Xã A, Huyện B, Nam Định") as normalized names."""
-    return {normalize_place(p) for p in re.split(r"[,;/\n]| - ", value) if p.strip()} - {""}
-
-
 def extract_attributes(texts: list[str], today: date | None = None) -> dict:
     """Values written in the original CV text (labelled fields such as "Giới tính: Nữ", "Chiều cao: 1m65").
-    Nothing is guessed: what the CV does not state stays absent. Only called for positions that declared a
-    special requirement; never sent to the LLM."""
+    Nothing is guessed: what the CV does not state stays absent; nothing is read from photos (only text).
+    A value the CV states twice differently is recorded in `conflicts` (HR checks it). Only called for
+    positions that declared a special requirement; never sent to the LLM."""
     today = today or date.today()
     found: dict = {}
+    seen: dict[str, set] = {}
     for text in texts:
         for line in text.split("\n"):
             for part in line.split("|"):
@@ -236,37 +213,49 @@ def extract_attributes(texts: list[str], today: date | None = None) -> dict:
                 for key, pattern in _LABELS.items():
                     if not pattern.match(label):
                         continue
-                    if key == "gender" and "gender" not in found and (g := _gender(value)):
-                        found["gender"] = g
-                    elif key in ("dob", "age") and "age" not in found and "age_range" not in found:
+                    if key == "gender" and (g := _gender(value)):
+                        seen.setdefault("gender", set()).add(g)
+                        found.setdefault("gender", g)
+                    elif key in ("dob", "age"):
                         if key == "dob":
                             rng = _age_from_dob(value, today)
                         else:
                             n = re.fullmatch(r"\s*(\d{2})\s*(tuổi|years?( old)?)?\s*", value, re.I)
                             rng = (int(n.group(1)), int(n.group(1))) if n else None
                         if rng is not None and 14 <= rng[0] and rng[1] <= 80:
-                            if rng[0] == rng[1]:
-                                found["age"] = rng[0]
-                            else:
-                                found["age_range"] = list(rng)  # only the birth year: age not exact
-                    elif key == "height" and "height" not in found and (h := _height_cm(value)):
-                        found["height"] = h
-                    elif key == "hometown" and "hometown" not in found:
-                        found["hometown"] = value[:200]
-                    elif key == "marital_status" and "marital_status" not in found and (ms := _marital(value)):
-                        found["marital_status"] = ms
+                            seen.setdefault("age", set()).add(tuple(rng))
+                            if "age" not in found and "age_range" not in found:
+                                if rng[0] == rng[1]:
+                                    found["age"] = rng[0]
+                                else:
+                                    found["age_range"] = list(rng)  # only the birth year: age not exact
+                    elif key == "height" and (h := _height_cm(value)):
+                        seen.setdefault("height", set()).add(h)
+                        found.setdefault("height", h)
                     break
         if "age" not in found and "age_range" not in found and (m := _AGE_INLINE.search(text)):
             found["age"] = int(m.group(1))
+    conflicts = sorted(a for a, vals in seen.items() if len(vals) > 1 and not (a == "age" and _ranges_overlap(vals)))
+    if conflicts:
+        found["conflicts"] = conflicts
     found["_v"] = EXTRACT_VERSION
     return found
+
+
+def _ranges_overlap(vals: set) -> bool:
+    """An exact age and a year-only range that agree (e.g. 25 and 25–26) are not a conflict."""
+    lo = max(v[0] for v in vals)
+    hi = min(v[1] for v in vals)
+    return lo <= hi
 
 
 # ---------------------------------------------------------------- filtering (Python only)
 def _check_one(sr: dict, found: dict) -> tuple[str, str | None]:
     a = sr.get("attribute")
-    if a == "appearance":
-        return "unknown", None  # cannot be read from a CV text
+    if a not in ATTRIBUTES:
+        return "unknown", None  # legacy requirement: never used
+    if a in (found.get("conflicts") or []):
+        return "review", "CV ghi mâu thuẫn, HR kiểm tra"
     lo, hi = sr.get("min_value"), sr.get("max_value")
     if a == "age" and found.get("age") is None and found.get("age_range"):
         a_lo, a_hi = found["age_range"]
@@ -281,18 +270,9 @@ def _check_one(sr: dict, found: dict) -> tuple[str, str | None]:
         return "unknown", None
     if a == "gender":
         return ("pass" if v == sr.get("value") else "review"), GENDER_VI.get(v, v)
-    if a == "marital_status":
-        return ("pass" if v == sr.get("value") else "review"), MARITAL_VI.get(v, v)
     if a in ("age", "height"):
         ok = (lo is None or v >= lo) and (hi is None or v <= hi)
         return ("pass" if ok else "fail"), f"{_num(v)}{' tuổi' if a == 'age' else ' cm'}"
-    if a == "hometown":
-        # Whole place names after normalization, never a substring ("Nam" does not match "Hà Nam").
-        wanted = {normalize_place(p) for p in re.split(r"[,;/]| hoặc | or ", sr.get("value") or "") if p.strip()} - {""}
-        parts = place_parts(str(v))
-        if not wanted or not parts:
-            return "unknown", v
-        return ("pass" if wanted & parts else "review"), v
     return "unknown", None
 
 
@@ -300,14 +280,18 @@ def check(requirements: list[dict], found: dict) -> dict:
     """Result kept on the match: overall `fail` if any declared requirement is clearly not met, `unknown` if
     the CV does not state some value (HR checks), else `pass`."""
     items = []
-    for sr in requirements:
+    for sr in active(requirements):
         result, value = _check_one(sr, found)
         items.append({"attribute": sr.get("attribute"), "requirement": sr.get("text") or describe(sr),
                       "value_found": value, "result": result, "result_label": RESULT_VI[result]})
+    return {**_overall(items), "items": items}
+
+
+def _overall(items: list[dict]) -> dict:
     results = {i["result"] for i in items}
     overall = ("fail" if "fail" in results else "review" if "review" in results
                else "unknown" if "unknown" in results else "pass")
-    return {"result": overall, "result_label": RESULT_VI[overall], "items": items}
+    return {"result": overall, "result_label": RESULT_VI[overall]}
 
 
 def failed_text(chk: dict) -> str:

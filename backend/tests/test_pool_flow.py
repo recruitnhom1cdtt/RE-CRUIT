@@ -549,41 +549,22 @@ def _cv_without_name_label(tmp_path) -> tuple[str, bytes]:
     return path.name, path.read_bytes()
 
 
-def test_uncertain_pii_redaction_waits_for_hr_and_never_reaches_the_llm(env):
+def test_a_cv_is_processed_without_a_separate_pii_check_step(env):
     client, llm, factory, tmp = env
     calls = len(llm.calls)
     out = _upload(client, [_cv_without_name_label(tmp)])
     pc, vid = out[0]["pool_candidate_id"], out[0]["cv_version_id"]
     d = client.get(f"/api/candidates/{pc}", headers=HR).json()
     v = d["cv_versions"][0]
-    assert "pii_redaction_uncertain" in v["parse_warnings"] and v["status"] == "needs_review"
-    assert len(llm.calls) == calls  # no structuring, no embedding, nothing sent to the LLM
-    red = client.get(f"/api/candidates/{pc}/cv-versions/{vid}/redacted", headers=HR).json()
-    assert red["pending"] is True
-    assert client.get(f"/api/candidates/{pc}/cv-versions/{vid}/redacted", headers=HM).status_code == 403
-    # HR checks the redacted text, hides one more word, and confirms.
-    r = client.post(f"/api/candidates/{pc}/cv-versions/{vid}/pii-review", headers=HR, json={"extra_terms": ["Đại học Kinh tế"]})
-    assert r.status_code == 200 and r.json()["hidden"] >= 1
-    d = client.get(f"/api/candidates/{pc}", headers=HR).json()
-    assert d["cv_versions"][0]["status"] == "completed" and "pii_reviewed_by_hr" in d["cv_versions"][0]["parse_warnings"]
+    # The uncertain separation is only noted; the CV goes on to the Candidate Intelligence Agent.
+    assert "pii_redaction_uncertain" in v["parse_warnings"] and v["status"] == "completed"
+    assert len(llm.calls) > calls
+    # The HR verification endpoints are gone.
+    assert client.get(f"/api/candidates/{pc}/cv-versions/{vid}/redacted", headers=HR).status_code in (404, 405)
+    assert client.post(f"/api/candidates/{pc}/cv-versions/{vid}/pii-review", headers=HR, json={}).status_code in (404, 405)
+    # Contact details found by the rules are still kept out of what is sent to the LLM provider.
     sent = " ".join(doc.content for c in llm.calls[calls:] for doc in c["documents"])
-    assert sent and "Đại học Kinh tế" not in sent and "an.danh@example.com" not in sent
-    assert client.post(f"/api/candidates/{pc}/cv-versions/{vid}/pii-review", headers=HR, json={}).status_code == 409
-
-
-def test_batch_screening_never_sends_an_uncertain_redaction_to_the_llm():
-    from app.agents.nodes.cv_parsing import process_cv
-
-    class Boom:
-        def generate(self, *a, **k):
-            raise AssertionError("LLM must not be called")
-
-    import tempfile
-    from pathlib import Path
-    with tempfile.TemporaryDirectory() as t:
-        name, data = _cv_without_name_label(Path(t))
-    out = process_cv(Boom(), name, data)
-    assert any(w.value == "pii_redaction_uncertain" for w in out.warnings) and out.structured is None
+    assert "an.danh@example.com" not in sent and "0961 123 789" not in sent
 
 
 def test_a_new_cv_never_uses_the_embedding_of_an_older_version():

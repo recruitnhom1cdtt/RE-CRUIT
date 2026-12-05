@@ -29,6 +29,7 @@ from app.db.models import (
     Rubric,
 )
 from app.schemas.cv import CVSegment
+from app.services.protected import clean_check
 from app.services import orchestrator, pool, routing, runs
 from app.services.agent_log import log_action
 
@@ -115,10 +116,10 @@ def _attributes(db: Session, ver: CandidateDocumentVersion) -> dict:
 def special_check(db: Session, job_id: int, ver: CandidateDocumentVersion | None) -> dict | None:
     """The position's special requirements against one CV version. None when the position declared none:
     then the attributes are never read."""
-    from app.services.protected import check
+    from app.services.protected import active, check
 
     job = db.get(Job, job_id)
-    reqs = (job.special_requirements or []) if job else []
+    reqs = active(job.special_requirements) if job else []
     if not reqs or ver is None:
         return None
     return check(reqs, _attributes(db, ver))
@@ -234,11 +235,11 @@ def match_candidate(db: Session, pc_id: int, c, event_id: int | None, origin: st
                 if m.id in to_evaluate:
                     to_evaluate.remove(m.id)
             if chk is not None and chk["result"] == "review" and m.status == "evaluation_pending":
-                # Gender / marital status / hometown differ from what HR declared: never a reason to drop the
-                # candidate automatically; HR looks at it and decides whether to evaluate.
+                # Gender differs from what HR declared, or the CV states a value inconsistently: never a reason to
+                # drop the candidate automatically; HR looks at it and decides whether to evaluate.
                 m.status = "needs_hr_review"
-                m.reason = ("Khác yêu cầu đặc thù HR khai báo (giới tính / hôn nhân / quê quán): không tự loại, "
-                            "HR xem xét. " + (m.reason or ""))
+                m.reason = ("Yêu cầu đặc thù cần HR xem xét (giới tính khác khai báo hoặc CV ghi mâu thuẫn): "
+                            "không tự loại. " + (m.reason or ""))
                 to_evaluate.remove(m.id)
             m.special_check = chk
             summary.append(f"{sim[job_id]['title']}: {MATCH_STATUS_VI[m.status]}")
@@ -618,7 +619,7 @@ def serialize(db: Session, m: CandidateJobMatch, role: Role) -> dict:
         "cv_version": ver.version if ver else None, "cv_version_id": m.cv_version_id,
         "rubric_id": m.rubric_id, "rubric_version": rubric.version if rubric else None,
         "run_id": m.run_id, "evaluation": _evaluation(db, m.evaluation_id), "error": m.error,
-        "special_check": m.special_check if hr else None,
+        "special_check": clean_check(m.special_check) if hr else None,
         "selection_source": m.selection_source, "selection_label": SELECTION_VI.get(m.selection_source or "", None),
         "selected_by": m.selected_by, "selected_at": m.selected_at,
         "matching_status": matching_status(m), "matching_status_label": MATCHING_STATUS_VI[matching_status(m)],
