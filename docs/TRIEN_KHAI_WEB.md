@@ -44,6 +44,7 @@ Người có quyền ghi vào repo đẩy code lên GitHub. File `backend\.env` 
    - `ACCESS_PASSWORD`: mật khẩu dùng thử nhóm tự đặt (hiện tại: `nhom1cdtt`).
    - `CORS_ORIGINS`: tạm để `["http://localhost:3000"]`, Bước 5 sẽ sửa.
    - `LANGFUSE_*`: để trống nếu chưa có.
+   - Khu vực máy chủ là **Oregon (US West)**. Đừng chọn Singapore: Google chặn Gemini từ nhiều máy chủ Singapore (lỗi "User location is not supported").
 4. Bấm **Apply**. Chờ build xong (5–10 phút). Copy địa chỉ dạng `https://recruit-backend-xxxx.onrender.com`.
 5. Mở `<địa chỉ đó>/api/health`, phải thấy `"database": true` và `"access_required": true`.
 

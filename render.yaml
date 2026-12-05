@@ -8,7 +8,8 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile
     plan: free
-    region: singapore
+    # Not singapore: Gemini rejects many Singapore server IPs ("User location is not supported", 12/2026).
+    region: oregon
     healthCheckPath: /api/health
     envVars:
       - key: APP_ENV
