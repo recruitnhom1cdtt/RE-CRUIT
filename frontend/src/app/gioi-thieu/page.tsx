@@ -10,14 +10,14 @@ const STEPS: { who: string; title: string; text: string }[] = [
   { who: "HR + Job Creation Agent", title: "Nhu cầu & JD", text: "HR nhập nhu cầu tuyển dụng hoặc tải JD có sẵn; agent hỏi lại chỗ còn thiếu và soạn JD. Mỗi lần sửa là một phiên bản mới." },
   { who: "HR + agent", title: "Tiêu chí đánh giá", text: "Agent đề xuất rubric từ JD; HR rà soát, chỉnh tiêu chí, mức ưu tiên, trọng số rồi gửi phê duyệt." },
   { who: "Hiring Manager", title: "Phê duyệt", text: "Phê duyệt thì rubric bị khóa và vị trí mở; chưa ổn thì yêu cầu HR chỉnh sửa kèm góp ý." },
-  { who: "Agent tự chạy", title: "Tiếp nhận CV, ghép, đánh giá", text: "CV trong kho được đọc, chuẩn hóa, ghép với mọi vị trí đang mở và đánh giá bằng chứng theo rubric đã khóa." },
+  { who: "HR chọn · agent đánh giá", title: "Chọn ứng viên, matching, đánh giá", text: "CV trong Candidate Pool được đọc và chuẩn hóa nhưng không tự thuộc vị trí nào. HR chọn ứng viên cho vị trí; agent chỉ matching và đánh giá bằng chứng theo rubric đã khóa cho những người HR đã chọn." },
   { who: "HR", title: "Rà soát & liên hệ", text: "HR xem bằng chứng, ghi đồng ý hoặc không đồng ý với đánh giá, rồi ghi nhận kết quả liên hệ ứng viên." },
 ];
 
 const AGENTS: { name: string; text: string }[] = [
   { name: "Job Creation Agent", text: "Trao đổi với HR, soạn và sửa JD theo phiên bản, không tự thêm yêu cầu về thuộc tính cá nhân, đề xuất rubric." },
   { name: "Candidate Intelligence Agent", text: "Đọc CV, tách thông tin cá nhân, nhận ra người đã có trong kho, chuẩn hóa hồ sơ theo từng phiên bản CV." },
-  { name: "Candidate Matching Agent", text: "Đối sánh một ứng viên với nhiều vị trí đang mở. Độ tương đồng chỉ để tìm và xếp thứ tự, không phải xác suất trúng tuyển." },
+  { name: "Candidate Matching Agent", text: "Đối sánh ứng viên HR đã chọn với vị trí. Độ tương đồng chỉ để tìm và xếp thứ tự, không phải xác suất trúng tuyển." },
   { name: "Evidence Evaluation Agent", text: "Đánh giá theo rubric đã khóa: 4 trạng thái kèm trích dẫn kiểm chứng; điểm do Python tính." },
 ];
 

@@ -90,7 +90,7 @@ export function AddFromPool({ jobId, inJob, open, onAdded }: { jobId: number; in
         <Button size="sm" variant="ghost" onClick={() => setShow(false)}>Đóng</Button>
       </div>
       <div className="grid gap-2 sm:grid-cols-4">
-        <input className={inputClass} placeholder="Tìm theo tên, mã, email…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm ứng viên" />
+        <input className={inputClass} placeholder="Tìm theo tên, mã UV, kỹ năng…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm ứng viên" />
         <input className={inputClass} placeholder="Kỹ năng (vd. SQL)" value={skill} onChange={(e) => setSkill(e.target.value)} aria-label="Lọc theo kỹ năng" />
         <input className={inputClass} placeholder="Kinh nghiệm (vd. kế toán)" value={experience} onChange={(e) => setExperience(e.target.value)} aria-label="Lọc theo kinh nghiệm" />
         <input className={inputClass} placeholder="Học vấn (vd. kinh tế)" value={education} onChange={(e) => setEducation(e.target.value)} aria-label="Lọc theo học vấn" />

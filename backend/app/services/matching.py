@@ -35,7 +35,7 @@ from app.services.agent_log import log_action
 MATCH_STATUS_VI = {
     "queued": "Chờ matching", "matching": "Đang matching", "matched": "Phù hợp", "not_matched": "Không phù hợp",
     "evaluation_pending": "Chờ đánh giá", "evaluating": "Đang đánh giá", "evaluated": "Đã đánh giá",
-    "needs_hr_review": "Cần HR xem", "error": "Lỗi", "stale": "Cần đánh giá lại", "removed": "Đã bỏ khỏi vị trí",
+    "needs_hr_review": "Cần HR xem xét", "error": "Lỗi", "stale": "Cần đánh giá lại", "removed": "Đã bỏ khỏi vị trí",
 }
 FIT_VI = {"good": "Phù hợp", "partial": "Phù hợp một phần", "none": "Không phù hợp"}
 ORIGIN_VI = {"hr_selected": "HR chọn từ Candidate Pool", "manual": "HR yêu cầu matching lại",
@@ -43,7 +43,7 @@ ORIGIN_VI = {"hr_selected": "HR chọn từ Candidate Pool", "manual": "HR yêu 
              "legacy": "Hệ thống cũ"}
 SELECTION_VI = {"hr_selected": "HR chọn", "system": "Tự động (bản cũ)"}
 MATCHING_STATUS_VI = {"queued": "Chờ matching", "matching": "Đang matching", "matched": "Đã matching",
-                      "not_matched": "Không phù hợp", "needs_hr_review": "Cần HR xem", "stale": "Cần matching lại",
+                      "not_matched": "Không phù hợp", "needs_hr_review": "Cần HR xem xét", "stale": "Cần matching lại",
                       "error": "Lỗi", "removed": "Đã bỏ khỏi vị trí"}
 EVALUATION_STATUS_VI = {"not_started": "Chưa đánh giá", "pending": "Chờ đánh giá", "evaluating": "Đang đánh giá",
                         "evaluated": "Đã đánh giá", "stale": "Cần đánh giá lại", "error": "Lỗi"}
@@ -94,7 +94,9 @@ def _upsert(db: Session, pc_id: int, job_id: int, origin: str) -> CandidateJobMa
 # ---------------------------------------------------------------- special requirements (Python only)
 def _attributes(db: Session, ver: CandidateDocumentVersion) -> dict:
     """Personal attributes stated in this CV version's original text, read once and kept (HR-only)."""
-    if ver.protected_attributes is not None:
+    from app.services.protected import EXTRACT_VERSION
+
+    if ver.protected_attributes is not None and ver.protected_attributes.get("_v") == EXTRACT_VERSION:
         return ver.protected_attributes
     from app import tools
     from app.services.protected import extract_attributes
@@ -133,7 +135,8 @@ def apply_special_requirements(db: Session, job_id: int) -> dict:
     A clear miss leaves the candidate out (not_matched); a candidate filtered out earlier who now passes goes
     back to HR's review queue. Evaluations already made are kept."""
     filtered = restored = 0
-    for m in db.execute(select(CandidateJobMatch).where(CandidateJobMatch.job_id == job_id)).scalars():
+    for m in db.execute(select(CandidateJobMatch).where(CandidateJobMatch.job_id == job_id,
+                                                        CandidateJobMatch.status != "removed")).scalars():
         ver = db.get(CandidateDocumentVersion, m.cv_version_id) if m.cv_version_id else None
         before = m.special_check or {}
         chk = special_check(db, job_id, ver)
@@ -153,6 +156,14 @@ def apply_special_requirements(db: Session, job_id: int) -> dict:
 
 def _already_evaluated(m: CandidateJobMatch, ver_id: int, rubric_id: int | None) -> bool:
     return m.status == "evaluated" and m.cv_version_id == ver_id and m.rubric_id == rubric_id and m.evaluation_id
+
+
+def version_embedding(pc: PoolCandidate, ver: CandidateDocumentVersion) -> list[float] | None:
+    """The stored embedding, only if it was made from this CV version. Otherwise None: routing embeds this
+    version's text again or falls back to keywords; an older CV's embedding is never used."""
+    prof = pc.profile or {}
+    made_from = prof.get("embedding_version_id", prof.get("source_version_id"))
+    return pc.embedding if pc.embedding and made_from == ver.id else None
 
 
 def selected_jobs(db: Session, pc_id: int) -> list[int]:
@@ -180,11 +191,13 @@ def match_candidate(db: Session, pc_id: int, c, event_id: int | None, origin: st
         db.commit()
         return {"status": "no_allowed_jobs"}
     for m in db.execute(select(CandidateJobMatch).where(CandidateJobMatch.pool_candidate_id == pc_id,
-                                                        CandidateJobMatch.job_id.in_(allowed))).scalars():
+                                                        CandidateJobMatch.job_id.in_(allowed),
+                                                        CandidateJobMatch.status != "removed")).scalars():
         m.status, m.error = "matching", None  # per-CV progress for HR
     db.commit()
+    cv_vec = version_embedding(pc, ver)
     with orchestrator.agent_run(db, "candidate_matching", event_id, f"pool_candidate:{pc_id}") as run:
-        routed = routing.route_segments(db, _segments(ver), c.llm, c.embedder, cv_vec=pc.embedding,
+        routed = routing.route_segments(db, _segments(ver), c.llm, c.embedder, cv_vec=cv_vec,
                                         only_job_ids=allowed, top_k=len(allowed))
         decision = routed["decision"] or {"matches": [], "notes": []}
         by_job = {m["job_id"]: m for m in decision["matches"]}
@@ -192,6 +205,7 @@ def match_candidate(db: Session, pc_id: int, c, event_id: int | None, origin: st
         to_evaluate, summary = [], []
         for job_id in routed["shortlist"]:
             m = _upsert(db, pc_id, job_id, origin)
+            db.refresh(m)  # HR may have removed it while the agent was working
             if m.status == "removed":
                 continue
             rubric = _locked_rubric(db, job_id)
@@ -219,9 +233,19 @@ def match_candidate(db: Session, pc_id: int, c, event_id: int | None, origin: st
                 m.status, m.reason = "not_matched", _filter_reason(chk)
                 if m.id in to_evaluate:
                     to_evaluate.remove(m.id)
+            if chk is not None and chk["result"] == "review" and m.status == "evaluation_pending":
+                # Gender / marital status / hometown differ from what HR declared: never a reason to drop the
+                # candidate automatically; HR looks at it and decides whether to evaluate.
+                m.status = "needs_hr_review"
+                m.reason = ("Khác yêu cầu đặc thù HR khai báo (giới tính / hôn nhân / quê quán): không tự loại, "
+                            "HR xem xét. " + (m.reason or ""))
+                to_evaluate.remove(m.id)
             m.special_check = chk
             summary.append(f"{sim[job_id]['title']}: {MATCH_STATUS_VI[m.status]}")
-        run.output_summary = f"{pool.code(pc_id)} ↔ {len(routed['shortlist'])} vị trí. " + "; ".join(summary)
+        source = (f"embedding của CV phiên bản {ver.version}" if routed.get("similarity_method") == "embedding"
+                  else "từ khóa (không có embedding của phiên bản này)")
+        run.output_summary = (f"{pool.code(pc_id)} (CV phiên bản {ver.version}, so khớp bằng {source}) ↔ "
+                              f"{len(routed['shortlist'])} vị trí. " + "; ".join(summary))
         db.commit()
     orchestrator.emit(db, "matching_completed", "pool_candidate", pc_id,
                       {"to_evaluate": to_evaluate, "origin": origin})
@@ -235,8 +259,8 @@ def evaluate_matches(db: Session, match_ids: list[int], c, event_id: int | None 
     by_rubric: dict[int, list[CandidateJobMatch]] = {}
     for mid in match_ids:
         m = db.get(CandidateJobMatch, mid)
-        if m is None:
-            continue
+        if m is None or m.status == "removed":
+            continue  # HR took the candidate off the position: the queued event does nothing
         rubric = _locked_rubric(db, m.job_id)
         # Exactly the CV version the match was made on, never "whatever is latest now".
         ver = db.get(CandidateDocumentVersion, m.cv_version_id) if m.cv_version_id else None
@@ -272,6 +296,7 @@ def evaluate_matches(db: Session, match_ids: list[int], c, event_id: int | None 
                                "original_filename": ver.original_filename,
                                "link": {"pool_candidate_id": m.pool_candidate_id, "cv_version_id": ver.id, "match_id": m.id},
                                "skip_structure": True,
+                               "redacted_segments": ver.redacted_segments or [],
                                "structured": _profile_for_version(db, m.pool_candidate_id, ver.id)})
             run = runs.create_pool_run(db, rubric_id, inputs)
             for m in ms:
@@ -282,6 +307,8 @@ def evaluate_matches(db: Session, match_ids: list[int], c, event_id: int | None 
             ok = 0
             for m in ms:
                 m = db.get(CandidateJobMatch, m.id)
+                if m.status == "removed":
+                    continue  # removed while being evaluated: stays removed (the result is kept in the run)
                 ev = db.execute(select(Candidate).where(Candidate.match_id == m.id, Candidate.run_id == run.id)
                                 .limit(1)).scalar_one_or_none()
                 scored = ev is not None and db.get(CandidateScoreRecord, (run.id, ev.id)) is not None
@@ -370,11 +397,15 @@ def on_evaluation_requested(db: Session, ev, c) -> dict:
     m = db.get(CandidateJobMatch, int(ev.entity_id))
     if m is None:
         return {"status": "match_not_found"}
+    if m.status == "removed":
+        return {"status": "removed"}  # HR removed the candidate after asking: nothing runs, nothing is restored
     if outdated(db, m):
         before = (m.cv_version_id, m.rubric_id)
         match_candidate(db, m.pool_candidate_id, c, ev.id, origin="manual", only_job_ids=[m.job_id])
         db.expire_all()
         m = db.get(CandidateJobMatch, m.id)
+        if m.status == "removed":
+            return {"status": "removed"}
         log_action(db, "candidate_matching", "rematched_before_evaluation", m.job_id, "match", str(m.id),
                    f"{pool.code(m.pool_candidate_id)}: matching lại trước khi đánh giá (CV/rubric đã đổi).")
         db.commit()
@@ -470,7 +501,8 @@ def select_candidates(db: Session, job_id: int, pc_ids: list[int], role: Role) -
 def remove_from_job(db: Session, job_id: int, pc_id: int, role: Role) -> CandidateJobMatch:
     """Takes the candidate off this position. The profile stays in the pool; results are kept for history."""
     m = db.execute(select(CandidateJobMatch).where(CandidateJobMatch.pool_candidate_id == pc_id,
-                                                   CandidateJobMatch.job_id == job_id)).scalar_one_or_none()
+                                                   CandidateJobMatch.job_id == job_id)
+                   .with_for_update()).scalar_one_or_none()
     if m is None or m.status == "removed":
         raise AppError("match_not_found", "Ứng viên không có trong vị trí này.", 404)
     if m.status in ("matching", "evaluating"):
@@ -565,6 +597,9 @@ def evaluation_status(m: CandidateJobMatch) -> str:
 
 
 def serialize(db: Session, m: CandidateJobMatch, role: Role) -> dict:
+    """The Hiring Manager sees the candidate code, the matching and the evaluation; name, contact state and the
+    personal attributes of the special-requirement check stay with HR."""
+    hr = role == Role.hr
     job = db.get(Job, m.job_id)
     rubric = db.get(Rubric, m.rubric_id) if m.rubric_id else None
     ver = db.get(CandidateDocumentVersion, m.cv_version_id) if m.cv_version_id else None
@@ -572,21 +607,23 @@ def serialize(db: Session, m: CandidateJobMatch, role: Role) -> dict:
     contact = pool._contact_status(db, m.pool_candidate_id, m.job_id)
     return {
         "id": m.id, "pool_candidate_id": m.pool_candidate_id, "candidate_code": pool.code(m.pool_candidate_id),
-        "candidate_name": ident.full_name if ident else None, "job_id": m.job_id,
+        "candidate_name": ident.full_name if ident and hr else None, "job_id": m.job_id,
         "job_title": routing._title(db, job) if job else None, "job_status": job.status if job else None,
         "status": m.status, "status_label": MATCH_STATUS_VI.get(m.status, m.status),
         "origin": m.origin, "origin_label": ORIGIN_VI.get(m.origin, m.origin),
         "fit": m.fit, "fit_label": FIT_VI.get(m.fit) if m.fit else None,
-        "similarity": m.similarity, "reason": m.reason, "quotes": m.quotes or [],
+        "similarity": m.similarity,
+        "reason": m.reason if hr or (m.special_check or {}).get("result") != "fail" else "Không đạt yêu cầu đặc thù HR khai báo.",
+        "quotes": m.quotes or [],
         "cv_version": ver.version if ver else None, "cv_version_id": m.cv_version_id,
         "rubric_id": m.rubric_id, "rubric_version": rubric.version if rubric else None,
         "run_id": m.run_id, "evaluation": _evaluation(db, m.evaluation_id), "error": m.error,
-        "special_check": m.special_check,
+        "special_check": m.special_check if hr else None,
         "selection_source": m.selection_source, "selection_label": SELECTION_VI.get(m.selection_source or "", None),
         "selected_by": m.selected_by, "selected_at": m.selected_at,
         "matching_status": matching_status(m), "matching_status_label": MATCHING_STATUS_VI[matching_status(m)],
         "evaluation_status": evaluation_status(m), "evaluation_status_label": EVALUATION_STATUS_VI[evaluation_status(m)],
-        "contact": contact, "updated_at": m.updated_at, "created_at": m.created_at,
+        "contact": contact if hr else None, "updated_at": m.updated_at, "created_at": m.created_at,
     }
 
 

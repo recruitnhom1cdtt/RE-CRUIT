@@ -1,7 +1,7 @@
 /** The lifecycle of one position, as one shared model for every page (stepper, next step, lists).
  *
  * Business flow (one line, AI supports, HR decides):
- *  1 Nhu cầu & JD → 2 Tiêu chí (rubric) → 3 Phê duyệt → 4 Đang mở: tiếp nhận CV, ghép ứng viên, đánh giá bằng chứng
+ *  1 Nhu cầu & JD → 2 Tiêu chí (rubric) → 3 Phê duyệt → 4 Đang mở: HR chọn ứng viên từ Candidate Pool, agent matching và đánh giá bằng chứng
  *  → 5 HR rà soát, liên hệ và ghi nhận kết quả.
  */
 import type { Role } from "./role";
@@ -13,7 +13,7 @@ export const STAGES: { key: StageKey; label: string; who: string }[] = [
   { key: "jd", label: "Nhu cầu & JD", who: "HR · agent soạn" },
   { key: "rubric", label: "Tiêu chí đánh giá", who: "HR · agent đề xuất" },
   { key: "approve", label: "Phê duyệt", who: "Hiring Manager" },
-  { key: "open", label: "Đang mở · ghép ứng viên", who: "Agent tự chạy" },
+  { key: "open", label: "Đang mở · HR chọn ứng viên", who: "HR chọn · agent đánh giá" },
   { key: "review", label: "Rà soát & liên hệ", who: "HR" },
 ];
 
@@ -91,7 +91,7 @@ export function nextStep(p: Position): NextStep {
     };
   }
   return {
-    who: null,
+    who: "hr",
     title: c.matches ? "Vị trí đang mở" : "Chọn ứng viên cho vị trí",
     text: "HR chọn ứng viên từ Candidate Pool; agent chỉ matching và đánh giá những người HR đã chọn.",
     tab: "ung-vien",

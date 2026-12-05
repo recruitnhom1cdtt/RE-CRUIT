@@ -15,7 +15,9 @@ import {
 
 export const POLICY_TEXT =
   "Mặc định AI không dùng giới tính, độ tuổi, chiều cao, ngoại hình, quê quán, tình trạng hôn nhân để ghép hay đánh giá CV. " +
-  "Nếu vị trí thật sự cần, khai báo ở đây: hệ thống dùng ngay để lọc CV, tách riêng khỏi điểm rubric năng lực.";
+  "Chỉ khai báo yêu cầu có căn cứ công việc và đúng pháp luật. Độ tuổi, chiều cao không đạt thì CV bị lọc; " +
+  "giới tính, hôn nhân, quê quán không khớp thì không tự loại, chỉ chuyển HR xem xét. Ngoại hình không đọc được từ CV. " +
+  "Tách riêng khỏi điểm rubric năng lực.";
 
 const blank = (attribute: ProtectedAttribute = "gender"): SpecialRequirementInput => ({
   attribute,
@@ -132,6 +134,7 @@ const CHECK_TONE: Record<SpecialCheck["result"], string> = {
   pass: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   fail: "bg-red-50 text-red-700 ring-red-200",
   unknown: "bg-amber-50 text-amber-700 ring-amber-200",
+  review: "bg-orange/10 text-orange ring-orange/30",
 };
 
 /** Result of the position's special requirements on one CV (shown apart from the score). */
@@ -149,7 +152,7 @@ export function SpecialCheckCard({ check }: { check: SpecialCheck }) {
     <Card title="Yêu cầu đặc thù của vị trí">
       <p className="text-sm">
         <SpecialCheckChip check={check} />
-        <span className="text-muted">Lọc theo yêu cầu HR khai báo, tách riêng khỏi điểm rubric.</span>
+        <span className="text-muted">Theo yêu cầu HR khai báo, tách riêng khỏi điểm rubric. Giới tính, hôn nhân, quê quán không khớp thì chỉ chuyển HR xem xét.</span>
       </p>
       <ul className="space-y-1 text-sm">
         {check.items.map((i) => (

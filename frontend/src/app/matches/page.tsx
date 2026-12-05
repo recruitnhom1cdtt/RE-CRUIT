@@ -9,7 +9,7 @@ import { useRole } from "@/lib/role";
 import type { Match } from "@/lib/types";
 
 const FILTERS: { key: string; label: string }[] = [
-  { key: "needs_hr_review", label: "Cần HR quyết định" },
+  { key: "needs_hr_review", label: "Cần HR xem xét" },
   { key: "stale", label: "Cần đánh giá lại" },
   { key: "evaluated", label: "Đã đánh giá" },
   { key: "evaluating", label: "Đang đánh giá" },

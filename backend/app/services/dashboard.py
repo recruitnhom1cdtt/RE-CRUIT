@@ -61,8 +61,9 @@ def tasks(db: Session, role: Role) -> list[dict]:
     n_review = db.execute(select(func.count()).select_from(CandidateJobMatch)
                           .where(CandidateJobMatch.status == "needs_hr_review")).scalar() or 0
     if n_review:
-        add("match_review", "hr", "Xem các cặp phù hợp một phần",
-            f"{n_review} cặp ứng viên – vị trí AI chưa chắc chắn. HR quyết định có đánh giá chi tiết hay không.",
+        add("match_review", "hr", "Xem các cặp cần HR xem xét",
+            f"{n_review} cặp ứng viên – vị trí cần HR xem xét (AI chưa chắc chắn, phù hợp một phần, CV có dấu hiệu bất thường "
+            "hoặc khác yêu cầu đặc thù). HR quyết định có đánh giá chi tiết hay không.",
             "/matches?status=needs_hr_review", n_review)
     contacts = [c for c in _uncontacted(db)]
     if contacts:

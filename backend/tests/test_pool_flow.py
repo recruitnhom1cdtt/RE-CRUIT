@@ -1,6 +1,7 @@
 """RE:CRUIT 2.0 end to end with a fake LLM: candidate pool (no per-CV permission workflow), identity
-resolution, matching, evaluation on the matched CV version, stale results, restricting a candidate,
-rediscovery, profile corrections, feedback and contacts."""
+resolution, HR-controlled selection per position (matching only after HR confirms; nothing scans the pool),
+evaluation on the matched CV version, stale results and selective re-evaluation, removal from a position,
+restricting a candidate, PII review, access rights, profile corrections, feedback and contacts."""
 
 import docx
 import pytest
@@ -77,7 +78,14 @@ def _upload(client, files, **form):
     return r.json()
 
 
-def test_upload_is_processed_and_matched_without_any_permission_step(env):
+def _select(client, job_id: int, *pcs: int) -> dict:
+    """HR picks candidates from the pool for the position and confirms (this is what triggers matching)."""
+    r = client.post(f"/api/jobs/{job_id}/candidates", headers=HR, json={"pool_candidate_ids": list(pcs)})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_upload_is_processed_but_matched_only_after_hr_selects(env):
     client, llm, factory, tmp = env
     job_id = _open_job(client)
     llm.responses["RouteDecision"] = [_route(job_id)]
@@ -85,15 +93,22 @@ def test_upload_is_processed_and_matched_without_any_permission_step(env):
     cv = _cv(tmp, "Trần Thị Mẫu", "mau.tran@example.com", "0912 345 678")
     out = _upload(client, [cv], source="Ngày hội việc làm")
     pc = out[0]["pool_candidate_id"]
+    # The CV belongs to no position: processed into a profile, but not matched while the position is open.
+    detail = client.get(f"/api/candidates/{pc}", headers=HR).json()
+    assert detail["matches"] == [] and not any(c["schema"] == "RouteDecision" for c in llm.calls)
+    sel = _select(client, job_id, pc)
+    assert sel["added"] == 1 and sel["queued"] == 1
     detail = client.get(f"/api/candidates/{pc}", headers=HR).json()
     assert "permission" not in detail and "permissions" not in detail
     assert detail["cv_status"] == "completed" and detail["cv_versions"][0]["uploaded_by"] == "hr"
     assert detail["profile_versions"][0]["source_version_id"] == detail["cv_versions"][0]["id"]
     assert detail["full_name"] == "Trần Thị Mẫu" and detail["email"] == "mau.tran@example.com"
-    assert client.get(f"/api/candidates/{pc}", headers=HM).json()["email"] is None  # contact data is HR only
+    assert client.get(f"/api/candidates/{pc}", headers=HM).status_code == 403  # pool detail is HR only (backend)
     m = detail["matches"][0]
     assert m["job_id"] == job_id and m["status"] == "evaluated" and m["fit"] == "good" and m["cv_version"] == 1
-    assert m["origin"] == "intake" and m["evaluation"]["total_score"] is not None  # computed by Python
+    assert m["origin"] == "hr_selected" and m["selection_source"] == "hr_selected" and m["selected_by"] == "hr"
+    assert m["matching_status"] == "matched" and m["evaluation_status"] == "evaluated"
+    assert m["evaluation"]["total_score"] is not None  # computed by Python
     # The LLM saw redacted text only.
     sent = " ".join(d.content for c in llm.calls for d in c["documents"])
     assert "mau.tran@example.com" not in sent and "0912 345 678" not in sent
@@ -102,8 +117,10 @@ def test_upload_is_processed_and_matched_without_any_permission_step(env):
         ev = db.get(Candidate, m["evaluation"]["id"])
         assert ev.pool_candidate_id == pc and ev.cv_version_id == m["cv_version_id"] and ev.match_id == m["id"]  # BR12
         types = {e.type for e in db.execute(select(WorkflowEvent)).scalars()}
-    assert {"cv_uploaded", "candidate_profile_created", "matching_completed", "evaluation_completed",
-            "job_approved"} <= types
+    assert {"cv_uploaded", "candidate_profile_created", "candidate_selected_for_job", "matching_completed",
+            "evaluation_completed", "job_approved"} <= types
+    # Selecting the same candidate again does not create a second match.
+    assert _select(client, job_id, pc)["skipped"][0]["reason"] == "Đã có trong vị trí."
     assert "permission_granted" not in types
 
     # Same file again: no duplicate candidate.
@@ -118,6 +135,7 @@ def test_evaluation_uses_the_cv_version_stored_on_the_match(env):
     job_id = _open_job(client)
     llm.responses["RouteDecision"] = [_route(job_id, fit="partial")]
     pc = _upload(client, [_cv(tmp, "Lý Đúng Bản", "dungban@example.com", "0963 000 004")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
     m = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]
     assert m["status"] == "needs_hr_review" and m["cv_version"] == 1
     r = client.post(f"/api/matches/{m['id']}/evaluate", headers=HR)
@@ -133,6 +151,7 @@ def test_new_cv_of_same_person_is_a_new_version_and_old_results_go_stale(env):
     job_id = _open_job(client)
     llm.responses["RouteDecision"] = [_route(job_id)]
     pc = _upload(client, [_cv(tmp, "Lê Văn Bản", "ban.le@example.com", "0987 654 321")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
     first = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]["evaluation"]["id"]
 
     # Strong signal (email AND phone): attached to the same person as version 2 (BR10), never overwritten.
@@ -141,9 +160,14 @@ def test_new_cv_of_same_person_is_a_new_version_and_old_results_go_stale(env):
     assert out[0]["pool_candidate_id"] != pc  # provisional record, merged into the existing person
     assert [v["version"] for v in detail["cv_versions"]] == [2, 1]
     m = detail["matches"][0]
-    assert m["cv_version"] == 2 and m["status"] == "evaluated" and m["evaluation"]["id"] != first
+    # Not re-run automatically: the result on CV v1 is kept and marked stale (BR13) for HR to re-evaluate.
+    assert m["cv_version"] == 1 and m["status"] == "stale" and m["evaluation"]["id"] == first
     with factory() as db:
-        assert db.get(Candidate, first).stale is True  # old result kept, marked stale (BR13)
+        assert db.get(Candidate, first).stale is True
+    out = client.post(f"/api/jobs/{job_id}/reevaluate", headers=HR, json={"match_ids": [m["id"]]}).json()
+    assert out["requested"] == 1
+    m = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]
+    assert m["cv_version"] == 2 and m["status"] == "evaluated" and m["evaluation"]["id"] != first
 
 
 def test_partial_identity_match_waits_for_hr_and_name_alone_never_merges(env):
@@ -171,6 +195,7 @@ def test_restricted_candidate_is_not_matched_evaluated_or_contacted(env):
     job_id = _open_job(client)
     llm.responses["RouteDecision"] = [_route(job_id, fit="partial")]
     pc = _upload(client, [_cv(tmp, "Đỗ Minh Khoa", "khoa.do@example.com", "0911 222 333")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
     m = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]
     assert m["status"] == "needs_hr_review" and m["evaluation"] is None  # partial fit waits for HR
 
@@ -186,7 +211,8 @@ def test_restricted_candidate_is_not_matched_evaluated_or_contacted(env):
     assert client.post(f"/api/candidates/{pc}/matching", headers=HR).status_code == 409
     r = client.post(f"/api/candidates/{pc}/contacts", headers=HR, json={"status": "contacted", "job_id": job_id})
     assert r.status_code == 409 and r.json()["error"]["code"] == "contact_restricted"
-    # Restricted candidates are left out of rediscovery too.
+    # Restricted candidates cannot be selected or matched.
+    assert _select(client, job_id, pc)["skipped"][0]["pool_candidate_id"] == pc
     from app.services import matching
     with factory() as db:
         assert matching.allowed_jobs(db, pc) == []
@@ -195,7 +221,7 @@ def test_restricted_candidate_is_not_matched_evaluated_or_contacted(env):
     assert r.json()["status"] == "active" and r.json()["restricted_reason"] is None
 
 
-def test_rediscovery_and_new_rubric_marks_results_stale(env):
+def test_job_approval_never_scans_the_pool_and_a_new_rubric_marks_results_stale(env):
     client, llm, factory, tmp = env
     first_job = _open_job(client)
     llm.responses["RouteDecision"] = [_route(first_job)]
@@ -203,31 +229,39 @@ def test_rediscovery_and_new_rubric_marks_results_stale(env):
     only_now = _upload(client, [_cv(tmp, "Ngô Gia Bảo", "bao.ngo@example.com", "0944 555 666")])[0]["pool_candidate_id"]
     archived = _upload(client, [_cv(tmp, "Lưu Trữ Cũ", "luutru@example.com", "0944 555 667")])[0]["pool_candidate_id"]
     client.post(f"/api/candidates/{archived}/status", headers=HR, json={"action": "archive", "reason": "Hết thời hạn lưu theo chính sách"})
+    _select(client, first_job, keep, only_now)
 
-    # A position opened later: active candidates of the pool are looked at again without a new upload (BR16).
+    # A position approved later: it only opens. Nothing of the pool is matched until HR selects.
     jd = (DATA / "jd_samples" / "JD_001.docx").read_bytes()
     job2 = client.post("/api/jobs", headers=HR, files={"file": ("JD_001b.docx", jd)}).json()["id"]
     client.post(f"/api/jobs/{job2}/analyze", headers=HR)
     client.post(f"/api/jobs/{job2}/submit-approval", headers=HR)
+    routes = sum(c["schema"] == "RouteDecision" for c in llm.calls)
     llm.responses["RouteDecision"] = [_route(job2)]
-    client.post(f"/api/jobs/{job2}/approve", headers=HM)
-    matches = client.get(f"/api/jobs/{job2}/matches", headers=HR).json()
-    found = {m["pool_candidate_id"] for m in matches}
-    assert {keep, only_now} <= found and archived not in found
-    assert all(m["origin"] == "rediscovery" for m in matches if m["pool_candidate_id"] in (keep, only_now))
+    assert client.post(f"/api/jobs/{job2}/approve", headers=HM).json()["status"] == "open"
+    assert client.get(f"/api/jobs/{job2}/matches", headers=HR).json() == []
+    assert sum(c["schema"] == "RouteDecision" for c in llm.calls) == routes
+    # One candidate, two positions, one profile; an archived candidate cannot be selected.
+    sel = _select(client, job2, keep, archived)
+    assert sel["added"] == 1 and sel["skipped"][0]["pool_candidate_id"] == archived
+    assert {m["job_id"] for m in client.get(f"/api/candidates/{keep}", headers=HR).json()["matches"]} == {first_job, job2}
 
-    # A new rubric version for the first position: earlier results are kept but marked stale (BR13), and the
-    # candidates are evaluated again on the new version.
+    # A new rubric version for the first position: earlier results are kept but marked stale (BR13); nothing
+    # re-runs by itself; HR re-evaluates only the candidates they pick.
     old = {m["pool_candidate_id"]: m["evaluation"]["id"] for m in client.get(f"/api/jobs/{first_job}/matches", headers=HR).json()}
     client.post(f"/api/jobs/{first_job}/new-rubric-version", headers=HR)
     client.post(f"/api/jobs/{first_job}/submit-approval", headers=HR)
     llm.responses["RouteDecision"] = [_route(first_job)]
     client.post(f"/api/jobs/{first_job}/approve", headers=HM)
     now = {m["pool_candidate_id"]: m for m in client.get(f"/api/jobs/{first_job}/matches", headers=HR).json()}
-    assert {now[keep]["rubric_version"], now[only_now]["rubric_version"]} == {2}
-    assert now[keep]["status"] == "evaluated" and now[keep]["evaluation"]["id"] != old[keep]
+    assert now[keep]["status"] == now[only_now]["status"] == "stale" and now[keep]["rubric_version"] == 1
     with factory() as db:
         assert db.get(Candidate, old[keep]).stale and db.get(Candidate, old[only_now]).stale
+    client.post(f"/api/jobs/{first_job}/reevaluate", headers=HR, json={"match_ids": [now[keep]["id"]]})
+    now = {m["pool_candidate_id"]: m for m in client.get(f"/api/jobs/{first_job}/matches", headers=HR).json()}
+    assert now[keep]["status"] == "evaluated" and now[keep]["rubric_version"] == 2
+    assert now[keep]["evaluation"]["id"] != old[keep]
+    assert now[only_now]["status"] == "stale"  # not picked: left as it was
 
 
 def test_feedback_never_changes_the_score_and_contacts_are_recorded(env):
@@ -235,6 +269,7 @@ def test_feedback_never_changes_the_score_and_contacts_are_recorded(env):
     job_id = _open_job(client)
     llm.responses["RouteDecision"] = [_route(job_id)]
     pc = _upload(client, [_cv(tmp, "Hồ Ngọc Lan", "lan.ho@example.com", "0955 666 777")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
     ev = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]["evaluation"]
     with factory() as db:
         before = db.get(CandidateScoreRecord, (ev["run_id"], ev["id"])).total_score
@@ -309,6 +344,7 @@ def test_hr_corrects_profile_with_history_and_conflicts_are_flagged(env):
     job_id = _open_job(client)
     llm.responses["RouteDecision"] = [_route(job_id)]
     pc = _upload(client, [_cv(tmp, "Trịnh Sửa Hồ", "sua@example.com", "0962 000 003")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
     d = client.get(f"/api/candidates/{pc}", headers=HR).json()
     old = d["profile_versions"][0]
     new = {"skills": old["structured"]["skills"] + ["Power BI"]}  # only the edited field is sent
@@ -336,6 +372,7 @@ def test_hr_edits_contact_details_and_deletes_a_candidate(env):
     job_id = _open_job(client)
     llm.responses["RouteDecision"] = [_route(job_id)]
     pc = _upload(client, [_cv(tmp, "Lê Văn Xóa", "xoa.le@example.com", "0933 111 222")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
     detail = client.get(f"/api/candidates/{pc}", headers=HR).json()
     ev_id = detail["matches"][0]["evaluation"]["id"]
     client.post(f"/api/candidates/{pc}/contacts", headers=HR, json={"status": "contacted", "job_id": job_id})
@@ -373,6 +410,7 @@ def test_declared_special_requirements_filter_cvs_and_are_never_read_otherwise(e
     tall = _cv(tmp, "Lê Thị Cao", "cao.le@example.com", "0912 111 222", extra="Chiều cao: 1m68")
     short = _cv(tmp, "Phạm Thị Thấp", "thap.pham@example.com", "0912 333 444", extra="Chiều cao: 1m52")
     pcs = [o["pool_candidate_id"] for o in _upload(client, [tall, short])]
+    _select(client, job_id, *pcs)
     # No declaration yet: nothing is read or checked, both are evaluated.
     ms = [client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0] for pc in pcs]
     assert [m["status"] for m in ms] == ["evaluated", "evaluated"] and all(m["special_check"] is None for m in ms)
@@ -410,6 +448,7 @@ def test_reevaluation_on_a_changed_rubric_or_cv_matches_again_first(env):
     job_id = _open_job(client)
     llm.responses["RouteDecision"] = [_route(job_id)]
     pc = _upload(client, [_cv(tmp, "Đinh Lại Đánh", "danh.dinh@example.com", "0961 222 333")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
     m = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]
     first_eval = m["evaluation"]["id"]
     with factory() as db:  # the match was made on another rubric than the locked one
@@ -438,6 +477,7 @@ def test_evaluation_never_switches_the_rubric_of_a_match_silently(env):
     job_id = _open_job(client)
     llm.responses["RouteDecision"] = [_route(job_id)]
     pc = _upload(client, [_cv(tmp, "Tạ Giữ Bản", "giu.ta@example.com", "0961 444 555")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
     mid = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]["id"]
     with factory() as db:
         db.get(CandidateJobMatch, mid).rubric_id = None
@@ -447,20 +487,139 @@ def test_evaluation_never_switches_the_rubric_of_a_match_silently(env):
         assert out == {"evaluated": []} and m.status == "stale" and m.rubric_id is None and "Rubric" in m.error
 
 
-def test_rediscovery_checks_a_few_and_hr_can_ask_for_more(env, monkeypatch):
+def test_nothing_scans_the_pool_and_old_rediscovery_endpoints_are_gone(env):
     client, llm, factory, tmp = env
-    monkeypatch.setattr(get_settings(), "rediscovery_top_n", 1)
     pcs = [_upload(client, [_cv(tmp, f"Ứng Viên Kho {i}", f"kho{i}@example.com", f"0970 000 00{i}")])[0]["pool_candidate_id"]
-           for i in range(3)]  # no open position yet: nothing matched
-    llm.responses["RouteDecision"] = [{"matches": [], "summary": ""}]
+           for i in range(2)]
     job_id = _open_job(client)
-    cov = client.get(f"/api/jobs/{job_id}/pool-coverage", headers=HM).json()
-    assert cov == {"checked": 1, "unchecked": 2}  # the rest are "not checked yet", not "not suitable"
-    assert client.post(f"/api/jobs/{job_id}/rediscover", headers=HM, json={"limit": 5}).status_code == 403
-    cov = client.post(f"/api/jobs/{job_id}/rediscover", headers=HR, json={"limit": 5}).json()
-    assert cov == {"checked": 3, "unchecked": 0}
-    found = {m["pool_candidate_id"] for m in client.get(f"/api/jobs/{job_id}/matches", headers=HR).json()}
-    assert set(pcs) <= found
+    assert client.get(f"/api/jobs/{job_id}/matches", headers=HR).json() == []
+    assert client.post(f"/api/jobs/{job_id}/rediscover", headers=HR, json={"limit": 5}).status_code in (404, 405, 422)
+    assert client.post(f"/api/jobs/{job_id}/candidates", headers=HM, json={"pool_candidate_ids": pcs}).status_code == 403
+    # Matching again only runs on the positions the candidate was selected for.
+    r = client.post(f"/api/candidates/{pcs[0]}/matching", headers=HR)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "not_selected"
+
+
+def test_removal_keeps_the_pool_and_a_queued_event_never_restores_it(env, monkeypatch):
+    from app.db.models import CandidateJobMatch
+
+    client, llm, factory, tmp = env
+    job_id = _open_job(client)
+    llm.responses["RouteDecision"] = [_route(job_id, fit="partial")]
+    pc = _upload(client, [_cv(tmp, "Bỏ Khỏi Vị Trí", "bo.vitri@example.com", "0961 888 999")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
+    m = client.get(f"/api/jobs/{job_id}/matches", headers=HR).json()[0]
+    assert m["status"] == "needs_hr_review"
+
+    # HR asks for an evaluation; the event waits in the queue...
+    queued = []
+    monkeypatch.setattr(orchestrator, "schedule", lambda eid: queued.append(eid))
+    assert client.post(f"/api/matches/{m['id']}/evaluate", headers=HR).status_code == 200
+    # ...HR removes the candidate meanwhile...
+    r = client.delete(f"/api/jobs/{job_id}/candidates/{pc}", headers=HR)
+    assert r.status_code == 200 and r.json()["status"] == "removed"
+    monkeypatch.undo()
+    # ...then the event runs: nothing is evaluated and the match stays removed.
+    llm.responses["RouteDecision"] = [_route(job_id)]
+    for eid in queued:
+        orchestrator.dispatch(eid)
+    with factory() as db:
+        row = db.get(CandidateJobMatch, m["id"])
+        assert row.status == "removed" and row.evaluation_id is None
+    assert client.get(f"/api/jobs/{job_id}/matches", headers=HR).json() == []  # not shown as taking part
+    # The candidate is still in the pool; special requirements never touch a removed match.
+    assert client.get(f"/api/candidates/{pc}", headers=HR).json()["status"] == "active"
+    client.put(f"/api/jobs/{job_id}/special-requirements", headers=HR, json={"items": [{"attribute": "height", "min_value": 200}]})
+    with factory() as db:
+        assert db.get(CandidateJobMatch, m["id"]).status == "removed"
+    client.put(f"/api/jobs/{job_id}/special-requirements", headers=HR, json={"items": []})
+    # Added back by HR: queued and matched again.
+    assert _select(client, job_id, pc)["added"] == 1
+    assert client.get(f"/api/jobs/{job_id}/matches", headers=HR).json()[0]["status"] != "removed"
+
+
+def _cv_without_name_label(tmp_path) -> tuple[str, bytes]:
+    d = docx.Document()
+    d.add_paragraph("Hoàng Ẩn Danh")  # no "Họ và tên:" label: the PII separation is uncertain
+    d.add_paragraph("an.danh@example.com | 0961 123 789")
+    for line in BODY:
+        d.add_paragraph(line)
+    path = tmp_path / "khong_nhan.docx"
+    d.save(path)
+    return path.name, path.read_bytes()
+
+
+def test_uncertain_pii_redaction_waits_for_hr_and_never_reaches_the_llm(env):
+    client, llm, factory, tmp = env
+    calls = len(llm.calls)
+    out = _upload(client, [_cv_without_name_label(tmp)])
+    pc, vid = out[0]["pool_candidate_id"], out[0]["cv_version_id"]
+    d = client.get(f"/api/candidates/{pc}", headers=HR).json()
+    v = d["cv_versions"][0]
+    assert "pii_redaction_uncertain" in v["parse_warnings"] and v["status"] == "needs_review"
+    assert len(llm.calls) == calls  # no structuring, no embedding, nothing sent to the LLM
+    red = client.get(f"/api/candidates/{pc}/cv-versions/{vid}/redacted", headers=HR).json()
+    assert red["pending"] is True
+    assert client.get(f"/api/candidates/{pc}/cv-versions/{vid}/redacted", headers=HM).status_code == 403
+    # HR checks the redacted text, hides one more word, and confirms.
+    r = client.post(f"/api/candidates/{pc}/cv-versions/{vid}/pii-review", headers=HR, json={"extra_terms": ["Đại học Kinh tế"]})
+    assert r.status_code == 200 and r.json()["hidden"] >= 1
+    d = client.get(f"/api/candidates/{pc}", headers=HR).json()
+    assert d["cv_versions"][0]["status"] == "completed" and "pii_reviewed_by_hr" in d["cv_versions"][0]["parse_warnings"]
+    sent = " ".join(doc.content for c in llm.calls[calls:] for doc in c["documents"])
+    assert sent and "Đại học Kinh tế" not in sent and "an.danh@example.com" not in sent
+    assert client.post(f"/api/candidates/{pc}/cv-versions/{vid}/pii-review", headers=HR, json={}).status_code == 409
+
+
+def test_batch_screening_never_sends_an_uncertain_redaction_to_the_llm():
+    from app.agents.nodes.cv_parsing import process_cv
+
+    class Boom:
+        def generate(self, *a, **k):
+            raise AssertionError("LLM must not be called")
+
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as t:
+        name, data = _cv_without_name_label(Path(t))
+    out = process_cv(Boom(), name, data)
+    assert any(w.value == "pii_redaction_uncertain" for w in out.warnings) and out.structured is None
+
+
+def test_a_new_cv_never_uses_the_embedding_of_an_older_version():
+    from types import SimpleNamespace
+
+    from app.services.matching import version_embedding
+
+    pc = SimpleNamespace(embedding=[0.1, 0.2], profile={"source_version_id": 2, "embedding_version_id": 1})
+    assert version_embedding(pc, SimpleNamespace(id=2)) is None  # made from v1: not used for v2
+    pc.profile["embedding_version_id"] = 2
+    assert version_embedding(pc, SimpleNamespace(id=2)) == [0.1, 0.2]
+    pc = SimpleNamespace(embedding=None, profile={"source_version_id": 3, "embedding_version_id": None})
+    assert version_embedding(pc, SimpleNamespace(id=3)) is None
+
+
+def test_hiring_manager_sees_only_what_the_job_needs(env):
+    client, llm, factory, tmp = env
+    job_id = _open_job(client)
+    llm.responses["RouteDecision"] = [_route(job_id)]
+    pc = _upload(client, [_cv(tmp, "Quyền Hạn Chế", "quyen@example.com", "0961 555 444")])[0]["pool_candidate_id"]
+    _select(client, job_id, pc)
+    m = client.get(f"/api/jobs/{job_id}/matches", headers=HR).json()[0]
+    ev = m["evaluation"]["id"]
+    client.post(f"/api/candidates/{pc}/contacts", headers=HR, json={"status": "contacted", "job_id": job_id, "summary": "Ghi chú nội bộ"})
+    client.post(f"/api/evaluations/{ev}/feedback", headers=HR,
+                json={"agree": False, "reason_category": "wrong_evidence", "reason": "Ghi chú riêng của HR"})
+    assert client.get(f"/api/candidates/{pc}", headers=HM).status_code == 403
+    assert client.get("/api/contacts", headers=HM).status_code == 403
+    hm = client.get(f"/api/jobs/{job_id}/matches", headers=HM).json()[0]
+    assert hm["candidate_code"] and hm["candidate_name"] is None and hm["contact"] is None and hm["special_check"] is None
+    assert hm["evaluation"]["total_score"] is not None  # the evaluation itself is for the job
+    link = client.get(f"/api/evaluations/{ev}/link", headers=HM).json()
+    assert link["contacts"] == [] and link["match"]["candidate_name"] is None
+    fb = client.get(f"/api/evaluations/{ev}/feedback", headers=HM).json()
+    assert fb[0]["agree"] is False and fb[0]["reason"] is None
+    assert client.get(f"/api/evaluations/{ev}/feedback", headers=HR).json()[0]["reason"] == "Ghi chú riêng của HR"
 
 
 def test_cv_file_survives_losing_the_disk_copy(env):

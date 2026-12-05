@@ -74,7 +74,7 @@ export default function DashboardPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-navy">Việc cần bạn xử lý {mine.length ? `(${mine.length})` : ""}</h2>
         {mine.length === 0 ? (
-          <p className="rounded-xl bg-surface p-4 text-sm text-muted ring-1 ring-border">Không có việc nào đang chờ bạn. Agent vẫn tự xử lý CV mới và ghép ứng viên.</p>
+          <p className="rounded-xl bg-surface p-4 text-sm text-muted ring-1 ring-border">Không có việc nào đang chờ bạn. Agent tự đọc và chuẩn hóa CV mới; matching chỉ chạy sau khi HR chọn ứng viên từ Candidate Pool vào vị trí.</p>
         ) : (
           <ul className="divide-y divide-border rounded-xl bg-surface shadow-sm ring-1 ring-border">
             {mine.map((t, i) => (
@@ -115,7 +115,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           <FlowTile step="JD & tiêu chí" value={j.draft ?? 0} label="Vị trí đang soạn JD và tiêu chí" href="/jobs?status=draft" />
           <FlowTile step="Phê duyệt" value={j.pending_approval ?? 0} label="Chờ Hiring Manager phê duyệt" href="/jobs?status=pending_approval" alert={role === "hiring_manager"} />
-          <FlowTile step="Đang mở" value={j.open ?? 0} label="Vị trí đang mở, agent đang ghép ứng viên" href="/jobs?status=open" />
+          <FlowTile step="Đang mở" value={j.open ?? 0} label="Vị trí đang mở, HR chọn ứng viên từ Candidate Pool" href="/jobs?status=open" />
           <FlowTile
             step="HR rà soát"
             value={(m.needs_hr_review ?? 0) + (m.stale ?? 0)}

@@ -207,7 +207,7 @@ function CandidatesPage() {
                   <th className="py-2 pr-3">Kỹ năng nổi bật</th>
                   <th className="py-2 pr-3">Hồ sơ</th>
                   <th className="py-2 pr-3">CV mới nhất</th>
-                  <th className="py-2 pr-3 text-right">Vị trí phù hợp</th>
+                  <th className="py-2 pr-3 text-right" title="Số vị trí HR đã chọn ứng viên vào (trừ các cặp không phù hợp và đã bỏ).">Vị trí đã ghép</th>
                   <th className="py-2 pr-3">Cập nhật</th>
                   <th className="py-2 pr-3 text-right">Thao tác</th>
                 </tr>

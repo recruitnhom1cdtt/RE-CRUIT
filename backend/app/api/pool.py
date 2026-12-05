@@ -50,7 +50,8 @@ def identity_matches(db: DB, role: HR):
 
 
 @router.get("/api/candidates/{pc_id}")
-def get_candidate(pc_id: int, db: DB, role: ANY):
+def get_candidate(pc_id: int, db: DB, role: HR):
+    """Candidate Pool detail (identity, CVs, contacts, HR notes): HR only, checked here, not just hidden in the UI."""
     db.add(AuditEvent(actor_role=role.value, action="pii_mapping_viewed", entity_type="pool_candidate", entity_id=str(pc_id)))
     db.commit()
     return pool.detail(db, pc_id, role)
@@ -125,6 +126,20 @@ def resolve_identity(match_id: int, body: IdentityIn, db: DB, role: HR):
     return {"status": im.status, "pool_candidate_id": keep}
 
 
+@router.get("/api/candidates/{pc_id}/cv-versions/{version_id}/redacted")
+def redacted_text(pc_id: int, version_id: int, db: DB, role: HR):
+    return pool.redacted_text(db, pc_id, version_id)
+
+
+class PIIReviewIn(BaseModel):
+    extra_terms: list[str] = Field(default_factory=list, max_length=30)
+
+
+@router.post("/api/candidates/{pc_id}/cv-versions/{version_id}/pii-review")
+def confirm_pii_review(pc_id: int, version_id: int, body: PIIReviewIn, db: DB, role: HR):
+    return pool.confirm_pii_review(db, pc_id, version_id, body.extra_terms, role)
+
+
 @router.post("/api/candidates/{pc_id}/matching")
 def request_matching(pc_id: int, db: DB, role: HR):
     matching.request_matching(db, pc_id, role)
@@ -166,8 +181,11 @@ class FeedbackIn(BaseModel):
 
 
 @router.get("/api/evaluations/{evaluation_id}/feedback")
-def get_feedback(evaluation_id: str, db: DB, _: ANY):
-    return hr_actions.feedback_for(db, evaluation_id)
+def get_feedback(evaluation_id: str, db: DB, role: ANY):
+    rows = hr_actions.feedback_for(db, evaluation_id)
+    if role != Role.hr:  # HR's written notes stay internal; the Hiring Manager sees agree / disagree only
+        rows = [{**r, "reason": None} if r.get("role") == Role.hr.value else r for r in rows]
+    return rows
 
 
 @router.post("/api/evaluations/{evaluation_id}/feedback")
@@ -190,7 +208,7 @@ def evaluation_link(evaluation_id: str, db: DB, role: ANY):
             "candidate_code": pool.code(ev.pool_candidate_id) if ev.pool_candidate_id else None,
             "cv_version_id": ev.cv_version_id, "match": matching.serialize(db, m, role) if m else None,
             "contacts": [c for c in hr_actions.list_contacts(db) if c["pool_candidate_id"] == ev.pool_candidate_id]
-            if ev.pool_candidate_id else []}
+            if ev.pool_candidate_id and role == Role.hr else []}
 
 
 @router.get("/api/contacts")

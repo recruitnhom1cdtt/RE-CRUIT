@@ -31,7 +31,13 @@ ATTRIBUTES = {
 Attribute = Literal["gender", "age", "appearance", "height", "hometown", "marital_status"]
 GENDER_VI = {"male": "Nam", "female": "Nữ"}
 MARITAL_VI = {"single": "Độc thân", "married": "Đã kết hôn"}
-RESULT_VI = {"pass": "Đạt", "fail": "Không đạt", "unknown": "CV không ghi, HR kiểm tra"}
+RESULT_VI = {"pass": "Đạt", "fail": "Không đạt", "unknown": "Chưa xác định, HR kiểm tra",
+             "review": "Không khớp, HR xem xét (không tự loại)"}
+# Gender, marital status and hometown are never grounds for removing a candidate automatically: a mismatch only
+# sends the candidate to HR's review. Age and height (when HR declared them for the job) still filter.
+REVIEW_ONLY = ("gender", "marital_status", "hometown")
+# Version of the attribute reading; older cached readings are read again.
+EXTRACT_VERSION = 2
 
 _PROTECTED = re.compile(
     r"giới tính|\b(ưu tiên|chỉ tuyển|chỉ nhận|tuyển)\s+(nam|nữ)\b|\bnam giới\b|\bnữ giới\b|độ tuổi|\btuổi từ\b|dưới \d+ tuổi"
@@ -164,17 +170,54 @@ def _height_cm(v: str) -> float | None:
     return float(m.group(1)) if m else None
 
 
-def _age_from_dob(v: str, today: date) -> int | None:
+def _age_from_dob(v: str, today: date) -> tuple[int, int] | None:
+    """Age range from a date of birth: exact (lo == hi) for a full valid date, two possible ages when only the
+    year is given, None for an invalid or incomplete date (nothing is guessed)."""
     m = _DATE.search(v)
     if m:
         d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         try:
             born = date(y, mo, d)
         except ValueError:
-            born = date(y, 1, 1)
-        return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+            return None  # e.g. 31/02/2000: not a date
+        if born > today:
+            return None
+        age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+        return age, age
+    if re.search(r"\d{1,2}[/.\-]\d{1,2}", v):
+        return None  # a day/month without a readable year: incomplete
     m = _YEAR.search(v)
-    return today.year - int(m.group(1)) if m else None
+    if not m:
+        return None
+    y = int(m.group(1))
+    return today.year - y - 1, today.year - y  # birthday this year not known yet
+
+
+_PLACE_PREFIX = re.compile(r"^(tinh|thanh pho|tp\.?|t\.p\.?|huyen|quan|thi xa|xa|phuong|province|city)\s+")
+_PLACE_ALIAS = {
+    "hcm": "ho chi minh", "tphcm": "ho chi minh", "tp hcm": "ho chi minh", "sai gon": "ho chi minh",
+    "saigon": "ho chi minh", "ho chi minh city": "ho chi minh", "hn": "ha noi", "hanoi": "ha noi",
+    "thua thien hue": "hue", "brvt": "ba ria vung tau", "ba ria - vung tau": "ba ria vung tau",
+    "danang": "da nang", "haiphong": "hai phong", "cantho": "can tho",
+}
+
+
+def normalize_place(text: str) -> str:
+    """One place name in a comparable form: accents folded, administrative prefixes dropped, common
+    equivalent names mapped to one ("TP.HCM", "Sài Gòn" -> "ho chi minh")."""
+    f = re.sub(r"[^\w\s.\-]", " ", fold(text)).replace("-", " ")
+    f = re.sub(r"\s+", " ", f).strip(" .")
+    prev = None
+    while prev != f:
+        prev, f = f, _PLACE_PREFIX.sub("", f).strip(" .")
+    f = f.replace(".", " ").strip()
+    f = re.sub(r"\s+", " ", f)
+    return _PLACE_ALIAS.get(f, f)
+
+
+def place_parts(value: str) -> set[str]:
+    """The administrative parts of an address ("Xã A, Huyện B, Nam Định") as normalized names."""
+    return {normalize_place(p) for p in re.split(r"[,;/\n]| - ", value) if p.strip()} - {""}
 
 
 def extract_attributes(texts: list[str], today: date | None = None) -> dict:
@@ -195,10 +238,17 @@ def extract_attributes(texts: list[str], today: date | None = None) -> dict:
                         continue
                     if key == "gender" and "gender" not in found and (g := _gender(value)):
                         found["gender"] = g
-                    elif key in ("dob", "age") and "age" not in found:
-                        age = _age_from_dob(value, today) if key == "dob" else (int(n.group(0)) if (n := re.search(r"\d{2}", value)) else None)
-                        if age is not None and 14 <= age <= 80:
-                            found["age"] = age
+                    elif key in ("dob", "age") and "age" not in found and "age_range" not in found:
+                        if key == "dob":
+                            rng = _age_from_dob(value, today)
+                        else:
+                            n = re.fullmatch(r"\s*(\d{2})\s*(tuổi|years?( old)?)?\s*", value, re.I)
+                            rng = (int(n.group(1)), int(n.group(1))) if n else None
+                        if rng is not None and 14 <= rng[0] and rng[1] <= 80:
+                            if rng[0] == rng[1]:
+                                found["age"] = rng[0]
+                            else:
+                                found["age_range"] = list(rng)  # only the birth year: age not exact
                     elif key == "height" and "height" not in found and (h := _height_cm(value)):
                         found["height"] = h
                     elif key == "hometown" and "hometown" not in found:
@@ -206,8 +256,9 @@ def extract_attributes(texts: list[str], today: date | None = None) -> dict:
                     elif key == "marital_status" and "marital_status" not in found and (ms := _marital(value)):
                         found["marital_status"] = ms
                     break
-        if "age" not in found and (m := _AGE_INLINE.search(text)):
+        if "age" not in found and "age_range" not in found and (m := _AGE_INLINE.search(text)):
             found["age"] = int(m.group(1))
+    found["_v"] = EXTRACT_VERSION
     return found
 
 
@@ -216,21 +267,32 @@ def _check_one(sr: dict, found: dict) -> tuple[str, str | None]:
     a = sr.get("attribute")
     if a == "appearance":
         return "unknown", None  # cannot be read from a CV text
+    lo, hi = sr.get("min_value"), sr.get("max_value")
+    if a == "age" and found.get("age") is None and found.get("age_range"):
+        a_lo, a_hi = found["age_range"]
+        shown = f"{a_lo}–{a_hi} tuổi (chỉ có năm sinh, tuổi chưa chính xác)"
+        if (lo is None or a_lo >= lo) and (hi is None or a_hi <= hi):
+            return "pass", shown
+        if (lo is not None and a_hi < lo) or (hi is not None and a_lo > hi):
+            return "fail", shown
+        return "unknown", shown
     v = found.get(a)
     if v is None:
         return "unknown", None
     if a == "gender":
-        return ("pass" if v == sr.get("value") else "fail"), GENDER_VI.get(v, v)
+        return ("pass" if v == sr.get("value") else "review"), GENDER_VI.get(v, v)
     if a == "marital_status":
-        return ("pass" if v == sr.get("value") else "fail"), MARITAL_VI.get(v, v)
+        return ("pass" if v == sr.get("value") else "review"), MARITAL_VI.get(v, v)
     if a in ("age", "height"):
-        lo, hi = sr.get("min_value"), sr.get("max_value")
         ok = (lo is None or v >= lo) and (hi is None or v <= hi)
         return ("pass" if ok else "fail"), f"{_num(v)}{' tuổi' if a == 'age' else ' cm'}"
     if a == "hometown":
-        places = [fold(p) for p in re.split(r"[,;/]| hoặc | or ", sr.get("value") or "") if p.strip()]
-        ok = any(p and p in fold(v) for p in places)
-        return ("pass" if ok else "fail"), v
+        # Whole place names after normalization, never a substring ("Nam" does not match "Hà Nam").
+        wanted = {normalize_place(p) for p in re.split(r"[,;/]| hoặc | or ", sr.get("value") or "") if p.strip()} - {""}
+        parts = place_parts(str(v))
+        if not wanted or not parts:
+            return "unknown", v
+        return ("pass" if wanted & parts else "review"), v
     return "unknown", None
 
 
@@ -243,7 +305,8 @@ def check(requirements: list[dict], found: dict) -> dict:
         items.append({"attribute": sr.get("attribute"), "requirement": sr.get("text") or describe(sr),
                       "value_found": value, "result": result, "result_label": RESULT_VI[result]})
     results = {i["result"] for i in items}
-    overall = "fail" if "fail" in results else "unknown" if "unknown" in results else "pass"
+    overall = ("fail" if "fail" in results else "review" if "review" in results
+               else "unknown" if "unknown" in results else "pass")
     return {"result": overall, "result_label": RESULT_VI[overall], "items": items}
 
 

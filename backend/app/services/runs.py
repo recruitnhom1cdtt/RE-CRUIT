@@ -182,6 +182,9 @@ def _deps(llm: StructuredLLM | None, session_factory=SessionLocal, rubric_data=N
         # Pool CVs are already normalized by the Candidate Intelligence Agent: no second structuring call.
         structuring_llm = llm if get_settings().structure_cv_enabled and not cv.get("skip_structure") else None
         outcome = process_cv(structuring_llm, cv.get("original_filename") or cv["file_path"], data)
+        if cv.get("redacted_segments") is not None and outcome.redaction is not None:
+            # Pool CV: exactly the redacted text of its CV version (as checked by HR), not a fresh redaction.
+            outcome.redaction.segments = [CVSegment(**s) for s in cv["redacted_segments"]]
         with session_factory() as db:
             cid = _persist_candidate(db, branch["run_id"], cv, data, outcome)
         return {"candidate_id": cid, "parse_status": outcome.parse.status.value,
@@ -190,6 +193,14 @@ def _deps(llm: StructuredLLM | None, session_factory=SessionLocal, rubric_data=N
     def screen_cv(branch, parsed):
         criteria, groups = rubric_data
         cid = parsed["candidate_id"]
+        if "pii_redaction_uncertain" in parsed.get("parse_warnings", []) and branch["cv"].get("redacted_segments") is None:
+            # Uncertain PII separation (batch screening has no HR check step): never sent to the LLM.
+            message = ("Chưa chắc đã ẩn hết thông tin cá nhân nên CV không được gửi cho AI. "
+                       "Tải CV vào Candidate Pool để HR kiểm tra ẩn danh rồi đánh giá.")
+            with session_factory() as db:
+                db.get(Candidate, cid).screening_error = message
+                db.commit()
+            return {**parsed, "score": None, "error": message}
         with session_factory() as db:
             doc = db.get(CVDocument, cid)
             segments = [CVSegment(**s) for s in doc.redacted_segments]

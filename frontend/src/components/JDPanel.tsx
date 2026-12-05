@@ -179,12 +179,24 @@ export function JDPanel({ job, onChanged }: { job: JobDetail; onChanged: () => v
             <dd>{req.title}</dd>
             <dt className="text-muted">Cấp bậc · số lượng</dt>
             <dd>
-              {LEVEL_LABEL[req.level]} · {req.headcount} người
+              {req.level ? `${LEVEL_LABEL[req.level]} · ` : ""}{req.headcount} người
             </dd>
             {req.department ? (
               <>
                 <dt className="text-muted">Bộ phận</dt>
                 <dd>{req.department}</dd>
+              </>
+            ) : null}
+            {req.hiring_manager ? (
+              <>
+                <dt className="text-muted">Người phụ trách</dt>
+                <dd>{req.hiring_manager}</dd>
+              </>
+            ) : null}
+            {req.brief ? (
+              <>
+                <dt className="text-muted">Mô tả ngắn (HR)</dt>
+                <dd className="whitespace-pre-line">{req.brief}</dd>
               </>
             ) : null}
             {req.reason ? (

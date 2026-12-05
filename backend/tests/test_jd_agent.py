@@ -135,10 +135,19 @@ def test_jd_versions_and_rubric_follow_the_latest_jd(env):
     assert job["status"] == "open" and job["latest_rubric"]["status"] == "draft" and job["locked_rubric"]["id"] == rid
 
 
-def test_requisition_needs_must_haves(env):
+def test_requisition_needs_only_core_info_and_a_short_description(env):
     client, _ = env
-    r = client.post("/api/requisitions", headers=HR, json={**REQ, "must_have": ""})
-    assert r.status_code == 422
+    empty = {**REQ, "must_have": "", "responsibilities": "", "summary": None, "brief": None}
+    r = client.post("/api/requisitions", headers=HR, json=empty)
+    assert r.status_code == 422 and "mô tả ngắn" in r.json()["error"]["message"]
+    # Title + a short description is enough: must-haves, level and the rest are optional.
+    req = jd_agent.Requisition(title="Kế toán tổng hợp", brief="Cần 1 kế toán tổng hợp cho chi nhánh, biết MISA.")
+    assert req.level is None and req.must_have == ""
+    # With no HR must-have, the agent's own must-haves are lowered (never invented as mandatory), no retry round.
+    final, notes = jd_agent.finalize(req, LLMJDDraft(**GOOD))
+    assert all(r.priority != "must_have" for r in final.requirements)
+    assert jd_agent.check_draft(req, LLMJDDraft(**GOOD))["problems"] == [] or all(
+        "Không được tự thêm" not in p for p in jd_agent.check_draft(req, LLMJDDraft(**GOOD))["problems"])
 
 
 # ---------------------------------------------------------------- 7-section JD + protected attributes
@@ -181,6 +190,7 @@ def test_attributes_are_read_from_the_cv_by_python_and_checked():
     cv = ["Họ và tên: Trần Thị Mẫu | Giới tính: Nữ", "Ngày sinh: 15/03/2003", "Chiều cao: 1m65",
           "Quê quán: Hải Phòng", "Tình trạng hôn nhân: Độc thân", "Kỹ năng: SQL"]
     found = extract_attributes(cv, today=date(2026, 12, 4))
+    found.pop("_v")
     assert found == {"gender": "female", "age": 23, "height": 165.0, "hometown": "Hải Phòng", "marital_status": "single"}
     reqs = normalize([SpecialRequirement(attribute="gender", value="female"),
                       SpecialRequirement(attribute="age", min_value=18, max_value=25),
@@ -189,7 +199,35 @@ def test_attributes_are_read_from_the_cv_by_python_and_checked():
     assert check(reqs, found)["result"] == "pass"
     assert check(reqs, {**found, "height": 155.0})["result"] == "fail"
     assert check(reqs, {"gender": "female"})["result"] == "unknown"  # not written in the CV: HR checks, never guessed
-    assert extract_attributes(["Kỹ năng: SQL, Excel", "Kinh nghiệm: 2 năm"]) == {}
+    assert {k: v for k, v in extract_attributes(["Kỹ năng: SQL, Excel", "Kinh nghiệm: 2 năm"]).items() if k != "_v"} == {}
+
+
+def test_special_requirements_never_guess_and_never_drop_on_gender_marital_or_hometown():
+    from datetime import date
+
+    from app.services.protected import check, extract_attributes, normalize_place
+
+    today = date(2026, 12, 5)
+    # Invalid or incomplete dates of birth: unknown, never a made-up birthday.
+    assert "age" not in extract_attributes(["Ngày sinh: 31/02/2000"], today)
+    assert "age" not in extract_attributes(["Ngày sinh: 15/03"], today)
+    # Only the year: the age is a range, shown as not exact.
+    found = extract_attributes(["Năm sinh: 2000"], today)
+    assert found.get("age") is None and found["age_range"] == [25, 26]
+    age = [{"attribute": "age", "min_value": 26, "max_value": 30}]
+    item = check(age, found)["items"][0]
+    assert item["result"] == "unknown" and "chưa chính xác" in item["value_found"]
+    assert check([{"attribute": "age", "min_value": 20, "max_value": 30}], found)["result"] == "pass"
+    assert check([{"attribute": "age", "min_value": 30}], found)["result"] == "fail"
+    # Place names are normalized; no substring matching ("Nam Định" is not "Hà Nam").
+    assert normalize_place("TP.HCM") == normalize_place("Thành phố Hồ Chí Minh") == normalize_place("Sài Gòn")
+    assert check([{"attribute": "hometown", "value": "TP HCM"}], {"hometown": "Quận 1, Sài Gòn"})["result"] == "pass"
+    assert check([{"attribute": "hometown", "value": "Nam Định"}], {"hometown": "Huyện Duy Tiên, Hà Nam"})["result"] == "review"
+    # Gender / marital status / hometown never remove a candidate automatically: HR reviews.
+    assert check([{"attribute": "gender", "value": "female"}], {"gender": "male"})["result"] == "review"
+    assert check([{"attribute": "marital_status", "value": "single"}], {"marital_status": "married"})["result"] == "review"
+    # Appearance cannot be read from a CV text.
+    assert check([{"attribute": "appearance", "value": "ưa nhìn"}], {})["result"] == "unknown"
 
 
 def test_protected_criteria_never_reach_the_rubric():

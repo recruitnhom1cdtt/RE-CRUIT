@@ -557,7 +557,9 @@ export const ISSUE_LABEL: Record<Clarification["issue_type"], string> = {
 export type Requisition = {
   title: string;
   department?: string | null;
-  level: "intern" | "fresher" | "junior" | "middle" | "senior" | "lead";
+  brief?: string | null;
+  hiring_manager?: string | null;
+  level: "intern" | "fresher" | "junior" | "middle" | "senior" | "lead" | null;
   headcount: number;
   employment_type?: string | null;
   location?: string | null;
@@ -595,13 +597,13 @@ export type SpecialRequirementInput = {
 };
 export type SpecialRequirement = SpecialRequirementInput & { attribute_label: string; text: string };
 export type SpecialCheck = {
-  result: "pass" | "fail" | "unknown";
+  result: "pass" | "fail" | "unknown" | "review";
   result_label: string;
   filtered?: boolean;
-  items: { attribute: ProtectedAttribute; requirement: string; value_found: string | null; result: "pass" | "fail" | "unknown"; result_label: string }[];
+  items: { attribute: ProtectedAttribute; requirement: string; value_found: string | null; result: "pass" | "fail" | "unknown" | "review"; result_label: string }[];
 };
 
-export const LEVEL_LABEL: Record<Requisition["level"], string> = {
+export const LEVEL_LABEL: Record<NonNullable<Requisition["level"]>, string> = {
   intern: "Thực tập sinh",
   fresher: "Fresher",
   junior: "Junior",

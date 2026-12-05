@@ -65,7 +65,7 @@ function JobsPage() {
   return (
     <VStack gap={5}>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeader title="Vị trí tuyển dụng" subtitle="Mỗi vị trí đi qua: Nhu cầu & JD → Tiêu chí → Phê duyệt → Đang mở → Rà soát & liên hệ. Chỉ vị trí Đang mở được ghép ứng viên." />
+        <PageHeader title="Nhu cầu tuyển dụng" subtitle="Mỗi vị trí đi qua: Nhu cầu & JD → Tiêu chí → Phê duyệt → Đang mở → HR chọn ứng viên từ Candidate Pool → Rà soát & liên hệ." />
         {role === "hr" ? (
           <Link href="/requisitions/new" className="skew-btn brand-gradient px-5 py-2.5 text-sm text-white shadow-md">
             <span>+ Tạo nhu cầu tuyển dụng</span>
@@ -140,7 +140,7 @@ function JobsPage() {
                         ) : (
                           <>
                             <span className={step.who === role ? "font-semibold text-navy" : ""}>{step.title}</span>
-                            <div className="text-xs text-muted">{step.who ? `Chờ ${ROLE_LABELS[step.who]}` : "Agent tự chạy"}</div>
+                            <div className="text-xs text-muted">{step.who ? `Chờ ${ROLE_LABELS[step.who]}` : "Không cần thao tác"}</div>
                           </>
                         )}
                       </td>

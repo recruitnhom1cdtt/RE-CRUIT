@@ -18,7 +18,7 @@ Business flow (job analysis precedes the JD; the JD precedes the selection crite
 import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -49,14 +49,17 @@ class Requisition(BaseModel):
 
     title: str = Field(min_length=2, max_length=200)
     department: str | None = Field(default=None, max_length=200)
-    level: Literal["intern", "fresher", "junior", "middle", "senior", "lead"]
+    # Core info is enough: a short description of the need; the agent drafts the rest (HR reviews).
+    brief: str | None = Field(default=None, max_length=2000, description="Mô tả ngắn nhu cầu tuyển dụng")
+    hiring_manager: str | None = Field(default=None, max_length=200, description="Người phụ trách / Hiring Manager (nội bộ)")
+    level: Literal["intern", "fresher", "junior", "middle", "senior", "lead"] | None = None
     headcount: int = Field(default=1, ge=1, le=50)
     employment_type: str | None = Field(default=None, max_length=100)
     location: str | None = Field(default=None, max_length=200)
     reason: str | None = Field(default=None, max_length=300, description="Lý do tuyển: thay thế, mở rộng...")
     summary: str | None = Field(default=None, max_length=2000, description="Mục đích và vai trò của vị trí")
     responsibilities: str = Field(default="", max_length=3000)
-    must_have: str = Field(min_length=2, max_length=3000)
+    must_have: str = Field(default="", max_length=3000)
     nice_to_have: str | None = Field(default=None, max_length=3000)
     salary_benefits: str | None = Field(default=None, max_length=2000, description="Lương, thưởng, đãi ngộ (HR nhập)")
     application_deadline: str | None = Field(default=None, max_length=100)
@@ -65,6 +68,12 @@ class Requisition(BaseModel):
     special_requirements: list[SpecialRequirement] = Field(default_factory=list, max_length=6)
     notes: str | None = Field(default=None, max_length=2000)
     language: Literal["vi", "en"] = "vi"
+
+    @model_validator(mode="after")
+    def _enough_to_draft(self):
+        if not any(len((v or "").strip()) >= 10 for v in (self.brief, self.must_have, self.responsibilities, self.summary)):
+            raise ValueError("Hãy mô tả ngắn nhu cầu tuyển dụng (ít nhất 10 ký tự) để agent soạn JD.")
+        return self
 
 
 class DraftRequirement(BaseModel):
@@ -132,7 +141,7 @@ def check_draft(req: Requisition, draft: LLMJDDraft) -> dict:
         problems.append("Thiếu yêu cầu bắt buộc của Hiring Manager: " + "; ".join(missing))
     if biased:
         problems.append("Không tự thêm yêu cầu về thuộc tính cá nhân mà HR không nêu, hãy bỏ: " + "; ".join(biased))
-    if added_musts:
+    if added_musts and must_items:  # with no HR must-haves, the agent's ones are simply lowered (see finalize)
         problems.append("Không được tự thêm yêu cầu bắt buộc, hãy hạ xuống should_have: " + "; ".join(added_musts))
     if not 4 <= len(draft.requirements) <= 12:
         problems.append(f"Cần 4–12 yêu cầu (hiện có {len(draft.requirements)}).")
@@ -177,10 +186,10 @@ def render_jd(req: Requisition, draft: LLMJDDraft) -> str:
         return [f"- {t}" for t in items] if items else [f"- {empty}"]
 
     info = [("Tên vị trí", draft.title), ("Phòng ban", req.department), ("Địa điểm", req.location),
-            ("Hình thức làm việc", req.employment_type), ("Cấp bậc", LEVELS[req.level]),
+            ("Hình thức làm việc", req.employment_type), ("Cấp bậc", LEVELS.get(req.level or "")),
             ("Số lượng cần tuyển", str(req.headcount))]
     lines = [SECTIONS[0]] + [f"{k}: {v}" for k, v in info if v]
-    lines += ["", SECTIONS[1], draft.summary or (req.summary or "").strip()]
+    lines += ["", SECTIONS[1], draft.summary or (req.summary or req.brief or "").strip()]
     lines += ["", SECTIONS[2]] + bullets(draft.responsibilities, "(HR bổ sung)")
     lines += ["", SECTIONS[3]] + bullets([r.text for r in draft.requirements if r.priority == "must_have"]
                                          + [f"Yêu cầu đặc thù – {sr['text']}" for sr in special_requirements_for(req)],
@@ -203,7 +212,7 @@ def special_requirements_for(req: Requisition) -> list[dict]:
 def _context(db: Session, req: Requisition) -> list[DocumentBlock]:
     """Approved competency knowledge + up to two of the organisation's JDs with a similar title."""
     docs = []
-    hits = tools.call_optional("retrieve_knowledge", [], query=f"{req.title} {req.must_have}"[:1500], k=6)
+    hits = tools.call_optional("retrieve_knowledge", [], query=f"{req.title} {req.brief or ''} {req.must_have}"[:1500], k=6)
     if hits:
         docs.append(DocumentBlock("knowledge", "\n".join(f"[{h['source']}:{h['key']}] {h['content']}" for h in hits)))
     want = _tokens(req.title)
@@ -219,7 +228,8 @@ def _context(db: Session, req: Requisition) -> list[DocumentBlock]:
 
 
 def _request_text(req: Requisition) -> str:
-    rows = [("Vị trí", req.title), ("Bộ phận", req.department), ("Cấp bậc", LEVELS[req.level]),
+    rows = [("Vị trí", req.title), ("Bộ phận", req.department), ("Cấp bậc", LEVELS.get(req.level or "")),
+            ("Mô tả ngắn nhu cầu (HR)", req.brief), ("Hạn tuyển", req.application_deadline),
             ("Số lượng", str(req.headcount)), ("Hình thức", req.employment_type), ("Địa điểm", req.location),
             ("Lý do tuyển", req.reason), ("Tổng quan công việc (HR)", req.summary),
             ("Nhiệm vụ chính", req.responsibilities),
@@ -253,7 +263,7 @@ def create_position(db: Session, llm: StructuredLLM, req: Requisition, role: Rol
     from app.services import workflow
 
     log_action(db, role.value, "requisition_submitted", None, "hiring_request", None,
-               f"Gửi yêu cầu tuyển dụng: {req.title} ({LEVELS[req.level]}, {req.headcount} người)")
+               f"Gửi yêu cầu tuyển dụng: {req.title} ({req.headcount} người)")
     try:
         draft, meta = draft_jd(db, llm, req)
     except LLMError as exc:

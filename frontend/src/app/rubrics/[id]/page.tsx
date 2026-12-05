@@ -286,7 +286,7 @@ export default function RubricPage() {
             <ConfirmButton
               disabled={busy}
               confirmTitle="Phê duyệt và khóa rubric?"
-              confirmText="Rubric bị khóa, không sửa được nữa (muốn đổi phải tạo phiên bản mới). Vị trí chuyển sang Đang mở và agent bắt đầu ghép ứng viên trong kho."
+              confirmText="Rubric bị khóa, không sửa được nữa (muốn đổi phải tạo phiên bản mới). Vị trí chuyển sang Đang mở; HR chọn ứng viên từ Candidate Pool để agent matching và đánh giá."
               confirmLabel="Phê duyệt và mở vị trí"
               onConfirm={() => transition("/approve")}
             >

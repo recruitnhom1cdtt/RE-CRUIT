@@ -61,7 +61,8 @@ def process_cv(llm: StructuredLLM | None, filename: str, data: bytes) -> CVParse
         warnings += [w for w in (ParseWarning.low_content, ParseWarning.needs_review) if w not in warnings]
 
     outcome = CVParseOutcome(parse=parse, redaction=redaction, injection=injection, warnings=warnings)
-    if llm is not None:
+    # An uncertain PII separation is never sent to the LLM (HR checks it first).
+    if llm is not None and ParseWarning.pii_redaction_uncertain not in warnings:
         try:
             outcome.structured, outcome.llm_meta = structure_cv(llm, redaction.segments)
         except Exception as exc:  # structuring is helpful but not required for evidence matching

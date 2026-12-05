@@ -13,7 +13,9 @@ import { LEVEL_LABEL, type Requisition } from "@/lib/types";
 const EMPTY: Requisition = {
   title: "",
   department: "",
-  level: "intern",
+  brief: "",
+  hiring_manager: "",
+  level: null,
   headcount: 1,
   employment_type: "Toàn thời gian",
   location: "",
@@ -52,7 +54,7 @@ export default function NewRequisitionPage() {
   const [mode, setMode] = useState<"agent" | "upload">("agent");
   const set = <K extends keyof Requisition>(k: K, v: Requisition[K]) => setF((x) => ({ ...x, [k]: v }));
   const srProblem = specialRequirementsProblem(f.special_requirements ?? []);
-  const ready = f.title.trim().length >= 2 && f.must_have.trim().length >= 2 && !srProblem;
+  const ready = f.title.trim().length >= 2 && (f.brief ?? "").trim().length >= 10 && !srProblem;
 
   const submit = async () => {
     setBusy(true);
@@ -63,7 +65,7 @@ export default function NewRequisitionPage() {
         method: "POST",
         body: JSON.stringify({ ...body, responsibilities: f.responsibilities, must_have: f.must_have }),
       });
-      router.push(`/jobs/${out.job_id}#jd`);
+      router.push(`/jobs/${out.job_id}#tong-quan`);
     } catch (e) {
       setError((e as ApiError).message);
       setBusy(false);
@@ -77,9 +79,9 @@ export default function NewRequisitionPage() {
   return (
     <VStack gap={4}>
       <PageHeader
-        back={{ href: "/jobs", label: "Vị trí tuyển dụng" }}
+        back={{ href: "/jobs", label: "Nhu cầu tuyển dụng" }}
         title="Tạo nhu cầu tuyển dụng"
-        subtitle="Vị trí được tạo ở trạng thái Nháp. HR rà soát JD và tiêu chí, rồi gửi Hiring Manager phê duyệt."
+        subtitle="Bước 1: nhập thông tin cốt lõi. Bước 2: agent soạn JD và rubric nháp (tách riêng). Bước 3: HR rà soát, sửa. Bước 4: gửi Hiring Manager phê duyệt."
       />
       <Stepper stage="jd" />
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Cách tạo JD">
@@ -104,7 +106,7 @@ export default function NewRequisitionPage() {
       {mode === "upload" ? <UploadJD /> : null}
       {mode === "agent" ? (
       <>
-      <Card title="1. Thông tin vị trí">
+      <Card title="Thông tin tuyển dụng">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Tên vị trí *">
             <input className={inputClass} value={f.title} onChange={(e) => set("title", e.target.value)} placeholder="VD: Thực tập sinh Business Analyst" />
@@ -112,95 +114,99 @@ export default function NewRequisitionPage() {
           <Field label="Phòng ban">
             <input className={inputClass} value={f.department ?? ""} onChange={(e) => set("department", e.target.value)} />
           </Field>
-          <Field label="Cấp bậc *">
-            <select className={inputClass} value={f.level} onChange={(e) => set("level", e.target.value as Requisition["level"])}>
-              {Object.entries(LEVEL_LABEL).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </Field>
           <Field label="Số lượng cần tuyển *">
             <input type="number" min={1} max={50} className={inputClass} value={f.headcount}
               onChange={(e) => set("headcount", Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
           </Field>
+          <Field label="Địa điểm làm việc">
+            <input className={inputClass} value={f.location ?? ""} onChange={(e) => set("location", e.target.value)} placeholder="VD: Hà Nội" />
+          </Field>
           <Field label="Hình thức làm việc">
-            <input className={inputClass} value={f.employment_type ?? ""} onChange={(e) => set("employment_type", e.target.value)} />
-          </Field>
-          <Field label="Địa điểm">
-            <input className={inputClass} value={f.location ?? ""} onChange={(e) => set("location", e.target.value)} />
-          </Field>
-          <Field label="Lý do tuyển" hint="VD: thay thế nhân sự nghỉ việc, mở rộng dự án.">
-            <input className={inputClass} value={f.reason ?? ""} onChange={(e) => set("reason", e.target.value)} />
-          </Field>
-          <Field label="Ngôn ngữ JD">
-            <select className={inputClass} value={f.language} onChange={(e) => set("language", e.target.value as "vi" | "en")}>
-              <option value="vi">Tiếng Việt</option>
-              <option value="en">Tiếng Anh</option>
+            <select className={inputClass} value={f.employment_type ?? ""} onChange={(e) => set("employment_type", e.target.value)}>
+              {["Toàn thời gian", "Bán thời gian", "Thực tập", "Hợp đồng / thời vụ", "Từ xa"].map((v) => (
+                <option key={v} value={v}>{v}</option>
+              ))}
             </select>
           </Field>
-        </div>
-      </Card>
-      <Card title="2. Tổng quan công việc">
-        <Field label="Mục đích và vai trò của vị trí" hint="Vị trí này sinh ra để làm gì, đóng góp gì cho nhóm. Để trống thì agent tự viết, HR rà lại.">
-          <textarea className={`${inputClass} min-h-16`} value={f.summary ?? ""} onChange={(e) => set("summary", e.target.value)} />
-        </Field>
-      </Card>
-      <Card title="3. Trách nhiệm chính">
-        <Field label="Nhiệm vụ và công việc cần thực hiện" hint="Mỗi dòng một ý. Ghi ngắn, agent sẽ viết lại cho rõ.">
-          <textarea className={`${inputClass} min-h-24`} value={f.responsibilities} onChange={(e) => set("responsibilities", e.target.value)} />
-        </Field>
-      </Card>
-      <Card title="4. Yêu cầu bắt buộc">
-        <Field label="Trình độ, kinh nghiệm, kiến thức, kỹ năng cần có *" hint="Mỗi dòng một yêu cầu. Agent giữ nguyên các yêu cầu này và không tự thêm yêu cầu bắt buộc.">
-          <textarea className={`${inputClass} min-h-24`} value={f.must_have} onChange={(e) => set("must_have", e.target.value)} />
-        </Field>
-      </Card>
-      <Card title="5. Yêu cầu ưu tiên">
-        <Field label="Năng lực, kinh nghiệm là lợi thế" hint="Mỗi dòng một ý.">
-          <textarea className={`${inputClass} min-h-20`} value={f.nice_to_have ?? ""} onChange={(e) => set("nice_to_have", e.target.value)} />
-        </Field>
-      </Card>
-      <Card title="6. Lương và phúc lợi">
-        <Field label="Mức lương, thưởng, chế độ đãi ngộ" hint="Mỗi dòng một ý. Agent không tự viết mục này; để trống thì JD ghi “HR bổ sung”.">
-          <textarea className={`${inputClass} min-h-20`} value={f.salary_benefits ?? ""} onChange={(e) => set("salary_benefits", e.target.value)} />
-        </Field>
-      </Card>
-      <Card title="7. Thông tin ứng tuyển">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Hạn ứng tuyển" hint="VD: 31/12/2026">
+          <Field label="Người phụ trách / Hiring Manager" hint="Chỉ dùng nội bộ, không đưa vào JD.">
+            <input className={inputClass} value={f.hiring_manager ?? ""} onChange={(e) => set("hiring_manager", e.target.value)} />
+          </Field>
+          <Field label="Thời hạn tuyển dụng" hint="Nếu đã xác định. VD: 31/12/2026">
             <input className={inputClass} value={f.application_deadline ?? ""} onChange={(e) => set("application_deadline", e.target.value)} />
           </Field>
-          <Field label="Hồ sơ cần nộp" hint="VD: CV, bảng điểm, portfolio">
-            <input className={inputClass} value={f.application_documents ?? ""} onChange={(e) => set("application_documents", e.target.value)} />
+        </div>
+        <Field label="Mô tả ngắn nhu cầu tuyển dụng *" hint="Vài câu: cần người làm gì, vì sao cần, yêu cầu chính nếu đã biết. Agent soạn JD đầy đủ từ đây.">
+          <textarea className={`${inputClass} min-h-24`} value={f.brief ?? ""} onChange={(e) => set("brief", e.target.value)}
+            placeholder="VD: Cần 1 kế toán tổng hợp cho chi nhánh Hà Nội, thay người nghỉ việc. Làm sổ sách, báo cáo thuế hằng tháng; cần biết MISA." />
+        </Field>
+      </Card>
+
+      <details className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
+        <summary className="cursor-pointer font-semibold text-navy">Thông tin bổ sung (không bắt buộc)</summary>
+        <div className="mt-4 space-y-4">
+          <Hint>Chỉ điền khi đã có. Yêu cầu bắt buộc HR ghi ở đây được agent giữ nguyên; agent không tự thêm yêu cầu bắt buộc, lương hay phúc lợi.</Hint>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Cấp bậc">
+              <select className={inputClass} value={f.level ?? ""} onChange={(e) => set("level", (e.target.value || null) as Requisition["level"])}>
+                <option value="">Để agent đề xuất theo mô tả</option>
+                {Object.entries(LEVEL_LABEL).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Ngôn ngữ JD">
+              <select className={inputClass} value={f.language} onChange={(e) => set("language", e.target.value as "vi" | "en")}>
+                <option value="vi">Tiếng Việt</option>
+                <option value="en">Tiếng Anh</option>
+              </select>
+            </Field>
+          </div>
+          <Field label="Yêu cầu bắt buộc (kinh nghiệm, học vấn, kỹ năng cần có)" hint="Mỗi dòng một yêu cầu.">
+            <textarea className={`${inputClass} min-h-20`} value={f.must_have} onChange={(e) => set("must_have", e.target.value)} />
+          </Field>
+          <Field label="Kỹ năng, kinh nghiệm ưu tiên" hint="Mỗi dòng một ý.">
+            <textarea className={`${inputClass} min-h-16`} value={f.nice_to_have ?? ""} onChange={(e) => set("nice_to_have", e.target.value)} />
+          </Field>
+          <Field label="Nhiệm vụ chính (nếu đã biết)" hint="Mỗi dòng một ý. Để trống thì agent đề xuất, HR rà lại.">
+            <textarea className={`${inputClass} min-h-16`} value={f.responsibilities} onChange={(e) => set("responsibilities", e.target.value)} />
+          </Field>
+          <Field label="Mức lương và chế độ đãi ngộ" hint="Để trống thì JD ghi “HR bổ sung”.">
+            <textarea className={`${inputClass} min-h-16`} value={f.salary_benefits ?? ""} onChange={(e) => set("salary_benefits", e.target.value)} />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Hồ sơ cần nộp" hint="VD: CV, bảng điểm, portfolio">
+              <input className={inputClass} value={f.application_documents ?? ""} onChange={(e) => set("application_documents", e.target.value)} />
+            </Field>
+            <Field label="Hướng dẫn ứng tuyển" hint="Nộp ở đâu, liên hệ ai.">
+              <input className={inputClass} value={f.application_guide ?? ""} onChange={(e) => set("application_guide", e.target.value)} />
+            </Field>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Yêu cầu đặc thù có căn cứ công việc</p>
+            <Hint>{POLICY_TEXT}</Hint>
+            <SpecialRequirementsEditor value={f.special_requirements ?? []} onChange={(v) => set("special_requirements", v)} />
+          </div>
+          <Field label="Ghi chú riêng của doanh nghiệp">
+            <textarea className={`${inputClass} min-h-16`} value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
           </Field>
         </div>
-        <Field label="Hướng dẫn ứng tuyển" hint="Nộp ở đâu, tiêu đề email, liên hệ ai.">
-          <textarea className={`${inputClass} min-h-16`} value={f.application_guide ?? ""} onChange={(e) => set("application_guide", e.target.value)} />
-        </Field>
-      </Card>
-      <Card title="Yêu cầu đặc thù (không bắt buộc)">
-        <Hint>{POLICY_TEXT}</Hint>
-        <SpecialRequirementsEditor value={f.special_requirements ?? []} onChange={(v) => set("special_requirements", v)} />
-      </Card>
+      </details>
+
       <Card>
-        <Field label="Ghi chú cho HR">
-          <textarea className={`${inputClass} min-h-16`} value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
-        </Field>
         {srProblem ? <p className="text-sm text-amber-700">{srProblem}</p> : null}
         <ErrorText message={error} />
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
           <ConfirmButton
             disabled={!ready}
             loading={busy}
-            confirmTitle="Gửi yêu cầu cho JD Agent?"
-            confirmText="Agent sẽ soạn JD, tự kiểm tra, rồi phân tích JD thành rubric nháp. Mất khoảng 1 phút và 3–5 lượt gọi Gemini."
-            confirmLabel="Gửi yêu cầu"
+            confirmTitle="Để agent soạn JD và rubric?"
+            confirmText="Agent soạn JD (đánh dấu rõ nội dung đề xuất và phần HR cần bổ sung), tự kiểm tra, rồi đề xuất rubric nháp riêng. Mất khoảng 1 phút và 3–5 lượt gọi Gemini. Sau đó HR rà soát, sửa và gửi Hiring Manager phê duyệt."
+            confirmLabel="Soạn JD và rubric"
             onConfirm={submit}
           >
-            {busy ? "Agent đang soạn JD và rubric…" : "Gửi yêu cầu tuyển dụng"}
+            {busy ? "Agent đang soạn JD và rubric…" : "Để agent soạn JD và rubric"}
           </ConfirmButton>
+          {!ready ? <span className="text-xs text-muted">Cần tên vị trí và mô tả ngắn nhu cầu.</span> : null}
         </div>
       </Card>
       </>
@@ -228,7 +234,7 @@ function UploadJD() {
     if (force) form.append("force", "true");
     try {
       const job = await api<{ id: number }>("/api/jobs", role, { method: "POST", body: form });
-      router.push(`/jobs/${job.id}#jd`);
+      router.push(`/jobs/${job.id}#tong-quan`);
     } catch (e) {
       const err = e as ApiError;
       if (err.code === "looks_like_cv") setCvWarning(err.message);
