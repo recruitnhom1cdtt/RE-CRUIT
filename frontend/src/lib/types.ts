@@ -332,7 +332,6 @@ export const RUN_STATUS_LABEL: Record<RunStatus, string> = {
 export const WARNING_LABEL: Record<string, string> = {
   multi_column_suspected: "Nghi ngờ bố cục nhiều cột",
   needs_review: "Cần HR kiểm tra",
-  pii_redaction_uncertain: "Ẩn danh có thể chưa đầy đủ",
   injection_suspected: "Nghi ngờ có câu lệnh chèn vào CV",
   low_content: "CV rất ít nội dung",
 };

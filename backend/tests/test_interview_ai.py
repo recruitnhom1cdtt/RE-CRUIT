@@ -1,5 +1,5 @@
 """Interview-stage AI: points to clarify (quote-validated against the CV) and answer evaluation
-(redacted notes, quotes validated against the notes, rating suggested by Python, final rating human)."""
+(notes used as written, quotes validated against the notes, rating suggested by Python, final rating human)."""
 
 from sqlalchemy import text
 
@@ -56,10 +56,10 @@ def test_clarifications_keep_only_verified_and_safe_items(env):  # noqa: F811
     assert "trích dẫn" in reasons["unsupported_claim"].lower()     # quote not in CV -> dropped
     assert "con cái" in reasons["timeline"]                          # discriminatory question -> blocked
     sent = llm.calls[-1]["documents"][1].content
-    assert "[NAME]" in sent or "@" not in sent                        # the AI sees the redacted CV only
+    assert "[NAME]" not in sent and "[EMAIL]" not in sent             # the AI reads the CV as written
 
 
-def test_answer_evaluation_validates_quotes_and_redacts_notes(env):  # noqa: F811
+def test_answer_evaluation_validates_quotes_and_keeps_notes_as_written(env):  # noqa: F811
     client, llm, engine = env
     run_id, cid, _ = _setup(client)
     ident = client.get(f"/api/runs/{run_id}/identities", headers=HR).json()[0]
@@ -82,9 +82,9 @@ def test_answer_evaluation_validates_quotes_and_redacts_notes(env):  # noqa: F81
     assert [s["met"] for s in a["signals"]] == [True, True, False]          # invented quote -> not met
     assert a["suggested_rating"] == 1 + round(4 * 2 / 3)                     # Python: 2 of 3 signals
     assert a["human_rating"] is None and a["follow_up"]
-    assert "0912" not in a["notes"] and (not ident["full_name"] or ident["full_name"] not in a["notes"])
+    assert a["notes"] == notes                                               # stored as written
     sent = llm.calls[-1]["documents"][1].content
-    assert "0912" not in sent and "[PHONE]" in sent                          # redacted before the AI
+    assert "0912 345 678" in sent and "[PHONE]" not in sent                  # no placeholder
 
     r = client.put(f"/api/runs/{run_id}/candidates/{cid}/answers/{a['id']}/rating", headers=HM, json={"rating": 4}).json()
     assert r["human_rating"] == 4 and r["rated_by_role"] == "hiring_manager"

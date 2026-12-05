@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api import runs as runs_api
 from app.core.config import get_settings
-from app.db.models import Candidate, CandidateScoreRecord, WorkflowEvent
+from app.db.models import Candidate, CandidateDocumentVersion, CandidateScoreRecord, WorkflowEvent
 from app.services import orchestrator
 from app.services.llm import set_llm
 from tests.conftest import DATA
@@ -109,9 +109,10 @@ def test_upload_is_processed_but_matched_only_after_hr_selects(env):
     assert m["origin"] == "hr_selected" and m["selection_source"] == "hr_selected" and m["selected_by"] == "hr"
     assert m["matching_status"] == "matched" and m["evaluation_status"] == "evaluated"
     assert m["evaluation"]["total_score"] is not None  # computed by Python
-    # The LLM saw redacted text only.
+    # The agents read the CV as written: no placeholder replaced the name or the contacts.
     sent = " ".join(d.content for c in llm.calls for d in c["documents"])
-    assert "mau.tran@example.com" not in sent and "0912 345 678" not in sent
+    assert "Trần Thị Mẫu" in sent and "mau.tran@example.com" in sent
+    assert not any(t in sent for t in ("[NAME]", "[EMAIL]", "[PHONE]"))
 
     with factory() as db:
         ev = db.get(Candidate, m["evaluation"]["id"])
@@ -420,6 +421,7 @@ def test_declared_special_requirements_filter_cvs_and_are_never_read_otherwise(e
                    if v.id in [m["cv_version_id"] for m in ms])
 
     # HR declares a height requirement: applied at once, by Python, apart from the score.
+    calls = len(llm.calls)
     job = client.put(f"/api/jobs/{job_id}/special-requirements", headers=HR,
                      json={"items": [{"attribute": "height", "min_value": 160}]}).json()
     assert job["special_filter"] == {"filtered": 1, "restored": 0}
@@ -428,9 +430,7 @@ def test_declared_special_requirements_filter_cvs_and_are_never_read_otherwise(e
     assert ms[1]["special_check"]["result"] == "fail" and ms[1]["status"] == "not_matched"
     assert "Chiều cao: từ 160 cm" in ms[1]["reason"]
     assert ms[1]["evaluation"]["total_score"] is not None  # the earlier evaluation is kept, the score untouched
-    # The LLM never saw the heights.
-    sent = " ".join(d.content for c in llm.calls for d in c["documents"])
-    assert "1m68" not in sent and "1m52" not in sent
+    assert len(llm.calls) == calls  # the check is done by Python, no AI call
 
     # HR removes the requirement: the filtered candidate goes back to HR's queue.
     job = client.put(f"/api/jobs/{job_id}/special-requirements", headers=HR, json={"items": []}).json()
@@ -549,22 +549,31 @@ def _cv_without_name_label(tmp_path) -> tuple[str, bytes]:
     return path.name, path.read_bytes()
 
 
-def test_a_cv_is_processed_without_a_separate_pii_check_step(env):
+def test_a_cv_with_name_email_and_phone_is_processed_without_redaction(env):
     client, llm, factory, tmp = env
     calls = len(llm.calls)
     out = _upload(client, [_cv_without_name_label(tmp)])
     pc, vid = out[0]["pool_candidate_id"], out[0]["cv_version_id"]
     d = client.get(f"/api/candidates/{pc}", headers=HR).json()
     v = d["cv_versions"][0]
-    # The uncertain separation is only noted; the CV goes on to the Candidate Intelligence Agent.
-    assert "pii_redaction_uncertain" in v["parse_warnings"] and v["status"] == "completed"
-    assert len(llm.calls) > calls
-    # The HR verification endpoints are gone.
+    assert v["status"] == "completed" and v["parse_warnings"] == []
+    assert d["full_name"] == "Hoàng Ẩn Danh" and d["email"] == "an.danh@example.com"  # identity still recognised
+    # What the Candidate Intelligence Agent sent to the LLM is the original text, no placeholders.
+    sent = " ".join(doc.content for c in llm.calls[calls:] for doc in c["documents"])
+    assert "Hoàng Ẩn Danh" in sent and "an.danh@example.com" in sent and "0961 123 789" in sent
+    assert not any(t in sent for t in ("[NAME]", "[EMAIL]", "[PHONE]"))
+    with factory() as db:
+        ver = db.get(CandidateDocumentVersion, vid)
+        assert any("an.danh@example.com" in s["text"] for s in ver.segments)
+    # The PII verification endpoints are gone.
     assert client.get(f"/api/candidates/{pc}/cv-versions/{vid}/redacted", headers=HR).status_code in (404, 405)
     assert client.post(f"/api/candidates/{pc}/cv-versions/{vid}/pii-review", headers=HR, json={}).status_code in (404, 405)
-    # Contact details found by the rules are still kept out of what is sent to the LLM provider.
-    sent = " ".join(doc.content for c in llm.calls[calls:] for doc in c["documents"])
-    assert "an.danh@example.com" not in sent and "0961 123 789" not in sent
+    # Matching and evaluation run on the stored (unredacted) text once HR selects the candidate.
+    job_id = _open_job(client)
+    sel = _select(client, job_id, pc)
+    assert sel["added"] == 1
+    m = client.get(f"/api/candidates/{pc}", headers=HR).json()["matches"][0]
+    assert m["status"] in ("evaluated", "needs_hr_review", "not_matched") and m["status"] != "error"
 
 
 def test_a_new_cv_never_uses_the_embedding_of_an_older_version():

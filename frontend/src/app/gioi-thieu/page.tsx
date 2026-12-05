@@ -16,7 +16,7 @@ const STEPS: { who: string; title: string; text: string }[] = [
 
 const AGENTS: { name: string; text: string }[] = [
   { name: "Job Creation Agent", text: "Trao đổi với HR, soạn và sửa JD theo phiên bản, không tự thêm yêu cầu về thuộc tính cá nhân, đề xuất rubric." },
-  { name: "Candidate Intelligence Agent", text: "Đọc CV, tách thông tin cá nhân, nhận ra người đã có trong kho, chuẩn hóa hồ sơ theo từng phiên bản CV." },
+  { name: "Candidate Intelligence Agent", text: "Đọc CV gốc, nhận diện họ tên và liên hệ, nhận ra người đã có trong kho, chuẩn hóa hồ sơ theo từng phiên bản CV." },
   { name: "Candidate Matching Agent", text: "Đối sánh ứng viên HR đã chọn với vị trí. Độ tương đồng chỉ để tìm và xếp thứ tự, không phải xác suất trúng tuyển." },
   { name: "Evidence Evaluation Agent", text: "Đánh giá theo rubric đã khóa: 4 trạng thái kèm trích dẫn kiểm chứng; điểm do Python tính." },
 ];

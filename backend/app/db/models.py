@@ -2,7 +2,7 @@
 
 Privacy rule (PROJECT_CONTEXT §7.6): PII lives ONLY in `candidate_identities` (per screening) and
 `pool_identities` (per person in the Candidate Pool), plus original file names. No other table may
-store names, contacts or sensitive attributes. `cv_documents` / document versions hold redacted text.
+store names, contacts or sensitive attributes. `cv_documents` / document versions hold the CV text as written (not redacted since 05/12/2026).
 
 RE:CRUIT 2.0 vocabulary: `pool_candidates` is the Candidate (one person); `candidates` (CAND-xxx) is one
 Screening Evaluation of one CV version against one rubric version.
@@ -202,7 +202,7 @@ class CandidateIdentity(Base):
 class CVDocument(Base):
     __tablename__ = "cv_documents"
     candidate_id: Mapped[str] = mapped_column(ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True)
-    redacted_segments: Mapped[list] = mapped_column(JSONB)
+    segments: Mapped[list] = mapped_column(JSONB)
     structured: Mapped[dict | None] = mapped_column(JSONB)
     injection_suspected: Mapped[bool] = mapped_column(Boolean, default=False)
 
@@ -373,7 +373,7 @@ class PoolCandidate(TimestampMixin, Base):
     __tablename__ = "pool_candidates"
     id: Mapped[int] = mapped_column(primary_key=True)
     status: Mapped[str] = mapped_column(String(20), default="incomplete", server_default="incomplete")
-    # Latest normalized profile (redacted, no PII) + its embedding, for matching.
+    # Latest normalized profile + its embedding, for matching.
     profile: Mapped[dict | None] = mapped_column(JSONB)
     embedding: Mapped[list | None] = mapped_column(JSONB)
     # Restricted on a valid request or by company policy: never matched, evaluated or contacted.
@@ -413,7 +413,7 @@ class CandidateDocumentVersion(TimestampMixin, Base):
     original_filename: Mapped[str | None] = mapped_column(String(300))  # identity data: HR only
     uploaded_by: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(30), default="uploaded")
-    redacted_segments: Mapped[list] = mapped_column(JSONB, default=list)
+    segments: Mapped[list] = mapped_column(JSONB, default=list)
     injection_suspected: Mapped[bool] = mapped_column(Boolean, default=False)
     parse_warnings: Mapped[list] = mapped_column(JSONB, default=list)
     error: Mapped[str | None] = mapped_column(Text)

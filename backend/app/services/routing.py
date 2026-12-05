@@ -1,8 +1,7 @@
 """CV routing agent: one CV in, the agent proposes which open position to screen it against.
 
 "AI proposes, system verifies, human decides" applies here too:
-1. The CV is parsed and its PII redacted by rules (Agent 2) before anything else; only redacted text is
-   embedded or sent to the LLM.
+1. The CV is parsed (Agent 2) before anything else; its text is embedded and sent to the LLM as written.
 2. Candidate positions = jobs that are not archived and have a LOCKED rubric (screening is impossible
    otherwise). Each position is described by its role title and its locked criteria.
 3. Stage 1 (cheap, deterministic given the embeddings): cosine similarity between the CV and every
@@ -146,7 +145,7 @@ def decide(llm: StructuredLLM, segments: list[CVSegment], shortlist: list[dict])
     decision, meta = llm.generate(
         schema=RouteDecision,
         system_instruction=load_prompt(name, version),
-        task="Xác định các vị trí phù hợp cho CV đã ẩn danh dưới đây trong số các vị trí được liệt kê.",
+        task="Xác định các vị trí phù hợp cho CV dưới đây trong số các vị trí được liệt kê.",
         documents=[DocumentBlock("rubric", positions), DocumentBlock("cv", segments_for_llm(segments))],
         prompt_name=name,
         prompt_version=version,
@@ -184,7 +183,7 @@ def decide(llm: StructuredLLM, segments: list[CVSegment], shortlist: list[dict])
 def route_segments(db: Session, segments: list[CVSegment], llm: StructuredLLM | None, embedder=None,
                    top_k: int | None = None, cv_vec: list[float] | None = None,
                    only_job_ids: list[int] | None = None) -> dict:
-    """Matching on an already redacted CV (Candidate Matching Agent; also used by evals/routing_eval.py)."""
+    """Matching on an already parsed CV (Candidate Matching Agent; also used by evals/routing_eval.py)."""
     positions = open_positions(db, only_job_ids)
     if not positions:
         raise AppError("no_open_positions", "Chưa có vị trí nào đang mở để đối sánh.", 409)

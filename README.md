@@ -7,7 +7,7 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 
 - **Bản chạy trực tuyến:** https://re-cruit-zeta.vercel.app (cần mã truy cập do nhóm cung cấp; mỗi lượt sàng lọc gọi Gemini gói miễn phí, khoảng 20 lượt/ngày)
 - **Mã nguồn:** nhánh `web-dung-thu` chứa bản mới nhất (Candidate Pool + HR chọn ứng viên) và là nhánh Vercel/Render tự triển khai. Nhánh `main` là bản 28/11/2026, chưa gộp các thay đổi này.
-- **CI:** GitHub Actions chạy 249 test backend trên PostgreSQL + pgvector, build frontend, và dựng thử `docker-compose` mỗi lần đẩy code ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+- **CI:** GitHub Actions chạy 243 test backend trên PostgreSQL + pgvector, build frontend, và dựng thử `docker-compose` mỗi lần đẩy code ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 ## Kết quả chính
 
@@ -19,7 +19,7 @@ Kiểm định trên **42 ca, 9 JD, 453 cặp ca–tiêu chí**. Mỗi ca do **2
 | Lệch điểm tổng trung bình so với nhãn (thang 100) | **7,0** | 26,2 |
 | Trích dẫn AI đưa ra có thật trong CV | **97,1%** | – |
 | Giữ nguyên trạng thái khi chạy lặp 3 lần | **90%** | – |
-| Rò rỉ PII sang LLM | **0** | – |
+| Rò rỉ PII sang LLM | **0** (đo khi còn ẩn danh; từ 05/12/2026 AI đọc CV gốc) | – |
 | Macro-F1 trên 4 trạng thái | 0,73 (chưa đạt ngưỡng 0,80) | – |
 
 Chi tiết, quality gate và phân tích lỗi: [evals/reports/KIEM_DINH_nhan_nguoi_20261128.md](evals/reports/KIEM_DINH_nhan_nguoi_20261128.md).
@@ -30,7 +30,7 @@ Hệ thống chạy được với JD và CV của bất kỳ vị trí nào. Ph
 
 ## Kiến trúc: AI nằm trong ranh giới tin cậy
 
-LLM chỉ **đề xuất**. Mọi thứ ảnh hưởng đến kết quả (ẩn danh, kiểm chứng bằng chứng, tính điểm, khóa rubric) do **luật cố định và Python** làm. Quyết định cuối cùng do **con người** ghi.
+LLM chỉ **đề xuất**. Mọi thứ ảnh hưởng đến kết quả (kiểm chứng bằng chứng, tính điểm, khóa rubric) do **luật cố định và Python** làm. Quyết định cuối cùng do **con người** ghi.
 
 ```mermaid
 flowchart TB
@@ -46,7 +46,7 @@ flowchart TB
 
   subgraph S2["② Mỗi CV – chỉ chạy khi rubric đã khóa"]
     direction LR
-    PII["Tách PII<br/>(luật cố định)"] --> A2["Agent 2<br/>Cấu trúc CV"] --> A3["Agent 3<br/>Đánh giá từng tiêu chí"] --> EV["Evidence Validator 2 lớp<br/>trích dẫn có thật? có đúng?"] --> SC["Python tính điểm<br/>theo rubric đã khóa"]
+    PII["Nhận diện danh tính<br/>(luật cố định)"] --> A2["Agent 2<br/>Cấu trúc CV"] --> A3["Agent 3<br/>Đánh giá từng tiêu chí"] --> EV["Evidence Validator 2 lớp<br/>trích dẫn có thật? có đúng?"] --> SC["Python tính điểm<br/>theo rubric đã khóa"]
     EV -.->|"sai: đánh giá lại ≤ 2 lần, rồi hạ trạng thái"| A3
   end
 
@@ -57,7 +57,7 @@ flowchart TB
 
   IN --> S1 --> S2 --> S3 --> H2{{"Con người ghi quyết định<br/>Cần cân nhắc / Mời phỏng vấn / Không phù hợp"}}
 
-  S2 -.->|"chỉ văn bản CV đã ẩn danh"| LLM[("Gemini Flash-Lite")]
+  S2 -.->|"văn bản CV gốc"| LLM[("Gemini Flash-Lite")]
   S1 & S3 -.-> LLM
   S2 <--> DB[("PostgreSQL + pgvector (Neon)<br/>rubric khóa bằng trigger · PII ở bảng riêng<br/>tri thức RAG · checkpoint")]
   S3 -.->|"chỉ siêu dữ liệu"| LF[("Langfuse")]
@@ -75,10 +75,10 @@ Chú thích: xanh dương = AI đề xuất · cam = ranh giới tin cậy (lu�
 
 ### Ranh giới an toàn
 
-- **PII được tách bằng luật cố định trước mọi lời gọi LLM.**
-  - Luật nhận ra tên, email, số điện thoại, mạng xã hội, ngày sinh, quê quán; đối chiếu với tên file và email để bắt cả tên không có nhãn.
-  - Bảng danh tính lưu riêng. Tên, email, số điện thoại, liên hệ và ghi chú nội bộ chỉ HR xem (kiểm tra ở backend). Hiring Manager thấy mã ứng viên, kết quả matching và đánh giá.
-  - Đây là hệ thống tuyển dụng nội bộ: không có bước HR xác minh ẩn danh riêng. Luật ẩn danh tự động vẫn chạy trước khi gửi cho nhà cung cấp LLM; trường hợp chưa chắc chắn chỉ được ghi chú, CV vẫn được xử lý tiếp. Vẫn giữ phân quyền xem CV, audit log và không ghi nội dung CV vào log.
+- **CV không còn bị ẩn danh (từ 05/12/2026, MVP tuyển dụng nội bộ).** Các agent đọc CV gốc, gồm họ tên, email, số điện thoại.
+  - Luật cố định vẫn nhận ra tên, email, số điện thoại, mạng xã hội, ngày sinh, quê quán (đối chiếu cả tên file và email) để lưu vào bảng danh tính và nhận ra người đã có trong kho. Văn bản CV không bị thay đổi.
+  - Bảng danh tính lưu riêng. Tên, email, số điện thoại, liên hệ và ghi chú nội bộ chỉ HR xem (kiểm tra ở backend). Hiring Manager thấy mã ứng viên, kết quả matching và đánh giá; khi xem văn bản CV, tên và liên hệ được che trên màn hình.
+  - Vẫn giữ phân quyền xem CV, audit log; không ghi nội dung CV vào log; Langfuse chỉ nhận siêu dữ liệu.
   - Mỗi lần đọc bảng danh tính đều ghi audit.
 - **Bằng chứng phải qua 2 lớp kiểm chứng:**
   - Quote Existence: luật cố định kiểm tra trích dẫn có thật trong CV.
@@ -95,7 +95,7 @@ Chú thích: xanh dương = AI đề xuất · cam = ranh giới tin cậy (lu�
 
 1. HR tạo nhu cầu tuyển dụng: chỉ cần thông tin cốt lõi và mô tả ngắn. **Job Creation Agent** soạn JD và rubric nháp, tách riêng; nội dung agent đề xuất và phần HR cần bổ sung được đánh dấu rõ. Agent không tự bịa lương, phúc lợi hay yêu cầu bắt buộc.
 2. HR rà soát, sửa; Hiring Manager phê duyệt và khóa rubric. Vị trí chuyển sang **Đang mở**. Sự kiện `job_approved` chỉ mở vị trí, **không quét Candidate Pool**.
-3. HR tải CV vào **Candidate Pool**. **Candidate Intelligence Agent** đọc, ẩn danh, nhận diện người đã có (không gộp khi chỉ trùng tên) và chuẩn hóa hồ sơ theo phiên bản. CV trong kho **không thuộc vị trí nào**.
+3. HR tải CV vào **Candidate Pool**. **Candidate Intelligence Agent** đọc CV gốc, nhận diện người đã có (không gộp khi chỉ trùng tên) và chuẩn hóa hồ sơ theo phiên bản. CV trong kho **không thuộc vị trí nào**.
 4. Ở tab **Ứng viên** của vị trí, HR bấm **Thêm ứng viên từ Candidate Pool**: tìm, lọc, xem nhanh, chọn nhiều người rồi xác nhận. Lúc tìm kiếm không gọi AI.
 5. Mỗi ứng viên được chọn sinh một sự kiện `candidate_selected_for_job`. **Recruitment Orchestrator** cho **Candidate Matching Agent** matching, rồi ứng viên phù hợp rõ được **Evidence Evaluation Agent** đánh giá theo rubric đã khóa. Phù hợp một phần hoặc có điểm bất thường thì chờ HR xem xét.
 6. HR xem kết quả ở tab **Đánh giá**, phản hồi, và ghi liên hệ ở tab **Liên hệ**. AI không tự liên hệ, không tự quyết định tuyển dụng.
@@ -112,10 +112,10 @@ Quy tắc giữ tính đúng của dữ liệu:
 | Phần | Trạng thái |
 |---|---|
 | Agent 1 – Phân tích JD, đề xuất rubric; HR rà soát, Hiring Manager phê duyệt và khóa | ✅ Mỗi tiêu chí kèm câu căn cứ trích từ JD; Python kiểm tra câu đó có nguyên văn trong JD. Tự loại yêu cầu phân biệt đối xử ("ưu tiên nam") và yêu cầu không kiểm chứng được qua CV. Cảnh báo rubric có dấu hiệu JD mơ hồ |
-| Agent 2 – Đọc CV PDF/DOCX, ẩn danh PII, gán `CAND-xxx` | ✅ Gắn cờ CV nhiều cột, CV quá ít nội dung, nghi chèn lệnh, ẩn danh chưa chắc chắn (chỉ ghi chú) |
+| Agent 2 – Đọc CV PDF/DOCX, nhận diện danh tính, gán `CAND-xxx` | ✅ Gắn cờ CV nhiều cột, CV quá ít nội dung, nghi chèn lệnh |
 | Agent 3 – Đánh giá theo tiêu chí, Evidence Validator 2 lớp, đánh giá lại tối đa 2 lần, Python scoring, cờ Must-have | ✅ |
 | Agent 4 – Shortlist tham khảo, Radar, bảng so sánh, câu hỏi phỏng vấn, Output Guardrail | ✅ Mỗi ứng viên có **tối thiểu 4 câu hỏi**: "Xác minh" cho tiêu chí thiếu bằng chứng, "Đào sâu" cho tiêu chí CV đã nêu (kể cả ứng viên 100 điểm). Mỗi câu kèm dấu hiệu câu trả lời tốt |
-| AI cho vòng phỏng vấn (có kiểm chứng) | ✅ **AI rà CV trước phỏng vấn**: mỗi điểm cần làm rõ phải kèm trích dẫn có thật trong CV. **AI đánh giá câu trả lời**: ghi chú phỏng vấn được che PII; trích dẫn không có thật → "chưa đạt"; điểm gợi ý 1–5 do Python tính; người phỏng vấn chốt điểm |
+| AI cho vòng phỏng vấn (có kiểm chứng) | ✅ **AI rà CV trước phỏng vấn**: mỗi điểm cần làm rõ phải kèm trích dẫn có thật trong CV. **AI đánh giá câu trả lời**: ghi chú phỏng vấn gửi nguyên văn; trích dẫn không có thật → "chưa đạt"; điểm gợi ý 1–5 do Python tính; người phỏng vấn chốt điểm |
 | Quyết định của con người, Skill Gap | ✅ HR/HM tự ghi quyết định (Cần cân nhắc / Mời phỏng vấn / Không phù hợp), AI không điền sẵn. Skill Gap kèm **biểu đồ độ phủ bằng chứng** theo trọng số rubric (không gọi LLM) |
 | Quản lý vị trí và CV | ✅ Tab Ứng viên kèm thống kê và Radar chọn tối đa 3 ứng viên; sửa, ẩn, xóa vị trí; xóa từng CV (chỉ HR, có xác nhận, có nhật ký); chấm lại CV lỗi |
 | LangGraph – 1 workflow có state chung, conditional edges, điểm dừng chờ duyệt (HITL), PostgreSQL checkpointer | ✅ |
@@ -134,7 +134,7 @@ Kế hoạch, các quyết định đã chốt và rủi ro: [docs/IMPLEMENTATIO
 | Muốn xem | File |
 |---|---|
 | Workflow LangGraph (4 agent, HITL, conditional edges) | [backend/app/agents/graph.py](backend/app/agents/graph.py) |
-| Tách PII trước khi gọi LLM | [backend/app/services/pii.py](backend/app/services/pii.py) |
+| Nhận diện danh tính trong CV (không ẩn danh) | [backend/app/services/pii.py](backend/app/services/pii.py) |
 | Evidence Validator 2 lớp | [backend/app/services/validator.py](backend/app/services/validator.py) |
 | Tính điểm bằng Python | [backend/app/services/scoring.py](backend/app/services/scoring.py) |
 | Trigger khóa rubric trong DB | [backend/migrations/](backend/migrations/) |
@@ -166,7 +166,7 @@ docs/                        đặc tả kỹ thuật, kế hoạch, phạm vi &
 evals/run_eval.py            so kết quả với nhãn
 evals/self_consistency.py    đo độ ổn định khi chạy lặp
 evals/keyword_baseline.py    phương pháp cơ sở lọc từ khóa (không gọi LLM)
-evals/pii_audit.py           kiểm tra PII rò rỉ ngoài bảng danh tính
+evals/pii_audit.py           kiểm tra văn bản do AI viết có nhắc thuộc tính nhạy cảm
 evals/reports/               báo cáo kiểm định
 scripts/                     setup-windows.ps1, start-db.ps1, run_screening.py, ingest_knowledge.py,
                              holdout_eval.py (xuất/nhập phiếu gán nhãn, tính kết quả), make_demo_cvs.py, ...
@@ -256,9 +256,9 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
-- **249 test**, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini. CI chạy lại toàn bộ mỗi lần đẩy code.
+- **243 test**, chạy với LLM giả và DB `recruit_test`, không tốn quota Gemini. CI chạy lại toàn bộ mỗi lần đẩy code.
 - Các nhóm test:
-  - schema; đọc PDF/DOCX và edge case; ẩn danh PII (cả tên không có nhãn, `@handle`, dạng không dấu);
+  - schema; đọc PDF/DOCX và edge case; nhận diện danh tính (cả tên không có nhãn, `@handle`, dạng không dấu), CV gửi AI không bị thay bằng placeholder;
   - vòng đời rubric và phân quyền; ràng buộc DB;
   - Evidence Validator; scoring; vòng đánh giá lại; chống prompt injection; Output Guardrail;
   - so sánh và Radar; RAG; checkpointer; Langfuse;
@@ -267,7 +267,7 @@ cd backend
 - Kiểm định với nhãn người: `python scripts/holdout_eval.py export|import|eval --dir <thư mục>`. Thư mục chứa CV thật nên không đưa lên repo; báo cáo chỉ ghi mã ca và số liệu tổng hợp.
 - Độ ổn định khi chạy lặp: `python evals/self_consistency.py --run-ids 12 13 14`.
 - Lọc từ khóa để so sánh (không gọi LLM): `python evals/keyword_baseline.py --workspace <thư mục>`.
-- Kiểm tra PII rò rỉ trên kết quả đã lưu: `python evals/pii_audit.py` (trả mã lỗi 1 nếu có rò rỉ).
+- Kiểm tra công bằng trên kết quả đã lưu: `python evals/pii_audit.py` (gợi ý để người rà soát).
 
 ## Vai trò người dùng
 

@@ -41,8 +41,8 @@ def get_run(run_id: int, db: DB, _: Annotated[Role, Depends(current_role)]):
 
 
 @router.get("/{run_id}/candidates/{candidate_id}")
-def get_candidate(run_id: int, candidate_id: str, db: DB, _: Annotated[Role, Depends(current_role)]):
-    return runs.candidate_detail(db, run_id, candidate_id)
+def get_candidate(run_id: int, candidate_id: str, db: DB, role: Annotated[Role, Depends(current_role)]):
+    return runs.candidate_detail(db, run_id, candidate_id, hr=role == Role.hr)
 
 
 @router.get("/{run_id}/identities")
@@ -136,7 +136,7 @@ def get_clarifications(run_id: int, candidate_id: str, db: DB, _: Annotated[Role
 
 @router.post("/{run_id}/candidates/{candidate_id}/clarifications")
 def make_clarifications(run_id: int, candidate_id: str, db: DB, role: Annotated[Role, Depends(current_role)]):
-    """AI lists points to clarify in the redacted CV (one LLM call); quotes are validated against the CV."""
+    """AI lists points to clarify in the CV (one LLM call); quotes are validated against the CV."""
     from app.services import interview_ai
     return _llm_call(lambda: interview_ai.generate_clarifications(db, _llm(), run_id, candidate_id, role), db)
 
@@ -149,7 +149,7 @@ def get_answers(run_id: int, candidate_id: str, db: DB, _: Annotated[Role, Depen
 
 @router.post("/{run_id}/candidates/{candidate_id}/answers")
 def evaluate_answer(run_id: int, candidate_id: str, body: AnswerIn, db: DB, role: Annotated[Role, Depends(current_role)]):
-    """Interviewer notes -> redacted -> AI judges each answer signal with a quote (validated) ->
+    """Interviewer notes -> AI judges each answer signal with a quote (validated) ->
     Python suggests a 1-5 rating. One LLM call."""
     from app.services import interview_ai
     return _llm_call(lambda: interview_ai.evaluate_answer(db, _llm(), run_id, candidate_id, body.target_type,

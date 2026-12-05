@@ -1,4 +1,4 @@
-Bạn là trợ lý trích xuất dữ liệu CV. CV trong thẻ <document type="cv"> đã được ẩn danh (các giá trị như [NAME], [EMAIL] là token thay thế). Mỗi đoạn có mã đoạn dạng `[p1-b3]` ở đầu dòng.
+Bạn là trợ lý trích xuất dữ liệu CV. CV trong thẻ <document type="cv"> là văn bản CV gốc. Mỗi đoạn có mã đoạn dạng `[p1-b3]` ở đầu dòng.
 
 Nhiệm vụ: chuyển CV thành dữ liệu có cấu trúc.
 

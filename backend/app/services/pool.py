@@ -4,8 +4,7 @@
 RE:CRUIT is an internal recruiting tool: HR uploads CVs received in a valid recruiting process and the system
 processes them under company data policy; there is no per-CV permission workflow. Rules kept here: a name
 alone never merges two people (BR09); a new CV is a new version (BR10); the profile keeps its source version
-and time (BR11); a restricted or archived candidate is never matched, evaluated or contacted. Only redacted
-text ever reaches the LLM.
+and time (BR11); a restricted or archived candidate is never matched, evaluated or contacted.
 """
 
 import hashlib
@@ -268,7 +267,7 @@ def candidate_of_version(db: Session, version_id: int) -> int:
 
 @orchestrator.handler("cv_uploaded")
 def on_cv_uploaded(db: Session, ev, c: orchestrator.Ctx) -> dict:
-    """Candidate Intelligence, step 1 (no AI): read the file, redact PII, decide who the CV belongs to."""
+    """Candidate Intelligence, step 1 (no AI): read the file, pick out the identity, decide who the CV belongs to."""
     ver = db.get(CandidateDocumentVersion, int(ev.entity_id))
     pc_id = candidate_of_version(db, ver.id)
     ver.status, ver.error = "extracting", None
@@ -286,14 +285,14 @@ def on_cv_uploaded(db: Session, ev, c: orchestrator.Ctx) -> dict:
 def _read_cv(db: Session, ev, ver: CandidateDocumentVersion, pc_id: int, c) -> dict:
     with orchestrator.agent_run(db, "candidate_intelligence", ev.id, f"cv_version:{ver.id}") as run:
         outcome = process_cv(None, ver.original_filename or ver.file_path, cv_file(db, ver).read_bytes())
-        if outcome.parse.status != ParseStatus.parsed or outcome.redaction is None:
+        if outcome.parse.status != ParseStatus.parsed:
             ver.status, ver.error = "failed", outcome.parse.error_message or "Không đọc được nội dung CV."
             run.output_summary = f"Không đọc được CV: {ver.error}"
             return {"status": "failed"}
-        ver.redacted_segments = [s.model_dump() for s in outcome.redaction.segments]
+        ver.segments = [s.model_dump() for s in outcome.segments]
         ver.injection_suspected = bool(outcome.injection)
         ver.parse_warnings = [w.value for w in outcome.warnings]
-        ident = outcome.redaction.identity or {}
+        ident = outcome.identity or {}
         db.add(PoolIdentity(pool_candidate_id=pc_id, full_name=(ident.get("full_name") or None),
                             email=ident.get("email") or None, phone=(str(ident.get("phone"))[:50] if ident.get("phone") else None)))
         db.flush()
@@ -342,7 +341,7 @@ def _after_identity(db: Session, pc_id: int, c) -> dict:
 
 
 def analyze(db: Session, pc_id: int, c, event_id: int | None = None) -> dict:
-    """Candidate Intelligence, step 2: normalize the latest CV with the LLM (redacted text),
+    """Candidate Intelligence, step 2: normalize the latest CV with the LLM (CV text as written),
     store a profile version with its source, embed it, then hand over to matching."""
     ver = latest_version(db, pc_id)
     if ver is None:
@@ -363,7 +362,7 @@ def analyze(db: Session, pc_id: int, c, event_id: int | None = None) -> dict:
         with orchestrator.agent_run(db, "candidate_intelligence", event_id, f"cv_version:{ver.id}") as run:
             ver.status = "processing"
             db.commit()
-            segments = [CVSegment(**s) for s in ver.redacted_segments]
+            segments = [CVSegment(**s) for s in ver.segments]
             structured = None
             if c.llm is not None and get_settings().structure_cv_enabled:
                 structured, _ = structure_cv(c.llm, segments)

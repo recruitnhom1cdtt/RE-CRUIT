@@ -1,7 +1,7 @@
 """Evidence Validator (Tracker F16; PROJECT_CONTEXT §7.3). Tool `validate_evidence`.
 
 Two separate checks:
-  L1 Quote Existence  – deterministic: does the quote exist in the (redacted) CV after
+  L1 Quote Existence  – deterministic: does the quote exist in the CV after
                         normalisation? Fuzzy matching only LOCATES a near-verbatim span; the
                         stored evidence is then replaced by that exact CV span.
   L2 Support Correctness – does the quote actually support the criterion? Deterministic

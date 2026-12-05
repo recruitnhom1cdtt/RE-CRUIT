@@ -1,5 +1,5 @@
 """RE:CRUIT 2.0 has no per-position CV upload: screening runs are started by the Evidence Evaluation Agent on
-pool CV versions. The screening pipeline itself (parse, redact, judge, verify, score) is unchanged, so these
+pool CV versions. The screening pipeline itself (parse, judge, verify, score) is unchanged, so these
 tests start a run through the service, the way the agent does, and keep the old response shape."""
 
 from app.api import runs as runs_api

@@ -1,9 +1,9 @@
-"""PII / fairness audit over stored screening results (Tracker F38, F42). No LLM calls.
+"""Fairness audit over stored screening results (Tracker F38, F42). No LLM calls.
 
 Usage:
   python evals/pii_audit.py                 # all runs
   python evals/pii_audit.py --run-ids 5 6
-Exit code 1 if any PII leak is found (usable as a release gate in F42).
+Findings are for human review; the exit code is always 0 (CV text is no longer redacted, no leak check).
 """
 
 import argparse
@@ -32,7 +32,6 @@ def main() -> None:
     out.write_text(md, encoding="utf-8")
     print(md)
     print(f"Saved: {out}")
-    sys.exit(1 if report.leaks else 0)
 
 
 if __name__ == "__main__":

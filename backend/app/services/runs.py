@@ -33,7 +33,7 @@ from app.db.models import (
 )
 from app.schemas.cv import CVSegment
 from app.db.session import SessionLocal
-from app.schemas.common import STATUS_CONTRIBUTION, RubricStatus, RunStatus
+from app.schemas.common import STATUS_CONTRIBUTION, ParseStatus, RubricStatus, RunStatus
 from app.services import rubrics
 from app.services.llm import LLMError, StructuredLLM, get_llm
 
@@ -124,16 +124,16 @@ def _persist_candidate(db: Session, run_id: int, cv: dict, data: bytes, outcome)
         parse_warnings=[w.value for w in outcome.warnings], parse_error=parse.error_message or outcome.error,
     ))
     db.flush()
-    identity = outcome.redaction.identity if outcome.redaction else {}
+    identity = outcome.identity or {}
     db.add(CandidateIdentity(
         candidate_id=cid, original_filename=cv.get("original_filename"),
         social_links=identity.get("social_links", []), photo_present=bool(identity.get("photo_present")),
         **{k: (str(identity[k])[:200] if identity.get(k) else None) for k in IDENTITY_FIELDS},
     ))
-    if outcome.redaction:
+    if outcome.parse.status == ParseStatus.parsed:
         db.add(CVDocument(
             candidate_id=cid,
-            redacted_segments=[s.model_dump() for s in outcome.redaction.segments],
+            segments=[s.model_dump() for s in outcome.segments],
             structured=outcome.structured.model_dump() if outcome.structured else cv.get("structured"),
             injection_suspected=outcome.injection,
         ))
@@ -182,9 +182,9 @@ def _deps(llm: StructuredLLM | None, session_factory=SessionLocal, rubric_data=N
         # Pool CVs are already normalized by the Candidate Intelligence Agent: no second structuring call.
         structuring_llm = llm if get_settings().structure_cv_enabled and not cv.get("skip_structure") else None
         outcome = process_cv(structuring_llm, cv.get("original_filename") or cv["file_path"], data)
-        if cv.get("redacted_segments") is not None and outcome.redaction is not None:
+        if cv.get("segments") is not None and outcome.parse.status == ParseStatus.parsed:
             # Pool CV: exactly the text of its CV version as the Candidate Intelligence Agent stored it.
-            outcome.redaction.segments = [CVSegment(**s) for s in cv["redacted_segments"]]
+            outcome.segments = [CVSegment(**s) for s in cv["segments"]]
         with session_factory() as db:
             cid = _persist_candidate(db, branch["run_id"], cv, data, outcome)
         return {"candidate_id": cid, "parse_status": outcome.parse.status.value,
@@ -195,7 +195,7 @@ def _deps(llm: StructuredLLM | None, session_factory=SessionLocal, rubric_data=N
         cid = parsed["candidate_id"]
         with session_factory() as db:
             doc = db.get(CVDocument, cid)
-            segments = [CVSegment(**s) for s in doc.redacted_segments]
+            segments = [CVSegment(**s) for s in doc.segments]
         try:
             outcome = screen_candidate(llm, cid, branch["rubric_id"], criteria, groups, segments)
         except Exception as exc:  # recorded and shown to HR; never hidden, never scored
@@ -293,7 +293,13 @@ def serialize_run(db: Session, run: ScreeningRun) -> dict:
             "started_at": run.started_at, "finished_at": run.finished_at, "candidates": items}
 
 
-def candidate_detail(db: Session, run_id: int, candidate_id: str) -> dict:
+def candidate_detail(db: Session, run_id: int, candidate_id: str, hr: bool = True) -> dict:
+    """`hr=False` (Hiring Manager): the CV text and quotes are shown with contact details hidden (display only;
+    the CV itself is not redacted)."""
+    from app.services.pii import mask_contacts
+
+    ident = None if hr else db.get(CandidateIdentity, candidate_id)
+    show = (lambda t: t) if hr else (lambda t: mask_contacts(t, ident.full_name if ident else None))
     c = db.get(Candidate, candidate_id)
     if c is None or c.run_id != run_id:
         raise AppError("candidate_not_found", "Không tìm thấy ứng viên.", 404)
@@ -314,13 +320,13 @@ def candidate_detail(db: Session, run_id: int, candidate_id: str) -> dict:
             "weight_normalized": cr.weight_normalized if cr else None, "status": r.status.value,
             "contribution": round(contribution, 2), "attempts": r.attempts, "downgraded": r.downgraded,
             "downgrade_reason": r.downgrade_reason, "rationale": r.rationale,
-            "evidence": [{k: getattr(e, k) for k in ("quote", "segment_id", "page", "paragraph", "quote_exists",
+            "evidence": [{k: getattr(e, k) for k in ("segment_id", "page", "paragraph", "quote_exists",
                                                      "support_correct", "support_reason", "retry_count")}
-                         | {"match_type": e.match_type.value} for e in r.evidence],
+                         | {"quote": show(e.quote), "match_type": e.match_type.value} for e in r.evidence],
         })
     sc = db.get(CandidateScoreRecord, (run_id, candidate_id))
     return {"context": evaluation_context(db, candidate_id, rubric), "candidate_id": c.id, "parse_status": c.parse_status.value, "parse_warnings": c.parse_warnings,
-            "page_count": c.page_count, "segments": d.redacted_segments if d else [],
+            "page_count": c.page_count, "segments": [{**s, "text": show(s.get("text", ""))} for s in (d.segments if d else [])],
             "structured": d.structured if d else None, "injection_suspected": d.injection_suspected if d else False,
             "competency_groups": rubric.competency_groups, "assessments": assessments,
             "score": {"total_score": sc.total_score, "group_scores": sc.group_scores,
@@ -354,7 +360,7 @@ def evaluation_context(db: Session, evaluation_id: str, rubric: Rubric) -> dict 
 
 def identities(db: Session, run_id: int, role: Role) -> list[dict]:
     """Display mapping CAND-xxx -> candidate (team decision 19/11/2026: HR and Hiring Manager both see the
-    name so they know whose CV it is). The LLM still only ever receives redacted text (§7.6 unchanged).
+    name so they know whose CV it is).
     Contact details (email, phone) stay HR-only. Every access is audited."""
     rows = db.execute(
         select(CandidateIdentity).join(Candidate, Candidate.id == CandidateIdentity.candidate_id)

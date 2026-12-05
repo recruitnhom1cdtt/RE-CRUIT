@@ -25,7 +25,6 @@ class ParseStatus(str, Enum):
 class ParseWarning(str, Enum):
     multi_column_suspected = "multi_column_suspected"
     needs_review = "needs_review"
-    pii_redaction_uncertain = "pii_redaction_uncertain"
     injection_suspected = "injection_suspected"
     low_content = "low_content"  # very little readable text: HR should check the CV before trusting results
 

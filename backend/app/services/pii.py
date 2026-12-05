@@ -1,40 +1,35 @@
-"""Deterministic PII separation (Tracker F13; PROJECT_CONTEXT §7.6; decision CXN-6).
+"""Candidate identity read from the CV text by rules (no AI), and the prompt-injection heuristic.
 
-Runs BEFORE any LLM call, so Gemini never sees raw CV identity data. Works per segment and
-replaces values in place with tokens, keeping segment ids / pages intact for evidence tracing.
+Since 05/12/2026 (internal-recruitment MVP) the CV text is NOT redacted: the Candidate Intelligence, Matching
+and Evidence Evaluation agents read the original text, names and contacts included. These rules only pick out
+the candidate's identity (name, email, phone, ...) so it can be stored in the HR-only identity table and used
+to recognise the same person across CVs. The text itself is never changed.
 
 Strategy:
-1. Labelled fields ("Họ tên:", "Email:", "Date of birth:", ... ) — each line is split on "|"
-   and every labelled part has its value replaced with a token.
-2. Pattern sweep over all text: emails, phone numbers, national-ID-like digit runs,
-   social-network URLs, "22 tuổi"/"22 years old".
-3. The captured full name is then replaced everywhere it appears.
-If no name could be found from a label, a conservative header heuristic is tried and the CV
-gets the `pii_redaction_uncertain` + `needs_review` warnings.
+1. Labelled fields ("Họ tên:", "Email:", "Date of birth:", ...): each line is split on "|".
+2. Pattern sweep over all text: emails, phone numbers, national-ID-like digit runs, social-network URLs and
+   handles.
+3. No labelled name: a line that matches the file name / email / handle, then the first header lines, then
+   the line next to the email / phone block.
 """
 
 import re
-from dataclasses import dataclass, field
 
-from app.schemas.common import ParseWarning
 from app.schemas.cv import CVSegment
 
-# label regex -> (identity field, token)
-_LABELS: list[tuple[re.Pattern, str, str]] = [
-    (re.compile(r"^(họ\s*(và)?\s*tên|tên|full\s*name|name)$", re.I), "full_name", "[NAME]"),
-    (re.compile(r"^(e-?mail|thư điện tử)$", re.I), "email", "[EMAIL]"),
-    (re.compile(r"^(điện thoại|số điện thoại|sđt|đt|di động|phone|mobile|tel|telephone)$", re.I), "phone", "[PHONE]"),
-    (re.compile(r"^(ngày sinh|năm sinh|sinh ngày|date of birth|dob|birthday|birth date)$", re.I), "date_of_birth", "[DOB]"),
-    (re.compile(r"^(tuổi|age)$", re.I), "date_of_birth", "[AGE]"),
-    (re.compile(r"^(giới tính|gender|sex)$", re.I), "gender", "[GENDER]"),
-    (re.compile(r"^(quê quán|nguyên quán|quê|hometown|place of birth|nơi sinh)$", re.I), "hometown", "[HOMETOWN]"),
-    (re.compile(r"^(địa chỉ|chỗ ở|nơi ở|address)$", re.I), "address", "[ADDRESS]"),
-    (re.compile(r"^(tình trạng hôn nhân|hôn nhân|marital status|marital)$", re.I), "marital_status", "[MARITAL_STATUS]"),
-    (re.compile(r"^(cccd|cmnd|căn cước|số cccd|số cmnd|id number|id no\.?|national id|passport)$", re.I), "national_id", "[NATIONAL_ID]"),
-    (re.compile(r"^(ảnh|ảnh chân dung|photo|picture)$", re.I), "photo", "[PHOTO]"),
-    (re.compile(r"^(facebook|fb|zalo|instagram|tiktok|linkedin|twitter|x)$", re.I), "social", "[SOCIAL]"),
-    (re.compile(r"^(tôn giáo|religion|dân tộc|ethnicity)$", re.I), "other_sensitive", "[SENSITIVE]"),
-    (re.compile(r"^(chiều cao|cân nặng|ngoại hình|height|weight|appearance)$", re.I), "other_sensitive", "[SENSITIVE]"),
+# label regex -> identity field
+_LABELS: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"^(họ\s*(và)?\s*tên|tên|full\s*name|name)$", re.I), "full_name"),
+    (re.compile(r"^(e-?mail|thư điện tử)$", re.I), "email"),
+    (re.compile(r"^(điện thoại|số điện thoại|sđt|đt|di động|phone|mobile|tel|telephone)$", re.I), "phone"),
+    (re.compile(r"^(ngày sinh|năm sinh|sinh ngày|date of birth|dob|birthday|birth date)$", re.I), "date_of_birth"),
+    (re.compile(r"^(giới tính|gender|sex)$", re.I), "gender"),
+    (re.compile(r"^(quê quán|nguyên quán|quê|hometown|place of birth|nơi sinh)$", re.I), "hometown"),
+    (re.compile(r"^(địa chỉ|chỗ ở|nơi ở|address)$", re.I), "address"),
+    (re.compile(r"^(tình trạng hôn nhân|hôn nhân|marital status|marital)$", re.I), "marital_status"),
+    (re.compile(r"^(cccd|cmnd|căn cước|số cccd|số cmnd|id number|id no\.?|national id|passport)$", re.I), "national_id"),
+    (re.compile(r"^(ảnh|ảnh chân dung|photo|picture)$", re.I), "photo"),
+    (re.compile(r"^(facebook|fb|zalo|instagram|tiktok|linkedin|twitter|x)$", re.I), "social"),
 ]
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
@@ -43,8 +38,11 @@ _NATIONAL_ID = re.compile(r"(?<!\d)\d{12}(?!\d)|(?<!\d)\d{9}(?!\d)")
 _SOCIAL_URL = re.compile(
     r"(https?://)?(www\.)?(facebook|fb|instagram|tiktok|zalo|twitter|x|linkedin)\.(com|me|vn)/\S+", re.I
 )
-_AGE = re.compile(r"\(?\b\d{2}\s*(tuổi|years?\s*old)\)?", re.I)
 _LABEL_SPLIT = re.compile(r"^\s*([^:：]{1,40}?)\s*[:：]\s*(.+?)\s*$")
+# "@Ho Bao Ngoc Anh" / "@hobaongocanh" at the end of a contact line: a social handle printed without its URL.
+# The "@" of an email is preceded by a letter, so it never matches here.
+_HANDLE = re.compile(r"(?<![\w.])@[A-Za-zÀ-ỹ][\wÀ-ỹ.\- ]{1,40}?(?=[ \t]*$)", re.M)
+_LEADING_JUNK = re.compile(r"^[^A-Za-zÀ-ỹ]+")
 # A name word is Title-case ("Minh") or ALL-CAPS ("MINH"); CV headers often print the name in capitals.
 _NAME_TOKEN = re.compile(r"^([A-ZÀ-Ỹ][a-zà-ỹ]+|[A-ZÀ-Ỹ]{2,})$")
 # Words that mark a line as a section heading / title rather than a person's name. Needed because
@@ -57,15 +55,8 @@ _HEADER_STOPWORDS = {
     "objective", "career", "projects", "languages", "awards", "certificates", "activities", "availability",
     "professional", "technical", "additional", "information", "about", "me", "work",
 }
-_CONTACT_TOKENS = ("[EMAIL]", "[PHONE]")
-
-
-@dataclass
-class RedactionResult:
-    segments: list[CVSegment]
-    identity: dict = field(default_factory=dict)
-    warnings: list[ParseWarning] = field(default_factory=list)
-    replaced: int = 0
+_QUOTED = re.compile(r"[\"“”'‘’(\[][^\"“”'‘’)\]]*[\"“”'‘’)\]]")
+_PLAIN_WORD = re.compile(r"^[A-Za-zÀ-ỹ]+$")
 
 
 def _looks_like_name(text: str) -> bool:
@@ -77,63 +68,40 @@ def _looks_like_name(text: str) -> bool:
     return all(_NAME_TOKEN.match(w) for w in words)
 
 
-def _redact_labelled(text: str, identity: dict) -> tuple[str, int]:
-    out_lines, count = [], 0
+def _digits(s: str) -> str:
+    return re.sub(r"\D", "", s or "")
+
+
+def _scan_labelled(text: str, identity: dict) -> None:
     for line in text.split("\n"):
-        parts = line.split("|")
-        new_parts = []
-        for part in parts:
+        for part in line.split("|"):
             m = _LABEL_SPLIT.match(part)
-            if m:
-                label, value = m.group(1).strip(), m.group(2).strip()
-                for pattern, key, token in _LABELS:
-                    if pattern.match(label):
-                        if key == "photo":
-                            identity["photo_present"] = True
-                        elif key == "social":
-                            identity.setdefault("social_links", []).append(value)
-                        elif key != "other_sensitive":
-                            identity.setdefault(key, value)
-                        lead = part[: len(part) - len(part.lstrip())]
-                        part = f"{lead}{label}: {token} "
-                        count += 1
-                        break
-            new_parts.append(part)
-        out_lines.append("|".join(new_parts).rstrip())
-    return "\n".join(out_lines), count
+            if not m:
+                continue
+            label, value = m.group(1).strip(), m.group(2).strip()
+            for pattern, key in _LABELS:
+                if pattern.match(label):
+                    if key == "photo":
+                        identity["photo_present"] = True
+                    elif key == "social":
+                        identity.setdefault("social_links", []).append(value)
+                    else:
+                        identity.setdefault(key, value)
+                    break
 
 
-def _sweep_patterns(text: str, identity: dict) -> tuple[str, int]:
-    count = 0
-
-    def sub(pattern: re.Pattern, token: str, key: str | None, text: str) -> str:
-        nonlocal count
-
-        def _repl(m: re.Match) -> str:
-            nonlocal count
-            if key == "social_links":
-                identity.setdefault("social_links", []).append(m.group(0))
-            elif key:
-                identity.setdefault(key, m.group(0))
-            count += 1
-            return token
-
-        return pattern.sub(_repl, text)
-
-    text = sub(_EMAIL, "[EMAIL]", "email", text)
-    text = sub(_SOCIAL_URL, "[SOCIAL]", "social_links", text)
-    text = sub(_PHONE, "[PHONE]", "phone", text)
-    text = sub(_NATIONAL_ID, "[NATIONAL_ID]", "national_id", text)
-    text = sub(_AGE, "[AGE]", None, text)
-    return text, count
-
-
-# "@Ho Bao Ngoc Anh" / "@hobaongocanh" at the end of a contact line: a social handle printed without its URL.
-# Emails are already tokenised when this runs, so any remaining "@" starts a handle.
-_HANDLE = re.compile(r"(?<![\w.])@[A-Za-zÀ-ỹ][\wÀ-ỹ.\- ]{1,40}?(?=[ \t]*$)", re.M)
-_LEADING_JUNK = re.compile(r"^[^A-Za-zÀ-ỹ]+")
-# Tail of a profile URL that the PDF wrapped onto its own line ("facebook.com" + "/nguyenvana123/").
-_URL_TAIL = re.compile(r"^[ \t]*/[\w.\-]{3,}/?\??[ \t]*$", re.M)
+def _scan_patterns(text: str, identity: dict) -> None:
+    if m := _EMAIL.search(text):
+        identity.setdefault("email", m.group(0))
+    for m in _SOCIAL_URL.finditer(text):
+        identity.setdefault("social_links", []).append(m.group(0))
+    if m := _PHONE.search(text):
+        identity.setdefault("phone", m.group(0))
+    phone = _digits(identity.get("phone", ""))
+    for m in _NATIONAL_ID.finditer(text):
+        if m.group(0) not in phone:  # a phone written without its leading 0 is not an ID number
+            identity.setdefault("national_id", m.group(0))
+            break
 
 
 def _strip_accents(text: str) -> str:
@@ -148,43 +116,13 @@ def _fold(text: str) -> str:
     return re.sub(r"[^a-z]", "", _strip_accents(text).lower())
 
 
-def _accent_class(ch: str) -> str:
-    """'a' -> '[aàáạảãâầấậẩẫăằắặẳẵ...]': one letter matching every accented spelling of it."""
-    base = _strip_accents(ch).lower()
-    if len(base) != 1 or not base.isalpha():
-        return re.escape(ch)
-    return "[" + "".join(sorted(_ACCENT_VARIANTS.get(base, {base}))) + "]"
-
-
-_ACCENT_VARIANTS: dict[str, set[str]] = {}
-for _cp in [*range(0x41, 0x5B), *range(0x61, 0x7B), *range(0xC0, 0x250), *range(0x1E00, 0x1F00)]:
-    _c = chr(_cp)
-    _b = _strip_accents(_c).lower()
-    if len(_b) == 1 and _b.isascii() and _b.isalpha():
-        _ACCENT_VARIANTS.setdefault(_b, set()).update({_c.lower(), _c.upper()})
-
-
-def _name_candidates(segments: list[CVSegment], handles: list[str]) -> list[str]:
-    seen, out = set(), []
-    lines = [_LEADING_JUNK.sub("", ln).strip() for seg in segments for ln in seg.text.split("\n")]
-    for cand in lines + [h.lstrip("@").strip() for h in handles]:
-        if cand and cand not in seen and _looks_like_name(cand):
-            seen.add(cand)
-            out.append(cand)
-    return out
-
-
-_QUOTED = re.compile(r"[\"“”'‘’(\[][^\"“”'‘’)\]]*[\"“”'‘’)\]]")
-_PLAIN_WORD = re.compile(r"^[A-Za-zÀ-ỹ]+$")
-
-
-def _name_from_hints(segments: list[CVSegment], handles: list[str], hints: list[str]) -> tuple[str, str] | None:
+def _name_from_hints(segments: list[CVSegment], handles: list[str], hints: list[str]) -> str | None:
     """A line whose letters also appear in the file name, the email address or a social handle
     ('Nguyen Van An' <-> nguyenvanan303@…, CV_NguyenVanAn.pdf). Because the match itself is strong
     evidence, the shape test is looser than the header heuristic: any letter case ('Đỗ minh khoa') and
-    a nickname in quotes ('Linh Tran “Lily” Vo') are accepted. Returns (name, line as printed)."""
+    a nickname in quotes ('Linh Tran “Lily” Vo') are accepted."""
     folded = [_fold(h) for h in hints if h]
-    best: tuple[str, str] | None = None
+    best: str | None = None
     raw_lines = [_LEADING_JUNK.sub("", ln).strip() for seg in segments for ln in seg.text.split("\n")]
     for raw in raw_lines + [h.lstrip("@").strip() for h in handles]:
         clean = " ".join(_QUOTED.sub(" ", raw).split())
@@ -194,8 +132,8 @@ def _name_from_hints(segments: list[CVSegment], handles: list[str], hints: list[
         if any(w.lower() in _HEADER_STOPWORDS for w in words):
             continue
         f = _fold(clean)
-        if len(f) >= 6 and any(f in h for h in folded) and (best is None or len(f) > len(_fold(best[0]))):
-            best = (clean, raw)
+        if len(f) >= 6 and any(f in h for h in folded) and (best is None or len(f) > len(_fold(best))):
+            best = clean
     return best
 
 
@@ -203,81 +141,46 @@ def _name_near_contact(segments: list[CVSegment]) -> str | None:
     for seg in segments:
         lines = seg.text.split("\n")
         for i, line in enumerate(lines):
-            if any(t in line for t in _CONTACT_TOKENS):
+            if _EMAIL.search(line) or _PHONE.search(line):
                 for j in range(max(0, i - 3), min(len(lines), i + 2)):
                     if _looks_like_name(lines[j].strip()):
                         return lines[j].strip()
     return None
 
 
-def redact_segments(segments: list[CVSegment], hints: list[str] | None = None) -> RedactionResult:
-    """`hints`: other places the candidate's name may be spelled (the uploaded file name). Used only to
-    recognise the name in the CV text; the hints themselves are never sent to the LLM."""
+def extract_identity(segments: list[CVSegment], hints: list[str] | None = None) -> dict:
+    """The candidate's identity as written in the CV (for the HR-only identity table and duplicate checks).
+    `hints`: other places the name may be spelled (the uploaded file name). The CV text is not modified."""
     identity: dict = {}
-    warnings: list[ParseWarning] = []
-    total = 0
-    out: list[CVSegment] = []
     handles: list[str] = []
     for seg in segments:
-        text, n1 = _redact_labelled(seg.text, identity)
-        text, n2 = _sweep_patterns(text, identity)
-
-        def _handle(m: re.Match) -> str:
-            handles.append(m.group(0).strip())
-            return "[SOCIAL]"
-
-        text, n3 = _HANDLE.subn(_handle, text)
-        text, n4 = _URL_TAIL.subn("[SOCIAL]", text)
-        total += n1 + n2 + n3 + n4
-        out.append(seg.model_copy(update={"text": text}))
+        _scan_labelled(seg.text, identity)
+        _scan_patterns(seg.text, identity)
+        handles += [m.group(0).strip() for m in _HANDLE.finditer(seg.text)]
     if handles:
         identity.setdefault("social_links", []).extend(handles)
-
-    name = identity.get("full_name")
-    candidates = _name_candidates(out, handles)
-    printed: set[str] = set()
-    if not name:
-        # 1) A name line that matches the file name / email / handle is the strongest signal.
+    if not identity.get("full_name"):
         email = identity.get("email", "")
-        hit = _name_from_hints(out, handles, [*(hints or []), email.split("@")[0], *handles])
-        if hit:
-            name = hit[0]
-            printed.add(hit[1])
-        # 2) Header heuristic: first lines of the first segments.
-        if not name:
-            for seg in out[:3]:
-                for line in seg.text.split("\n")[:3]:
-                    if _looks_like_name(line.strip()):
-                        name = line.strip()
-                        break
-                if name:
-                    break
-        # 3) Contact-block heuristic: the name usually sits just above (or below) the email/phone
-        #    line, wherever that block is (e.g. a sidebar that the parser emits at the end).
-        if not name:
-            name = _name_near_contact(out)
+        name = _name_from_hints(segments, handles, [*(hints or []), email.split("@")[0], *handles])
+        if not name:  # header heuristic: first lines of the first segments
+            name = next((ln.strip() for seg in segments[:3] for ln in seg.text.split("\n")[:3]
+                         if _looks_like_name(ln.strip())), None)
+        if not name:  # the name usually sits just above (or below) the email / phone line
+            name = _name_near_contact(segments)
         if name:
             identity["full_name"] = name
-        warnings += [ParseWarning.pii_redaction_uncertain, ParseWarning.needs_review]
+    return identity
 
-    if name:
-        # Also remove the unaccented spelling ("Ho Bao Ngoc Anh") and shorter forms made only of the
-        # name's own words ("Anh Ho" in a header): over-redacting a word is safer than leaking a name.
-        words = {_fold(w) for w in name.split()}
-        forms = {name, _strip_accents(name), *printed}
-        forms |= {c for c in candidates if c != name and {_fold(w) for w in c.split()} <= words}
-        forms |= {_strip_accents(f) for f in list(forms)}
-        # Accent-insensitive: "Ho Bao Ngoc Anh" found -> "Hồ Bảo Ngọc Anh" elsewhere is removed too.
-        name_re = re.compile("|".join("".join(_accent_class(c) for c in f)
-                                      for f in sorted(forms, key=len, reverse=True)), re.I)
-        final = []
-        for seg in out:
-            new, n = name_re.subn("[NAME]", seg.text)
-            total += n
-            final.append(seg.model_copy(update={"text": new}))
-        out = final
 
-    return RedactionResult(segments=out, identity=identity, warnings=warnings, replaced=total)
+def mask_contacts(text: str, full_name: str | None = None) -> str:
+    """Display only, for roles that may not see the candidate's identity (Hiring Manager): the name, email,
+    phone, ID number and social links are hidden. Nothing sent to the AI goes through this."""
+    hidden = "[chỉ HR xem]"
+    if full_name and len(full_name.strip()) >= 3:
+        text = re.sub(re.escape(full_name.strip()), hidden, text, flags=re.I)
+    for pattern in (_EMAIL, _SOCIAL_URL, _PHONE, _NATIONAL_ID):
+        text = pattern.sub(hidden, text)
+    return _HANDLE.sub(hidden, text)
 
 
 # ---- Prompt-injection heuristics (flag only; never changes scoring) ------------------------

@@ -77,7 +77,7 @@ def load_cases(db):
                 seen[cand.file_sha256]["truth"].add(run.job_id)
                 continue
             case = {"candidate_id": cand.id, "truth": {run.job_id},
-                    "segments": [CVSegment.model_validate(s) for s in doc.redacted_segments]}
+                    "segments": [CVSegment.model_validate(s) for s in doc.segments]}
             seen[cand.file_sha256] = case
             cases.append(case)
     return cases
@@ -143,7 +143,7 @@ def main() -> None:
 
     lines = [
         f"# Đánh giá tác nhân gợi ý vị trí cho CV – {datetime.now():%d/%m/%Y %H:%M}", "",
-        f"- Số CV: {n} (CV kiểm định, đã ẩn danh, lấy từ các lượt {EVAL_RUNS}); số vị trí đang mở: {len(positions)}.",
+        f"- Số CV: {n} (CV kiểm định, lấy từ các lượt {EVAL_RUNS}); số vị trí đang mở: {len(positions)}.",
         f"- Đáp án đúng: vị trí mà CV được viết/nộp cho (vị trí của lượt sàng lọc); {multi} CV được nộp cho hai vị trí, chọn vị trí nào trong hai cũng tính đúng.", "",
         "| Chỉ số | Kết quả |", "|---|---|",
         f"| Bước 1 – vị trí giống nhất đúng (top-1, embedding) | {pct(k1, n)} |",

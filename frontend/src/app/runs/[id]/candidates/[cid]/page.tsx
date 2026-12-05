@@ -143,7 +143,7 @@ export default function CandidatePage() {
       ) : null}
 
       <details className="rounded-xl bg-surface p-4 shadow-sm ring-1 ring-border">
-        <summary className="cursor-pointer font-semibold text-navy">Văn bản CV đã ẩn danh và thông tin trích xuất (để đối chiếu trích dẫn)</summary>
+        <summary className="cursor-pointer font-semibold text-navy">Văn bản CV và thông tin trích xuất (để đối chiếu trích dẫn)</summary>
         <div className="mt-4">
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Thông tin trích xuất từ CV">
@@ -195,7 +195,7 @@ export default function CandidatePage() {
           )}
         </Card>
 
-        <Card title="Văn bản CV đã ẩn danh">
+        <Card title="Văn bản CV">
           <ol className="space-y-2 text-sm">
             {c.segments.map((seg) => (
               <li key={seg.segment_id} className="flex gap-2">

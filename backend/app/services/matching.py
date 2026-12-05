@@ -57,7 +57,7 @@ def _now() -> datetime:
 
 
 def _segments(ver: CandidateDocumentVersion) -> list[CVSegment]:
-    return [CVSegment(**s) for s in (ver.redacted_segments or [])]
+    return [CVSegment(**s) for s in (ver.segments or [])]
 
 
 def _locked_rubric(db: Session, job_id: int) -> Rubric | None:
@@ -297,7 +297,7 @@ def evaluate_matches(db: Session, match_ids: list[int], c, event_id: int | None 
                                "original_filename": ver.original_filename,
                                "link": {"pool_candidate_id": m.pool_candidate_id, "cv_version_id": ver.id, "match_id": m.id},
                                "skip_structure": True,
-                               "redacted_segments": ver.redacted_segments or [],
+                               "segments": ver.segments or [],
                                "structured": _profile_for_version(db, m.pool_candidate_id, ver.id)})
             run = runs.create_pool_run(db, rubric_id, inputs)
             for m in ms:

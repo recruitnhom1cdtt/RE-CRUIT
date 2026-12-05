@@ -118,7 +118,7 @@ function CandidatesPage() {
 
       {showUpload ? (
         <Card title="Thêm ứng viên bằng CV">
-          <Hint>PDF hoặc DOCX, tối đa 20 file mỗi lần. Thông tin cá nhân được tách ra trước khi AI đọc. CV của người đã có trong kho (trùng email và số điện thoại) trở thành phiên bản mới, không ghi đè bản cũ.</Hint>
+          <Hint>PDF hoặc DOCX, tối đa 20 file mỗi lần. CV của người đã có trong kho (trùng email và số điện thoại) trở thành phiên bản mới, không ghi đè bản cũ.</Hint>
           <input
             type="file"
             multiple

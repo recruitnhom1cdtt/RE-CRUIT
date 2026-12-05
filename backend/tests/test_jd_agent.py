@@ -302,12 +302,3 @@ def test_special_requirements_are_declared_directly_and_kept_out_of_the_rubric(e
     crit[0]["name"] = "Ngoại hình ưa nhìn"
     r = client.put(f"/api/rubrics/{rid}", headers=HR, json={"competency_groups": rub["competency_groups"], "criteria": crit})
     assert r.status_code == 422 and r.json()["error"]["code"] == "protected_attribute_criterion"
-
-
-def test_pii_removes_appearance_fields():
-    from app.schemas.cv import CVSegment
-    from app.services.pii import redact_segments
-
-    segs = [CVSegment(segment_id=f"s{i}", text=t) for i, t in enumerate(["Chiều cao: 1m70", "Cân nặng: 60kg", "Kỹ năng: SQL"])]
-    out = " ".join(s.text for s in redact_segments(segs).segments)
-    assert "1m70" not in out and "60kg" not in out and "SQL" in out

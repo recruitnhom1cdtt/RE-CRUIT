@@ -86,13 +86,12 @@ def test_run_parses_each_cv_independently_and_keeps_pii_out(env):
     screen_calls = [c for c in llm.calls if c["schema"] == "LLMScreeningOut"]
     assert len(screen_calls) == 3
 
-    # Only the 3 parsed CVs reached the LLM, and none of their PII did.
+    # Only the 3 parsed CVs reached the LLM, as written (no PII placeholders since 05/12/2026).
     cv_calls = [c for c in llm.calls if c["schema"] == "CVStructured"]
     assert len(cv_calls) == 3
     sent = "\n".join(d.content for c in cv_calls for d in c["documents"])
-    for pii in ("hoangnam.demo@example.com", "Phạm Hoàng Nam", "0900 111 222", "Đặng Ngọc Anh",
-                "12/03/2004", "022204000111", "Hải Phòng"):
-        assert pii not in sent
+    assert "hoangnam.demo@example.com" in sent and "0900 111 222" in sent
+    assert not any(t in sent for t in ("[NAME]", "[EMAIL]", "[PHONE]"))
 
     # Identity mapping (decision 19/11): both roles see names; contact details stay HR-only
     ids = client.get(f"/api/runs/{run_id}/identities", headers=HR).json()
@@ -102,13 +101,16 @@ def test_run_parses_each_cv_independently_and_keeps_pii_out(env):
     assert {"Phạm Hoàng Nam", "Đặng Ngọc Anh"} <= {i["full_name"] for i in hm_ids}
     assert all(i["email"] is None and i["phone"] is None for i in hm_ids)
 
-    # Candidate detail (visible to HM) is redacted
+    # Candidate detail for the Hiring Manager: name and contacts hidden on display; HR sees the CV as written
     parsed = [c for c in run["candidates"] if c["parse_status"] == "parsed"]
     for c in parsed:
         detail = client.get(f"/api/runs/{run_id}/candidates/{c['candidate_id']}", headers=HM).json()
         blob = str(detail)
         assert len(detail["assessments"]) == 6 and detail["score"]["total_score"] == 0.0
         assert "@example.com" not in blob and "Phạm Hoàng Nam" not in blob
+    hr_blob = "".join(str(client.get(f"/api/runs/{run_id}/candidates/{c['candidate_id']}", headers=HR).json())
+                      for c in parsed)
+    assert "@example.com" in hr_blob
 
     with engine.connect() as conn:
         audited = conn.execute(text("SELECT count(*) FROM audit_events WHERE action='pii_mapping_viewed' AND entity_type='screening_run' AND entity_id=:r"),

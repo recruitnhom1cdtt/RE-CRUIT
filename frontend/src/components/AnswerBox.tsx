@@ -93,7 +93,6 @@ export function AnswerBox({
         <Button size="sm" onClick={evaluate} loading={busy} disabled={notes.trim().length < 20}>
           {answer ? "AI đánh giá lại" : "AI đánh giá câu trả lời"}
         </Button>
-        <span className="text-sm text-muted">Thông tin cá nhân trong ghi chú được che trước khi gửi cho AI.</span>
       </div>
       <ErrorText message={error} />
 

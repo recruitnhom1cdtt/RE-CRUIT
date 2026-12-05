@@ -1,6 +1,6 @@
 "use client";
 
-/** Pre-interview "points to clarify": AI reads the redacted CV; every point carries a quote verified in the CV. */
+/** Pre-interview "points to clarify": AI reads the CV; every point carries a quote verified in the CV. */
 import { useEffect, useState } from "react";
 import { AnswerBox } from "@/components/AnswerBox";
 import { Button, Card, ErrorText, Hint } from "@/components/ui";

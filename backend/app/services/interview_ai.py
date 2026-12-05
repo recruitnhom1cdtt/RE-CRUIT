@@ -1,11 +1,11 @@
 """AI support for the interview stage, with the same "AI proposes, system verifies, human decides" rule
 as screening.
 
-1. Points to clarify (pre-interview): the AI reads the REDACTED CV and lists at most 5 issues
+1. Points to clarify (pre-interview): the AI reads the CV and lists at most 5 issues
    (timeline, unsupported claim, vague result, unclear personal role, inconsistency). An issue is kept
    only if at least one quote passes the screening quote-existence check against the CV, and its
    question passes the Output Guardrail.
-2. Answer evaluation (during/after the interview): the interviewer's notes are redacted, the answer
+2. Answer evaluation (during/after the interview): the interviewer's notes are used as written, the answer
    signals are split from the question's "good answer" text by Python (stable list), the AI judges each
    signal with a verbatim quote from the notes, quotes are validated (unverifiable -> "not met"),
    the suggested 1-5 rating is computed by Python, and the final rating is set by a human.
@@ -26,7 +26,6 @@ from app.core.roles import Role
 from app.db.models import (
     AuditEvent,
     Candidate,
-    CandidateIdentity,
     CVClarification,
     CVDocument,
     InterviewAnswer,
@@ -36,7 +35,6 @@ from app.db.models import (
 )
 from app.schemas.cv import CVSegment
 from app.services.llm import DocumentBlock, StructuredLLM
-from app.services.pii import _sweep_patterns
 from app.services.question_guardrail import check_text_safety
 from app.services.validator import check_quote_existence
 
@@ -123,20 +121,6 @@ def suggested_rating(met: int, total: int) -> int | None:
     return 1 + round(4 * met / total)
 
 
-def redact_notes(text: str, identity: CandidateIdentity | None) -> str:
-    """Removes the candidate's known identity values and generic PII patterns from interviewer notes
-    before they are stored or sent to the AI."""
-    out = text
-    if identity is not None:
-        pairs = [(identity.full_name, "[NAME]"), (identity.email, "[EMAIL]"), (identity.phone, "[PHONE]"),
-                 (identity.national_id, "[NATIONAL_ID]"), (identity.address, "[ADDRESS]")]
-        pairs += [(link, "[SOCIAL]") for link in (identity.social_links or [])]
-        for value, token in pairs:
-            if value and len(str(value).strip()) >= 3:
-                out = re.sub(re.escape(str(value).strip()), token, out, flags=re.I)
-    out, _ = _sweep_patterns(out, {})
-    return out
-
 
 # ---------------------------------------------------------------- 1. points to clarify
 def clarifications_view(db: Session, run_id: int, candidate_id: str) -> dict:
@@ -156,9 +140,9 @@ def clarifications_view(db: Session, run_id: int, candidate_id: str) -> dict:
 def generate_clarifications(db: Session, llm: StructuredLLM, run_id: int, candidate_id: str, role: Role) -> dict:
     cand, run = _candidate(db, run_id, candidate_id)
     doc = db.get(CVDocument, candidate_id)
-    if doc is None or not doc.redacted_segments:
+    if doc is None or not doc.segments:
         raise AppError("cv_not_parsed", "CV này chưa đọc được nên không rà soát được.", 409)
-    segments = [CVSegment(**s) for s in doc.redacted_segments]
+    segments = [CVSegment(**s) for s in doc.segments]
     rubric = db.get(Rubric, run.rubric_id)
     crit = [{"criterion_id": c.criterion_id, "name": c.name, "priority": c.priority.value} for c in rubric.criteria]
     name, version = CLARIFY_PROMPT
@@ -241,7 +225,7 @@ def evaluate_answer(db: Session, llm: StructuredLLM, run_id: int, candidate_id: 
     if not NOTES_MIN <= len(raw) <= NOTES_MAX:
         raise AppError("invalid_notes", f"Ghi chú cần từ {NOTES_MIN} đến {NOTES_MAX} ký tự.", 422)
     question, look_for = _target(db, candidate_id, target_type, target_id)
-    clean = redact_notes(raw, db.get(CandidateIdentity, candidate_id))
+    clean = raw
     signals = split_signals(look_for)
 
     name, version = EVAL_PROMPT

@@ -126,7 +126,7 @@ export default function RunPage() {
           <Badge variant={RUN_BADGE[run.status] ?? "neutral"} label={RUN_STATUS_LABEL[run.status]} />
         </HStack>
         <Text type="supporting">
-          {busy ? "Đang đọc và ẩn danh CV…" : `${parsed}/${run.candidates.length} CV đọc thành công`} ·{" "}
+          {busy ? "Đang đọc CV…" : `${parsed}/${run.candidates.length} CV đọc thành công`} ·{" "}
           <Link href={`/rubrics/${run.rubric_id}`} className="hover:underline">
             rubric #{run.rubric_id}
           </Link>
