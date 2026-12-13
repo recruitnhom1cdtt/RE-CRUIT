@@ -10,19 +10,22 @@ Hệ thống AI Agent hỗ trợ HR sàng lọc CV theo từng tiêu chí của 
 
 ## Hệ thống làm gì
 
-1. **Lập rubric từ JD.** Tác nhân phân tích JD đề xuất các tiêu chí, mức ưu tiên và trọng số. Mỗi tiêu chí kèm câu căn cứ trích từ JD. HR rà soát, Hiring Manager phê duyệt và khóa rubric.
-2. **Tiếp nhận CV.** HR tải CV vào Candidate Pool. Mô-đun xử lý CV đọc PDF/DOCX, gán mã `CAND-xxx` và lưu thông tin định danh ở bảng riêng.
-3. **Chọn ứng viên và đối sánh.** HR chọn ứng viên từ kho cho một vị trí. Tác nhân đối sánh kiểm tra mức phù hợp với vị trí.
+1. **Tạo vị trí và rubric.** HR tạo nhu cầu tuyển dụng (tác nhân soạn JD nháp, không tự thêm lương hay yêu cầu bắt buộc) hoặc tải file JD có sẵn. Tác nhân phân tích JD đề xuất tiêu chí, mức ưu tiên và trọng số; mỗi tiêu chí kèm câu căn cứ trích từ JD. HR rà soát, Hiring Manager phê duyệt và khóa rubric.
+2. **Tiếp nhận CV.** HR tải CV vào Candidate Pool. Mô-đun xử lý CV đọc PDF/DOCX, nhận ra người đã có trong kho, gán mã `CAND-xxx`, lưu thông tin định danh ở bảng riêng và chuẩn hóa hồ sơ (một lượt LLM, không dùng để tính điểm). CV trong kho chưa thuộc vị trí nào.
+3. **Chọn ứng viên và đối sánh.** HR chọn ứng viên từ kho cho một vị trí; hệ thống không tự quét kho. Tác nhân đối sánh kiểm tra mức phù hợp với vị trí.
 4. **Đánh giá và kiểm chứng.** Tác nhân đánh giá xếp mỗi tiêu chí vào một trong bốn trạng thái (đáp ứng / đáp ứng một phần / không tìm thấy / chưa đủ thông tin) kèm trích dẫn từ CV. Mô-đun kiểm chứng kiểm tra trích dẫn có thật trong CV và có thật sự hỗ trợ tiêu chí.
 5. **Tính điểm và tổng hợp.** Python tính điểm theo rubric đã khóa. Tác nhân tổng hợp lập bảng so sánh, biểu đồ Radar, Skill Gap và câu hỏi phỏng vấn. Con người ghi quyết định cuối cùng.
+6. **Hỗ trợ phỏng vấn.** "AI rà CV trước phỏng vấn" chỉ ra điểm cần làm rõ, kèm trích dẫn có thật. "AI đánh giá câu trả lời" gợi ý điểm 1-5 do Python tính; người phỏng vấn chốt điểm.
+
+Các bước 2-4 chạy qua **Recruitment Orchestrator**: mỗi thao tác của HR sinh một sự kiện, xử lý tuần tự, có nhật ký và thử lại. Khi CV hoặc rubric đổi, kết quả cũ được giữ và chuyển "Cần đánh giá lại".
 
 ## Kiến trúc
 
 ```mermaid
 flowchart LR
-  U(["HR / Hiring Manager"]) --> FE["Next.js"] --> API["FastAPI + LangGraph"]
+  U(["HR / Hiring Manager"]) --> FE["Next.js"] --> API["FastAPI + LangGraph<br/>Recruitment Orchestrator"]
   API --> A1["Tác nhân phân tích JD"] --> H1{{"HR rà soát<br/>HM khóa rubric"}}
-  H1 --> CV["Mô-đun xử lý CV"] --> M["Tác nhân đối sánh"] --> E["Tác nhân đánh giá"] --> V["Mô-đun kiểm chứng<br/>(luật + LLM)"] --> S["Tính điểm (Python)"] --> R["Tác nhân tổng hợp"] --> H2{{"Con người<br/>ra quyết định"}}
+  H1 --> CV["Mô-đun xử lý CV"] --> SEL{{"HR chọn<br/>ứng viên"}} --> M["Tác nhân đối sánh"] --> E["Tác nhân đánh giá"] --> V["Mô-đun kiểm chứng<br/>(luật + LLM)"] --> S["Tính điểm (Python)"] --> R["Tác nhân tổng hợp"] --> H2{{"Con người<br/>ra quyết định"}}
   V -.->|"sai: đánh giá lại tối đa 2 lần"| E
   API <--> DB[("PostgreSQL + pgvector<br/>rubric, CV, kết quả, tri thức RAG")]
   API -.-> LLM[("Gemini")]
@@ -34,10 +37,10 @@ flowchart LR
   class A1,M,E,R ai;
   class CV,S code;
   class V hyb;
-  class H1,H2,U human;
+  class H1,H2,SEL,U human;
 ```
 
-Chú thích: xanh dương = tác nhân AI · xanh lá = mô-đun xác định (không dùng LLM) · tím = kiểm chứng lai (luật + LLM) · cam = con người.
+Chú thích: xanh dương = tác nhân AI · xanh lá = mô-đun xác định (điểm số và trạng thái không do LLM quyết) · tím = kiểm chứng lai (luật + LLM) · cam = con người.
 
 ## Nguyên tắc thiết kế
 
@@ -75,6 +78,8 @@ Mở http://localhost:3000.
 | Phần | File |
 |---|---|
 | Workflow LangGraph | [backend/app/agents/graph.py](backend/app/agents/graph.py) |
+| Recruitment Orchestrator | [backend/app/services/orchestrator.py](backend/app/services/orchestrator.py) |
+| Đối sánh, đánh giá theo vị trí | [backend/app/services/matching.py](backend/app/services/matching.py) |
 | Kiểm chứng bằng chứng | [backend/app/services/validator.py](backend/app/services/validator.py) |
 | Tính điểm | [backend/app/services/scoring.py](backend/app/services/scoring.py) |
 | Prompt | [backend/app/agents/prompts/](backend/app/agents/prompts/) |
